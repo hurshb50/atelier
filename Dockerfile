@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+
 FROM ubuntu:26.04
 
 RUN apt-get update \
@@ -24,11 +26,24 @@ COPY --chown=${USER}:${USER} . ${HOME}/atelier
 
 ARG PROFILE=work-desktop
 
-RUN mise -E "${PROFILE}" bootstrap \
-    --from ~/atelier \
-    --from-dir ~/.dotfiles \
-    --skip services \
-    --force-dotfiles \
-    --yes
+# Keep the expensive package install in its own layer.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    --mount=type=cache,target=/home/tester/.cache/mise,mode=0777,sharing=locked \
+    mise -E "${PROFILE}" bootstrap \
+      --only packages \
+      --from ~/atelier \
+      --from-dir ~/.dotfiles \
+      --yes
+
+# Repos, dotfiles, tools, and hooks reuse the package layer.
+RUN --mount=type=cache,target=/home/tester/.cache/mise,mode=0777,sharing=locked \
+    mise -E "${PROFILE}" bootstrap \
+      --skip packages \
+      --from ~/atelier \
+      --from-dir ~/.dotfiles \
+      --skip services \
+      --force-dotfiles \
+      --yes
 
 CMD ["bash"]
