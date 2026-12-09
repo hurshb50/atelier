@@ -84,6 +84,7 @@ jobs:
         with:
           files: docker-bake.hcl
           load: true
+          source: .
           set: |
             work-desktop.cache-from=type=gha,scope=work-desktop
             work-desktop.cache-to=type=gha,mode=max,scope=work-desktop
