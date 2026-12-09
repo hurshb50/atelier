@@ -610,7 +610,7 @@ require-yield = "error"
 "unicorn/error-message" = "error"
 "unicorn/escape-case" = "error"
 "unicorn/filename-case" = ["error", { cases = { kebabCase = true, pascalCase = true } }]
-"unicorn/max-nested-calls" = ["error", { max = 2 }]
+"unicorn/max-nested-calls" = ["error", { max = 1 }]
 "unicorn/new-for-builtins" = "error"
 "unicorn/no-abusive-eslint-disable" = "error"
 "unicorn/no-accessor-recursion" = "error"

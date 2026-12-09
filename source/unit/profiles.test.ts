@@ -3,36 +3,50 @@ import { describe, expect, it } from "bun:test";
 const ROOT = new URL("../../", import.meta.url);
 
 async function fileExists(relativePath: string): Promise<boolean> {
-    const file = Bun.file(new URL(relativePath, ROOT));
+    const url = new URL(relativePath, ROOT);
+    const file = Bun.file(url);
+    const exists = await file.exists();
 
-    return file.exists();
+    return exists;
 }
 
 async function readText(relativePath: string): Promise<string> {
-    const file = Bun.file(new URL(relativePath, ROOT));
+    const url = new URL(relativePath, ROOT);
+    const file = Bun.file(url);
+    const text = await file.text();
 
-    return file.text();
+    return text;
 }
 
 describe("profile isolation", () => {
     it("keeps desktop-only files out of servers", async () => {
-        expect(await fileExists("assets/work-desktop/dotfiles/.config/zed/settings.json")).toBe(true);
-        expect(await fileExists("assets/work-server/dotfiles/.config/zed/settings.json")).toBe(false);
+        const workDesktopZed = await fileExists("assets/work-desktop/dotfiles/.config/zed/settings.json");
+        expect(workDesktopZed).toBe(true);
+        const workServerZed = await fileExists("assets/work-server/dotfiles/.config/zed/settings.json");
+        expect(workServerZed).toBe(false);
 
-        expect(
-            await fileExists("assets/personal-desktop/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg"),
-        ).toBe(true);
+        const personalDesktopWallpaper = await fileExists(
+            "assets/personal-desktop/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg",
+        );
 
-        expect(
-            await fileExists("assets/personal-server/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg"),
-        ).toBe(false);
+        expect(personalDesktopWallpaper).toBe(true);
+
+        const personalServerWallpaper = await fileExists(
+            "assets/personal-server/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg",
+        );
+
+        expect(personalServerWallpaper).toBe(false);
     });
 
     it("keeps Brave policy on desktops only", async () => {
-        expect(await fileExists("assets/work-desktop/policies/brave/extensions.json")).toBe(true);
-        expect(await fileExists("assets/work-server/policies/brave/extensions.json")).toBe(false);
-        expect(await fileExists("assets/personal-desktop/policies/brave/extensions.json")).toBe(true);
-        expect(await fileExists("assets/personal-server/policies/brave/extensions.json")).toBe(false);
+        const workDesktopBrave = await fileExists("assets/work-desktop/policies/brave/extensions.json");
+        expect(workDesktopBrave).toBe(true);
+        const workServerBrave = await fileExists("assets/work-server/policies/brave/extensions.json");
+        expect(workServerBrave).toBe(false);
+        const personalDesktopBrave = await fileExists("assets/personal-desktop/policies/brave/extensions.json");
+        expect(personalDesktopBrave).toBe(true);
+        const personalServerBrave = await fileExists("assets/personal-server/policies/brave/extensions.json");
+        expect(personalServerBrave).toBe(false);
     });
 
     it.each(["work-desktop", "work-server", "personal-desktop", "personal-server"])(
@@ -50,29 +64,36 @@ describe("profile isolation", () => {
     it("keeps desktop packages and tools out of servers", async () => {
         const desktopText = await readText(".mise/config.work-desktop.toml");
         const serverText = await readText(".mise/config.work-server.toml");
+        const desktopConfig = Bun.TOML.parse(desktopText);
+        const serverConfig = Bun.TOML.parse(serverText);
 
-        expect(Bun.TOML.parse(desktopText)).toMatchObject({
+        expect(desktopConfig).toMatchObject({
             bootstrap: { packages: { "apt:brave-browser": "latest" } },
             tools: { "github:zed-industries/zed": { version: "1.30.2" } },
         });
 
-        expect(Bun.TOML.parse(serverText)).not.toMatchObject({
+        expect(serverConfig).not.toMatchObject({
             bootstrap: { packages: { "apt:brave-browser": "latest" } },
         });
 
-        expect(Bun.TOML.parse(serverText)).not.toMatchObject({
+        expect(serverConfig).not.toMatchObject({
             tools: { "github:zed-industries/zed": { version: "1.30.2" } },
         });
     });
 
     it("keeps Jira on both work profiles", async () => {
-        expect(await readText("assets/work-desktop/dotfiles/.config/mise/config.toml")).toContain("jira-cli");
-        expect(await readText("assets/work-server/dotfiles/.config/mise/config.toml")).toContain("jira-cli");
-        expect(await readText("assets/personal-server/dotfiles/.config/mise/config.toml")).not.toContain("jira-cli");
+        const workDesktop = await readText("assets/work-desktop/dotfiles/.config/mise/config.toml");
+        expect(workDesktop).toContain("jira-cli");
+        const workServer = await readText("assets/work-server/dotfiles/.config/mise/config.toml");
+        expect(workServer).toContain("jira-cli");
+        const personalServer = await readText("assets/personal-server/dotfiles/.config/mise/config.toml");
+        expect(personalServer).not.toContain("jira-cli");
     });
 
     it("keeps GCP SSH hosts on work desktop only", async () => {
-        expect(await readText("assets/work-desktop/dotfiles/.ssh/config")).toContain("hpatel-dynamometer");
-        expect(await readText("assets/work-server/dotfiles/.ssh/config")).not.toContain("hpatel-dynamometer");
+        const workDesktopSsh = await readText("assets/work-desktop/dotfiles/.ssh/config");
+        expect(workDesktopSsh).toContain("hpatel-dynamometer");
+        const workServerSsh = await readText("assets/work-server/dotfiles/.ssh/config");
+        expect(workServerSsh).not.toContain("hpatel-dynamometer");
     });
 });
