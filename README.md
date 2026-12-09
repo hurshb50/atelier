@@ -17,10 +17,12 @@ Then bootstrap one profile.
 
 ```bash
 mise -E work-desktop bootstrap \
-  --from git@github.com:you/atelier.git \
+  --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
 ```
+
+Forks use their own URL.
 
 Use the matching `-E` value for the machine:
 
@@ -28,8 +30,6 @@ Use the matching `-E` value for the machine:
 - `work-server`
 - `personal-desktop`
 - `personal-server`
-
-Replace the Git URL with your repository.
 
 Use one profile per machine. Never apply more than one.
 
@@ -152,32 +152,63 @@ Take a snapshot named `fresh`.
 
 ### Test flow
 
-Inside the VM:
+Run these inside the VM.
+
+Install prerequisites:
+
+```bash
+sudo apt update
+sudo apt install -y git curl
+```
+
+Install mise:
 
 ```bash
 curl https://mise.run | sh
 exec "$SHELL" -l
 ```
 
-Then:
+Bootstrap:
 
 ```bash
 mise -E work-server bootstrap \
-  --from git@github.com:you/atelier.git \
+  --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
 ```
 
-Replace the URL with your repository.
+Forks use their own URL.
 
-Reboot.
+Reboot for the Docker group.
+
+```bash
+sudo reboot
+```
+
+Reconnect to the VM.
+
+```bash
+multipass shell atelier-server
+```
+
+Check the machine:
 
 ```bash
 cd ~/.dotfiles
 MISE_ENV=work-server mise run doctor
 ```
 
-Verify the manual items.
+Complete manual sign-ins.
+
+Manual checks:
+
+- Sign in to 1Password
+- Run `setup-auth`
+- Run `setup-jira` on work
+- Sign in to Brave
+- Open Zed
+
+Desktop checks apply to desktops only.
 
 Start with `work-server`.
 
@@ -191,6 +222,7 @@ Revert to `fresh` between profiles.
 multipass stop atelier-server
 multipass restore atelier-server.fresh
 multipass start atelier-server
+multipass shell atelier-server
 ```
 
 Personal profiles reuse the same scripts.
@@ -267,6 +299,7 @@ rm ~/Downloads/ubuntu-26.04-*.iso
 Check free space:
 
 ```bash
+sudo du -sh /var/lib/libvirt/images /var/snap/multipass
 df -h /
 multipass list
 virsh list --all
@@ -307,7 +340,7 @@ Then rerun bootstrap with `--update`:
 
 ```bash
 mise -E work-desktop bootstrap \
-  --from git@github.com:you/atelier.git \
+  --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --update \
   --yes
