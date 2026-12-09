@@ -1,0 +1,5 @@
+[tools]
+fzf = "latest"
+gh = "latest"
+oh-my-posh = "latest"
+zoxide = "latest"
