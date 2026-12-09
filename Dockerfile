@@ -1,0 +1,28 @@
+FROM ubuntu:26.04
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl git ca-certificates vim \
+ && rm -rf /var/lib/apt/lists/*
+
+ENV USER=tester
+ENV HOME=/home/${USER}
+ENV PATH="${HOME}/.local/bin:${PATH}"
+
+RUN useradd --create-home --user-group --shell /bin/bash ${USER}
+
+USER ${USER}
+
+WORKDIR ${HOME}
+
+RUN curl -fsSL https://mise.run | sh
+
+COPY --chown=${USER}:${USER} . ${HOME}/atelier
+
+RUN mise -E work bootstrap \
+  --from ~/atelier \
+  --from-dir ~/.dotfiles \
+  --skip tools,task \
+  --force-dotfiles \
+  --yes
+
+CMD ["bash"]
