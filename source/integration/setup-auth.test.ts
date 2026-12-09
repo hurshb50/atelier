@@ -17,7 +17,8 @@ describe("setup-auth", () => {
     let tempHome = "";
 
     beforeEach(async () => {
-        tempHome = await mkdtemp(join(tmpdir(), "atelier-auth-"));
+        const prefix = join(tmpdir(), "atelier-auth-");
+        tempHome = await mkdtemp(prefix);
         binDir = join(tempHome, "bin");
         fakeLog = join(tempHome, "fake.log");
         await mkdir(binDir);

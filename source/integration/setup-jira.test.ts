@@ -17,7 +17,8 @@ describe("setup-jira", () => {
     let tempHome = "";
 
     beforeEach(async () => {
-        tempHome = await mkdtemp(join(tmpdir(), "atelier-jira-"));
+        const prefix = join(tmpdir(), "atelier-jira-");
+        tempHome = await mkdtemp(prefix);
         binDir = join(tempHome, "bin");
         fakeLog = join(tempHome, "fake.log");
         await mkdir(binDir);

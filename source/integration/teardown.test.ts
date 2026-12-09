@@ -17,7 +17,8 @@ describe("teardown", () => {
     let tempHome = "";
 
     beforeEach(async () => {
-        tempHome = await mkdtemp(join(tmpdir(), "atelier-teardown-"));
+        const prefix = join(tmpdir(), "atelier-teardown-");
+        tempHome = await mkdtemp(prefix);
         binDir = join(tempHome, "bin");
         fakeLog = join(tempHome, "fake.log");
         await mkdir(binDir);
