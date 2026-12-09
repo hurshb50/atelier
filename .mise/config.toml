@@ -2,15 +2,15 @@
 dotfiles.root = ".."
 
 [dotfiles]
-"~" = { source = "../assets/common/dotfiles", mode = "symlink-each" }
+"~" = { source = "../source/common/dotfiles", mode = "symlink-each" }
 
 [dotfile_groups.personal]
-root = "assets/personal/dotfiles"
+root = "source/personal/dotfiles"
 target = "~"
 mode = "symlink-each"
 
 [dotfile_groups.work]
-root = "assets/work/dotfiles"
+root = "source/work/dotfiles"
 target = "~"
 mode = "symlink-each"
 
