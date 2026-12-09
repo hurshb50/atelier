@@ -40,3 +40,23 @@ mode = "symlink-each"
 root = "assets/work/dotfiles"
 target = "~"
 mode = "symlink-each"
+
+[bootstrap.apt.sources.docker]
+uris = "https://download.docker.com/linux/ubuntu"
+components = "stable"
+key = "https://download.docker.com/linux/ubuntu/gpg"
+fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
+
+[bootstrap.packages]
+"apt:build-essential" = "latest"
+"apt:ca-certificates" = "latest"
+"apt:containerd.io" = "latest"
+"apt:curl" = "latest"
+"apt:docker-buildx-plugin" = "latest"
+"apt:docker-ce" = "latest"
+"apt:docker-ce-cli" = "latest"
+"apt:docker-compose-plugin" = "latest"
+"apt:git" = "latest"
+"apt:git-lfs" = "latest"
+"apt:unzip" = "latest"
+"apt:xz-utils" = "latest"
