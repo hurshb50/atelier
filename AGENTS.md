@@ -8,7 +8,7 @@ Instructions and context for agents working in this repo.
 
 It installs packages, tools, dotfiles, policies, and authentication helpers.
 
-There is no production application code. Development tests live in `source/`. CI runs on push to main.
+There is no production application code. Development tests live in `source/`. CI runs on push to main for `source/` and `assets/` changes.
 
 ## Architecture
 
@@ -61,9 +61,9 @@ assets/personal-desktop/policies/ Personal desktop Brave extensions
 
 assets/personal-server/dotfiles/  Personal server files
 
-docs/usage.md                   User guide
-docs/vm-testing.md              VM test guide
-docs/development.md             Development guide
+documentation/usage.md           User guide
+documentation/vm-testing.md      VM test guide
+documentation/development.md     Development guide
 
 Dockerfile                      Test harness
 docker-bake.hcl                 Parallel image builds
@@ -236,7 +236,7 @@ MISE_ENV=personal-server mise bootstrap --dry-run --only files
 
 Fresh-machine VM test:
 
-- Follow `docs/vm-testing.md`.
+- Follow `documentation/vm-testing.md`.
 - Run `mise run doctor` after reboot.
 
 Docker validation:
@@ -264,7 +264,7 @@ docker run --rm -it atelier-test
 
 ## Known gaps
 
-- CI runs on push to main.
+- CI runs on push to main for `source/` and `assets/` changes.
 - Integration tests cover auth, Jira, teardown, Zed, GNOME, debsig, and bootstrap files.
 - End-to-end tests cover all four profiles.
 - No Jira dotfile yet.

@@ -108,8 +108,6 @@ mise -E work-server bootstrap \
   --yes
 ```
 
-Forks use their own URL.
-
 ### 4. Reboot
 
 Reboot for the Docker group.

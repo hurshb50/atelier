@@ -73,7 +73,7 @@ Container limits:
 
 ## CI
 
-GitHub Actions runs on push to `main`:
+GitHub Actions runs on push to `main` when `source/` or `assets/` change:
 
 - Format
 - Lint
