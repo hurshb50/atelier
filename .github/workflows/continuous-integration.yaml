@@ -1,0 +1,37 @@
+name: continuous-integration
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+        branches:
+            - main
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    checks:
+        name: ${{ matrix.task }}
+        runs-on: ubuntu-24.04
+        strategy:
+            fail-fast: false
+            matrix:
+                task:
+                    - format-check
+                    - lint-check
+                    - type-check
+                    - test-unit
+                    - test-end-to-end
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - uses: jdx/mise-action@v5.4.0
+              with:
+                  install: true
+                  cache: true
+            - run: mise run ${{ matrix.task }}

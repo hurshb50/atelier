@@ -1,0 +1,42 @@
+[tools]
+"http:bun" = { version = "canary", url = 'https://github.com/oven-sh/bun/releases/download/canary/bun-{{ os(macos="darwin") }}-{{ arch(arm64="aarch64") }}.zip' }
+
+[tasks.format-fix]
+run = "bun fmt source"
+
+[tasks.format-check]
+run = "bun fmt --check source"
+
+[tasks.install-dependencies]
+run = "bun install"
+
+[tasks.lint-fix]
+run = "bun lint --fix source"
+
+[tasks.lint-check]
+run = "bun lint source"
+
+[tasks.type-check]
+run = "bun check"
+
+[tasks.test-unit]
+run = "bun test source/modules/unit"
+
+[tasks.test-end-to-end]
+run = "bun test source/modules/end-to-end"
+
+[settings]
+dotfiles.root = ".."
+
+[dotfiles]
+"~" = {source = "../assets/common/dotfiles", mode = "symlink-each" }
+
+[dotfile_groups.personal]
+root = "assets/personal/dotfiles"
+target = "~"
+mode = "symlink-each"
+
+[dotfile_groups.work]
+root = "assets/work/dotfiles"
+target = "~"
+mode = "symlink-each"
