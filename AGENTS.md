@@ -61,6 +61,10 @@ assets/personal-desktop/policies/ Personal desktop Brave extensions
 
 assets/personal-server/dotfiles/  Personal server files
 
+docs/usage.md                   User guide
+docs/vm-testing.md              VM test guide
+docs/development.md             Development guide
+
 Dockerfile                      Test harness
 docker-bake.hcl                 Parallel image builds
 ```
@@ -232,7 +236,7 @@ MISE_ENV=personal-server mise bootstrap --dry-run --only files
 
 Fresh-machine VM test:
 
-- Follow the README VM section.
+- Follow `docs/vm-testing.md`.
 - Run `mise run doctor` after reboot.
 
 Docker validation:
