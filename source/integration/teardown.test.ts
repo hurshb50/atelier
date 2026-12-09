@@ -44,7 +44,7 @@ describe("teardown", () => {
     }
 
     async function runTeardown(args: Array<string>): Promise<RunResult> {
-        const script = new URL("assets/common/scripts/teardown.sh", ROOT).pathname;
+        const script = new URL("source/scripts/teardown.ts", ROOT).pathname;
 
         const env = {
             FAKE_LOG: fakeLog,
@@ -52,7 +52,9 @@ describe("teardown", () => {
             PATH: `${binDir}:/usr/bin:/bin`,
         };
 
-        const proc = Bun.spawn(["bash", script, ...args], {
+        const bun = process.execPath;
+
+        const proc = Bun.spawn([bun, script, ...args], {
             env,
             stderr: "pipe",
             stdin: "ignore",

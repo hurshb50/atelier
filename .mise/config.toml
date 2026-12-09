@@ -115,4 +115,4 @@ flag "--dry-run" help="Preview changes"
 flag "-y --yes" help="Apply changes"
 flag "--purge-data" help="Remove user data"
 '''
-run = "{{ config_root | quote }}/assets/common/scripts/teardown.sh{% if usage.dry_run %} --dry-run{% endif %}{% if usage.yes %} --yes{% endif %}{% if usage.purge_data %} --purge-data{% endif %}"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/teardown.ts{% if usage.dry_run %} --dry-run{% endif %}{% if usage.yes %} --yes{% endif %}{% if usage.purge_data %} --purge-data{% endif %}"

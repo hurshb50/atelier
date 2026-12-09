@@ -230,7 +230,7 @@ id-length = ["error", { min = 2 }]
 "import/no-empty-named-blocks" = "error"
 "import/no-extraneous-dependencies" = "error"
 "import/no-import-module-exports" = "error"
-"import/no-internal-modules" = ["error", { allow = ["*", "files/**", "fixtures/**", "scripts/**", "unit/**", "end-to-end/**", "hono/**", "@tanstack/**"] }]
+"import/no-internal-modules" = ["error", { allow = ["*", "files/**", "fixtures/**", "modules/**", "scripts/**", "unit/**", "end-to-end/**", "hono/**", "@tanstack/**"] }]
 "import/no-mutable-exports" = "error"
 "import/no-named-as-default" = "error"
 "import/no-named-as-default-member" = "error"
@@ -304,7 +304,7 @@ max-params = ["error", 1]
 "n/no-exports-assign" = "error"
 "n/no-mixed-requires" = "error"
 "n/no-process-env" = "off"
-"n/no-process-exit" = "error"
+"n/no-process-exit" = "off"
 "n/no-sync" = "error"
 "n/no-unsupported-features/es-builtins" = ["error", { version = ">=22" }]
 "n/no-unsupported-features/es-syntax" = ["error", { version = ">=22" }]
