@@ -243,28 +243,28 @@ Desktop end-to-end tests are not automated yet.
 assets/
 ├── common/
 │   ├── dotfiles/
-│   ├── policies/
-│   └── scripts/
+│   └── policies/
 ├── work-desktop/
 │   ├── dotfiles/
-│   ├── policies/
-│   └── scripts/
+│   └── policies/
 ├── work-server/
-│   ├── dotfiles/
-│   └── scripts/
+│   └── dotfiles/
 ├── personal-desktop/
 │   ├── dotfiles/
-│   ├── policies/
-│   └── scripts/
+│   └── policies/
 └── personal-server/
-    ├── dotfiles/
-    └── scripts/
+    └── dotfiles/
 
 source/
 ├── unit/
 ├── integration/
-└── end-to-end/
+├── end-to-end/
+├── scripts/
+└── modules/
 
+bunfig.toml
+package.json
+tsconfig.json
 Dockerfile
 README.md
 AGENTS.md

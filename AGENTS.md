@@ -8,7 +8,7 @@ Instructions and context for agents working in this repo.
 
 It installs packages, tools, dotfiles, policies, and authentication helpers.
 
-There is no production application code. Development tests live in `source/`. CI is not configured yet.
+There is no production application code. Development tests live in `source/`. CI runs on push to main.
 
 ## Architecture
 
@@ -41,23 +41,25 @@ Each machine uses exactly one profile. Never combine profiles.
 source/unit/                   Unit tests
 source/integration/            Integration tests
 source/end-to-end/             End-to-end tests
+source/scripts/                Provisioning scripts (TypeScript)
+source/modules/                Shared helpers (TypeScript)
+
+bunfig.toml                    Format and lint configuration
+package.json                   Bun dependencies
+tsconfig.json                  TypeScript configuration
+
 assets/common/dotfiles/        Shared files
 assets/common/policies/        Brave and 1Password policies
-assets/common/scripts/         Shared scripts
 
 assets/work-desktop/dotfiles/  Work desktop files
 assets/work-desktop/policies/  Work desktop Brave extensions
-assets/work-desktop/scripts/   Work desktop auth and Jira
 
 assets/work-server/dotfiles/   Work server files
-assets/work-server/scripts/    Work server auth and Jira
 
 assets/personal-desktop/dotfiles/ Personal desktop files
 assets/personal-desktop/policies/ Personal desktop Brave extensions
-assets/personal-desktop/scripts/  Personal desktop auth
 
 assets/personal-server/dotfiles/  Personal server files
-assets/personal-server/scripts/   Personal server auth
 
 Dockerfile                      Test harness
 ```
@@ -122,12 +124,15 @@ Add a profile dotfile:
 
 Add a shared script:
 
-- Put it in `assets/common/scripts`.
-- Reference it with `{{ config_root }}`.
+- Put it in `source/scripts`.
+- Put reusable helpers in `source/modules`; no barrel files.
+- Run it with `{{ mise_bin | quote }} x http:bun@canary -- bun`.
+- Use `{{ config_root }}` for repo paths.
 
-Add a profile-specific auth script:
+Add a profile-specific default:
 
-- Put it in `assets/<profile>/scripts`.
+- Pass it as an argument from `.mise/config.<profile>.toml`.
+- Keep shared behavior in `source/scripts`.
 - Keep secrets in 1Password.
 
 Add a machine tool:
@@ -198,8 +203,6 @@ Jira:
 Run these before finishing changes:
 
 ```bash
-find assets -name '*.sh' -exec bash -n {} \;
-
 mise run format-check
 mise run lint-check
 mise run type-check
@@ -240,11 +243,12 @@ docker run --rm -it atelier-test
 - `jira` config is generated, not managed.
 - `teardown` is partial; it removes legacy items only.
 - Apt source cleanup for 1Password is intentional. Do not remove it.
+- Hooks install Bun with `mise x` before running TypeScript scripts.
 
 ## Known gaps
 
 - CI runs on push to main.
-- Integration tests cover auth, Jira, teardown, Zed, GNOME, and bootstrap files.
+- Integration tests cover auth, Jira, teardown, Zed, GNOME, debsig, and bootstrap files.
 - End-to-end tests cover both server profiles.
 - Desktop end-to-end tests are not automated yet.
 - No Jira dotfile yet.
