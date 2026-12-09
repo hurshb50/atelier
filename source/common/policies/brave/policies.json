@@ -1,0 +1,17 @@
+{
+    "BraveAIChatEnabled": 0,
+    "BraveRewardsDisabled": 1,
+    "BraveWalletDisabled": 1,
+    "BraveVPNDisabled": 1,
+    "BraveNewsDisabled": 1,
+    "BraveStatsPingEnabled": 0,
+    "BraveWebDiscoveryEnabled": 0,
+    "PasswordManagerEnabled": false,
+    "AutofillAddressEnabled": false,
+    "AutofillCreditCardEnabled": false,
+    "MetricsReportingEnabled": false,
+    "BackgroundModeEnabled": false,
+    "BrowserColorScheme": "dark",
+    "NewTabPageLocation": "about:blank",
+    "RestoreOnStartup": 5
+}

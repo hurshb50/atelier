@@ -1,24 +1,48 @@
-[settings]
-dotfiles.root = ".."
-
-[dotfiles]
-"~" = { source = "../source/common/dotfiles", mode = "symlink-each" }
-
-[dotfile_groups.personal]
-root = "source/personal/dotfiles"
-target = "~"
-mode = "symlink-each"
-
-[dotfile_groups.work]
-root = "source/work/dotfiles"
-target = "~"
-mode = "symlink-each"
+[bootstrap.apt.sources.brave]
+architectures = "amd64 arm64"
+components = "main"
+fingerprint = "DBF1A116C220B8C7164F98230686B78420038257"
+key = "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
+suites = "stable"
+uris = "https://brave-browser-apt-release.s3.brave.com"
 
 [bootstrap.apt.sources.docker]
-uris = "https://download.docker.com/linux/ubuntu"
 components = "stable"
-key = "https://download.docker.com/linux/ubuntu/gpg"
 fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
+key = "https://download.docker.com/linux/ubuntu/gpg"
+uris = "https://download.docker.com/linux/ubuntu"
+
+[bootstrap.apt.sources.one-password]
+architectures = "amd64"
+components = "main"
+fingerprint = "3FEF9748469ADBE15DA7CA80AC2D62742012EA22"
+key = "https://downloads.1password.com/linux/keys/1password.asc"
+suites = "stable"
+uris = "https://downloads.1password.com/linux/debian/amd64"
+
+[bootstrap.directories."/etc/brave/policies/managed"]
+group = "root"
+mode = "0755"
+owner = "root"
+
+[bootstrap.directories."~/.ssh"]
+mode = "0700"
+
+[bootstrap.files."/etc/brave/policies/managed/mise.json"]
+group = "root"
+mode = "0644"
+owner = "root"
+source = "../source/common/policies/brave/policies.json"
+
+[bootstrap.hooks]
+post-dotfiles = ["fc-cache -f", "{{ config_root }}/source/common/scripts/gnome-settings.sh"]
+post-packages = 'sudo usermod --append --groups docker "$(id -un)"'
+post-repos = 'cd ~/.local/share/blesh && make -s'
+pre-packages = "{{ config_root | quote }}/source/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
+
+[bootstrap.hooks.post-tools]
+description = "Install the Zed desktop entry"
+run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/source/common/scripts/zed-desktop-entry.sh"
 
 [bootstrap.packages]
 "apt:build-essential" = "latest"
@@ -34,18 +58,55 @@ fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
 "apt:git-lfs" = "latest"
 "apt:unzip" = "latest"
 "apt:xz-utils" = "latest"
-
-[bootstrap.directories."~/.ssh"]
-mode = "0700"
-
-[bootstrap.hooks]
-post-packages = 'sudo usermod --append --groups docker "$(id -un)"'
-post-repos = 'cd ~/.local/share/blesh && make -s'
+"apt:1password" = "latest"
+"apt:brave-browser" = "latest"
+"apt:fontconfig" = "latest"
+"apt:gnome-keyring" = "latest"
+"apt:hydrapaper" = "latest"
+"apt:libasound2t64" = "latest"
+"apt:libfontconfig1" = "latest"
+"apt:libglib2.0-0t64" = "latest"
+"apt:libvulkan1" = "latest"
+"apt:libwayland-client0" = "latest"
+"apt:libwayland-cursor0" = "latest"
+"apt:libwayland-egl1" = "latest"
+"apt:libx11-xcb1" = "latest"
+"apt:libxcb1" = "latest"
+"apt:libxkbcommon-x11-0" = "latest"
+"apt:libxkbcommon0" = "latest"
+"apt:mesa-vulkan-drivers" = "latest"
+"apt:pipewire-alsa" = "latest"
+"apt:xdg-desktop-portal" = "latest"
+"apt:xdg-desktop-portal-gnome" = "latest"
 
 [bootstrap.repos."~/.local/share/blesh"]
-url = "https://github.com/akinomyoga/ble.sh.git"
 ref = "master"
+url = "https://github.com/akinomyoga/ble.sh.git"
 
 [bootstrap.services.docker]
-state = "running"
 enabled = true
+state = "running"
+
+[dotfile_groups.personal]
+mode = "symlink-each"
+root = "source/personal/dotfiles"
+target = "~"
+
+[dotfile_groups.work]
+mode = "symlink-each"
+root = "source/work/dotfiles"
+target = "~"
+
+[dotfiles]
+"~" = { mode = "symlink-each", source = "../source/common/dotfiles" }
+
+[settings]
+dotfiles.root = ".."
+
+[tools."github:zed-industries/zed"]
+bin_path = "zed.app/bin"
+strip_components = 0
+version = "1.30.2"
+
+[tools."github:zed-industries/zed".platforms]
+linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
