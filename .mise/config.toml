@@ -32,24 +32,24 @@ mode = "0700"
 group = "root"
 mode = "0644"
 owner = "root"
-source = "../source/common/policies/brave/policies.json"
+source = "../assets/common/policies/brave/policies.json"
 
 [bootstrap.hooks]
-post-dotfiles = ["fc-cache -f", "{{ config_root }}/source/common/scripts/gnome-settings.sh"]
+post-dotfiles = ["fc-cache -f", "{{ config_root }}/assets/common/scripts/gnome-settings.sh"]
 post-packages = [
     'sudo usermod --append --groups docker "$(id -un)"',
     'sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list',
 ]
 post-repos = 'cd ~/.local/share/blesh && make -s'
-pre-packages = "sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ config_root | quote }}/source/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
+pre-packages = "sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ config_root | quote }}/assets/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/source/common/scripts/zed-desktop-entry.sh"
+run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/assets/common/scripts/zed-desktop-entry.sh"
 
 [bootstrap.hooks.final]
 description = "Print manual next steps"
-run = "{{ config_root | quote }}/source/common/scripts/post-bootstrap.sh"
+run = "{{ config_root | quote }}/assets/common/scripts/post-bootstrap.sh"
 
 [bootstrap.packages]
 "apt:build-essential" = "latest"
@@ -97,19 +97,22 @@ state = "running"
 
 [dotfile_groups.personal]
 mode = "symlink-each"
-root = "source/personal/dotfiles"
+root = "assets/personal/dotfiles"
 target = "~"
 
 [dotfile_groups.work]
 mode = "symlink-each"
-root = "source/work/dotfiles"
+root = "assets/work/dotfiles"
 target = "~"
 
 [dotfiles]
-"~" = { mode = "symlink-each", source = "../source/common/dotfiles" }
+"~" = { mode = "symlink-each", source = "../assets/common/dotfiles" }
 
 [settings]
 dotfiles.root = ".."
+
+[tools]
+"http:bun" = "canary"
 
 [tools."github:zed-industries/zed"]
 bin_path = "zed.app/bin"
@@ -119,10 +122,34 @@ version = "1.30.2"
 [tools."github:zed-industries/zed".platforms]
 linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
 
+[tasks.format-fix]
+run = "bun fmt source"
+
+[tasks.format-check]
+run = "bun fmt --check source"
+
+[tasks.lint-fix]
+run = "bun lint --fix source"
+
+[tasks.lint-check]
+run = "bun lint source"
+
+[tasks.type-check]
+run = "bun check"
+
+[tasks.test-unit]
+run = "bun test source/tests/unit"
+
+[tasks.test-integration]
+run = "bun test source/tests/integration"
+
+[tasks.test-end-to-end]
+run = "bun test source/tests/end-to-end"
+
 [tasks.teardown]
 usage = '''
 flag "--dry-run" help="Preview changes"
 flag "-y --yes" help="Apply changes"
 flag "--purge-data" help="Remove user data"
 '''
-run = "{{ config_root | quote }}/source/common/scripts/teardown.sh{% if usage.dry_run %} --dry-run{% endif %}{% if usage.yes %} --yes{% endif %}{% if usage.purge_data %} --purge-data{% endif %}"
+run = "{{ config_root | quote }}/assets/common/scripts/teardown.sh{% if usage.dry_run %} --dry-run{% endif %}{% if usage.yes %} --yes{% endif %}{% if usage.purge_data %} --purge-data{% endif %}"

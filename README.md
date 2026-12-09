@@ -126,7 +126,7 @@ Each machine uses exactly one profile:
 - `work`
 - `personal`
 
-Profile files live in `source/<profile>`.
+Profile files live in `assets/<profile>`.
 
 Switching profiles on one machine needs `--prune-dotfiles`.
 
@@ -163,6 +163,23 @@ Personal task:
 MISE_ENV=personal mise run setup-auth
 ```
 
+## Development checks
+
+Install Bun dependencies once:
+
+```bash
+bun install
+```
+
+Run checks:
+
+```bash
+mise run format-check
+mise run lint-check
+mise run type-check
+mise run test-unit
+```
+
 ## Docker test
 
 Build:
@@ -195,7 +212,7 @@ Container limits:
 ├── config.work.toml
 └── config.personal.toml
 
-source/
+assets/
 ├── common/
 │   ├── dotfiles/
 │   ├── policies/
@@ -208,6 +225,12 @@ source/
     ├── dotfiles/
     ├── policies/
     └── scripts/
+
+source/
+└── tests/
+    ├── unit/
+    ├── integration/
+    └── end-to-end/
 
 Dockerfile
 README.md

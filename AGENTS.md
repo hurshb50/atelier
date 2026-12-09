@@ -8,14 +8,14 @@ Instructions and context for agents working in this repo.
 
 It installs packages, tools, dotfiles, policies, and authentication helpers.
 
-There is no application code. There are no automated tests or CI.
+There is no production application code. Development tests live in `source/`. CI is not configured yet.
 
 ## Architecture
 
 Two config layers:
 
 - Project config: `.mise/config.toml` and profile env files.
-- Global config: deployed to `~/.config/mise/config.toml` from `source/<profile>/dotfiles`.
+- Global config: deployed to `~/.config/mise/config.toml` from `assets/<profile>/dotfiles`.
 
 Profiles are selected with `-E`:
 
@@ -33,17 +33,18 @@ mise -E personal ...
 .mise/config.work.toml         Work selector and tasks
 .mise/config.personal.toml     Personal selector and tasks
 
-source/common/dotfiles/        Shared files
-source/common/policies/        Brave and 1Password policies
-source/common/scripts/         Shared scripts
+source/tests/                  TypeScript tests
+assets/common/dotfiles/        Shared files
+assets/common/policies/        Brave and 1Password policies
+assets/common/scripts/         Shared scripts
 
-source/work/dotfiles/          Work files
-source/work/policies/          Work Brave extensions
-source/work/scripts/           Work auth and Jira
+assets/work/dotfiles/          Work files
+assets/work/policies/          Work Brave extensions
+assets/work/scripts/           Work auth and Jira
 
-source/personal/dotfiles/      Personal files
-source/personal/policies/      Personal Brave extensions
-source/personal/scripts/       Personal auth
+assets/personal/dotfiles/      Personal files
+assets/personal/policies/      Personal Brave extensions
+assets/personal/scripts/       Personal auth
 
 Dockerfile                      Test harness
 ```
@@ -82,29 +83,46 @@ Shared teardown:
 mise run teardown -- --dry-run
 ```
 
+Development checks:
+
+```bash
+bun install
+mise run format-check
+mise run lint-check
+mise run type-check
+mise run test-unit
+```
+
+Fix formatting and lint issues:
+
+```bash
+mise run format-fix
+mise run lint-fix
+```
+
 ## Change guide
 
 Add a shared dotfile:
 
-- Put it in `source/common/dotfiles`.
+- Put it in `assets/common/dotfiles`.
 
 Add a profile dotfile:
 
-- Put it in `source/<profile>/dotfiles`.
+- Put it in `assets/<profile>/dotfiles`.
 
 Add a shared script:
 
-- Put it in `source/common/scripts`.
+- Put it in `assets/common/scripts`.
 - Reference it with `{{ config_root }}`.
 
 Add a profile-specific auth script:
 
-- Put it in `source/<profile>/scripts`.
+- Put it in `assets/<profile>/scripts`.
 - Keep secrets in 1Password.
 
 Add a machine tool:
 
-- Put it in the profile global config under `source/<profile>/dotfiles/.config/mise/config.toml`.
+- Put it in the profile global config under `assets/<profile>/dotfiles/.config/mise/config.toml`.
 
 Add an apt package:
 
@@ -114,18 +132,24 @@ Add a profile task:
 
 - Put it in `.mise/config.<profile>.toml`.
 
+Add a TypeScript test:
+
+- Put it in `source/tests/unit`.
+- Run `mise run test-unit`.
+
 Add a Brave policy:
 
-- Common policy: `source/common/policies/brave/policies.json`.
-- Profile extensions: `source/<profile>/policies/brave/extensions.json`.
+- Common policy: `assets/common/policies/brave/policies.json`.
+- Profile extensions: `assets/<profile>/policies/brave/extensions.json`.
 
 ## Path rules
 
 Inside `.mise/config.toml`:
 
 - `[dotfiles]` and `[bootstrap.files]` sources resolve relative to the file.
-- Use `../source/...` from `.mise/`.
+- Use `../assets/...` from `.mise/`.
 - `dotfiles.root = ".."` is required for group roots.
+- `source/` holds development code and tests. It is not deployed.
 
 In hooks and tasks:
 
@@ -155,9 +179,14 @@ Jira:
 Run these before finishing changes:
 
 ```bash
-for f in source/common/scripts/*.sh source/work/scripts/*.sh source/personal/scripts/*.sh; do
+for f in assets/common/scripts/*.sh assets/work/scripts/*.sh assets/personal/scripts/*.sh; do
   bash -n "$f"
 done
+
+mise run format-check
+mise run lint-check
+mise run type-check
+mise run test-unit
 
 MISE_ENV=work mise config ls
 MISE_ENV=work mise tasks
@@ -189,7 +218,8 @@ docker run --rm -it atelier-test
 
 ## Known gaps
 
-- No automated tests or CI.
+- CI is not configured yet.
+- Only a Bun smoke test exists.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Desktop packages apply to both profiles.

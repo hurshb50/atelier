@@ -2,13 +2,13 @@
 dotfile_groups = ["work"]
 
 [bootstrap.files."/etc/brave/policies/managed/mise-extensions.json"]
-source = "../source/work/policies/brave/extensions.json"
+source = "../assets/work/policies/brave/extensions.json"
 owner = "root"
 group = "root"
 mode = "0644"
 
 [tasks.setup-auth]
-run = "{{ config_root | quote }}/source/work/scripts/setup-auth.sh"
+run = "{{ config_root | quote }}/assets/work/scripts/setup-auth.sh"
 
 [tasks.setup-jira]
-run = "{{ config_root | quote }}/source/work/scripts/setup-jira.sh"
+run = "{{ config_root | quote }}/assets/work/scripts/setup-jira.sh"
