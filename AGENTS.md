@@ -230,6 +230,11 @@ MISE_ENV=personal-desktop mise bootstrap --dry-run --only files
 MISE_ENV=personal-server mise bootstrap --dry-run --only files
 ```
 
+Fresh-machine VM test:
+
+- Follow the README VM section.
+- Run `mise run doctor` after reboot.
+
 Docker validation:
 
 ```bash

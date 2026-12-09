@@ -91,21 +91,188 @@ It checks commands, packages, symlinks, fonts, and profiles.
 
 Warnings cover manual items like 1Password and GNOME.
 
-### Fresh-machine runbook
+## VM test environment
 
-1. Push the commit to test.
-2. Snapshot a disposable Ubuntu VM.
-3. Install mise.
-4. Run bootstrap for the profile.
-5. Reboot the VM.
-6. Run `mise run doctor`.
-7. Verify 1Password, Brave, Zed, and GNOME manually.
+Use a disposable VM for fresh-machine tests.
 
-Start with `work-server`, then `work-desktop`.
+A VM is isolated from the host.
 
-Personal profiles share the same scripts.
+A snapshot saves state for a rewind.
 
-Restore the snapshot for each new run.
+### Install tools
+
+```bash
+sudo apt update
+sudo apt install virt-manager libvirt-daemon-system qemu-system-x86 qemu-utils
+sudo systemctl enable --now libvirtd
+sudo usermod -aG libvirt "$USER"
+sudo snap install multipass
+```
+
+Log out and back in after the group change.
+
+### Server VM
+
+Multipass is easiest for servers.
+
+```bash
+multipass launch 26.04 --name atelier-server --cpus 2 --memory 4G --disk 30G
+multipass shell atelier-server
+```
+
+Check the image name if launch fails:
+
+```bash
+multipass find
+```
+
+Snapshot after the first boot:
+
+```bash
+multipass snapshot atelier-server --name fresh --restart
+```
+
+### Desktop VM
+
+Open Virtual Machine Manager.
+
+Create a VM from the Ubuntu 26.04 Desktop ISO.
+
+Download it from `ubuntu.com/download/desktop`.
+
+Use:
+
+- 4 CPUs
+- 8 GB RAM
+- 60 GB disk
+- Virtio video
+- 3D acceleration
+
+Take a snapshot named `fresh`.
+
+### Test flow
+
+Inside the VM:
+
+```bash
+curl https://mise.run | sh
+exec "$SHELL" -l
+```
+
+Then:
+
+```bash
+mise -E work-server bootstrap \
+  --from git@github.com:you/atelier.git \
+  --from-dir ~/.dotfiles \
+  --yes
+```
+
+Replace the URL with your repository.
+
+Reboot.
+
+```bash
+cd ~/.dotfiles
+MISE_ENV=work-server mise run doctor
+```
+
+Verify the manual items.
+
+Start with `work-server`.
+
+Then run `work-desktop`.
+
+Use the matching profile in every command.
+
+Revert to `fresh` between profiles.
+
+```bash
+multipass stop atelier-server
+multipass restore atelier-server.fresh
+multipass start atelier-server
+```
+
+Personal profiles reuse the same scripts.
+
+### Cleanup
+
+Replace names to match your VMs.
+
+Snapshots consume disk.
+
+`purge` frees deleted data.
+
+Deletion is permanent.
+
+Delete old snapshots first:
+
+```bash
+multipass stop atelier-server
+multipass snapshots
+multipass delete atelier-server.fresh
+multipass purge
+multipass start atelier-server
+```
+
+Remove Multipass VMs:
+
+```bash
+multipass stop atelier-server
+multipass delete atelier-server
+multipass purge
+```
+
+Inspect libvirt disks before deleting:
+
+```bash
+virsh list --all
+virsh domblklist atelier-desktop
+virsh snapshot-list atelier-desktop
+```
+
+Delete a libvirt snapshot to free space:
+
+```bash
+virsh snapshot-delete atelier-desktop fresh
+```
+
+Remove libvirt VMs and disks:
+
+```bash
+virsh destroy atelier-desktop
+virsh undefine atelier-desktop --remove-all-storage
+```
+
+Delete leftover disks:
+
+```bash
+sudo rm -f /var/lib/libvirt/images/atelier-desktop.qcow2
+```
+
+GNOME Boxes keeps images here:
+
+```bash
+ls ~/.local/share/gnome-boxes/images
+```
+
+Delete the VM in the Boxes app.
+
+Remove ISOs:
+
+```bash
+rm ~/Downloads/ubuntu-26.04-*.iso
+```
+
+Check free space:
+
+```bash
+df -h /
+multipass list
+virsh list --all
+```
+
+Cloud VMs: delete the instance and its volumes.
 
 ## Daily use
 
