@@ -36,6 +36,7 @@ Each machine uses exactly one profile. Never combine profiles.
 .mise/config.work-server.toml  Work server selector and tasks
 .mise/config.personal-desktop.toml Personal desktop selector and tasks
 .mise/config.personal-server.toml  Personal server selector and tasks
+.github/workflows/ci.yml       CI workflow
 
 source/unit/                   Unit tests
 source/integration/            Integration tests
@@ -242,9 +243,10 @@ docker run --rm -it atelier-test
 
 ## Known gaps
 
-- CI is not configured yet.
+- CI runs on push to main.
 - Integration tests cover auth, Jira, teardown, Zed, GNOME, and bootstrap files.
 - End-to-end tests cover both server profiles.
+- Desktop end-to-end tests are not automated yet.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Docker is the main integration check.

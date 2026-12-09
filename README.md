@@ -217,6 +217,19 @@ Container limits:
 - No GNOME session.
 - Docker service is skipped.
 
+## CI
+
+GitHub Actions runs on push to `main`:
+
+- Format
+- Lint
+- Type check
+- Unit
+- Integration
+- Server end-to-end
+
+Desktop end-to-end tests are not automated yet.
+
 ## Layout
 
 ```text
