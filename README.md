@@ -244,7 +244,6 @@ multipass stop atelier-server
 multipass snapshots
 multipass delete atelier-server.fresh
 multipass purge
-multipass start atelier-server
 ```
 
 Remove Multipass VMs:
