@@ -24,7 +24,7 @@ COPY --chown=${USER}:${USER} . ${HOME}/atelier
 RUN mise -E work bootstrap \
     --from ~/atelier \
     --from-dir ~/.dotfiles \
-    --skip tools,task \
+    --skip services \
     --force-dotfiles \
     --yes
 
