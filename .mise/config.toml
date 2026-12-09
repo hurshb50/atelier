@@ -85,6 +85,9 @@ dotfiles.root = ".."
 version = "canary"
 url = "https://github.com/oven-sh/bun/releases/download/canary/bun-linux-x64.zip"
 
+[tasks.build-images]
+run = "docker buildx bake"
+
 [tasks.format-fix]
 run = "bun fmt source"
 

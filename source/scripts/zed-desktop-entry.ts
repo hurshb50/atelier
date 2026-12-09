@@ -5,6 +5,7 @@ import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { readArgs } from "../modules/args.ts";
 import { runCommand } from "../modules/command.ts";
 import { pathExists } from "../modules/files.ts";
 import { writeStderr, writeStdout } from "../modules/log.ts";
@@ -15,12 +16,14 @@ const FILE_MODE = 0o644;
 /**
  * Finds the Zed binary through mise.
  *
+ * @param profile - Profile used to resolve mise tools.
+ *
  * @returns Binary path, or an empty string.
  *
  * @example
- * const path = await findMiseZed();
+ * const path = await findMiseZed("work-desktop");
  */
-async function findMiseZed(): Promise<string> {
+async function findMiseZed(profile: string): Promise<string> {
     const miseBin = process.env.MISE_BIN ?? "mise";
     const hasMise = Bun.which(miseBin) !== null;
     const miseMissing = !hasMise;
@@ -29,9 +32,9 @@ async function findMiseZed(): Promise<string> {
         return "";
     }
 
-    const result = await runCommand({
-        args: [miseBin, "which", "zed"],
-    });
+    const hasProfile = profile !== "";
+    const args = hasProfile ? [miseBin, "-E", profile, "which", "zed"] : [miseBin, "which", "zed"];
+    const result = await runCommand({ args });
 
     return result.stdout.trim();
 }
@@ -39,13 +42,15 @@ async function findMiseZed(): Promise<string> {
 /**
  * Finds the Zed binary through mise or the environment.
  *
+ * @param profile - Profile used to resolve mise tools.
+ *
  * @returns Absolute binary path, or an empty string.
  *
  * @example
- * const zedBin = await findZedBin();
+ * const zedBin = await findZedBin("work-desktop");
  */
-async function findZedBin(): Promise<string> {
-    const misePath = await findMiseZed();
+async function findZedBin(profile: string): Promise<string> {
+    const misePath = await findMiseZed(profile);
     const hasMisePath = misePath !== "";
 
     if (hasMisePath) {
@@ -82,7 +87,9 @@ async function isExecutable(path: string): Promise<boolean> {
  * await main();
  */
 async function main(): Promise<void> {
-    const zedBin = await findZedBin();
+    const args = readArgs();
+    const [profile = ""] = args;
+    const zedBin = await findZedBin(profile);
     const missing = zedBin === "";
 
     if (missing) {

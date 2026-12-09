@@ -62,6 +62,7 @@ assets/personal-desktop/policies/ Personal desktop Brave extensions
 assets/personal-server/dotfiles/  Personal server files
 
 Dockerfile                      Test harness
+docker-bake.hcl                 Parallel image builds
 ```
 
 ## Common commands
@@ -226,9 +227,7 @@ Docker validation:
 ```bash
 git add -A
 git commit -m "Describe change"
-docker build -t atelier-test .
-docker build --build-arg PROFILE=work-server -t atelier-test-server .
-docker build --build-arg PROFILE=personal-server -t atelier-test-personal-server .
+mise run build-images
 docker run --rm -it atelier-test
 ```
 
@@ -249,8 +248,7 @@ docker run --rm -it atelier-test
 
 - CI runs on push to main.
 - Integration tests cover auth, Jira, teardown, Zed, GNOME, debsig, and bootstrap files.
-- End-to-end tests cover both server profiles.
-- Desktop end-to-end tests are not automated yet.
+- End-to-end tests cover all four profiles.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Docker is the main integration check.

@@ -72,7 +72,7 @@ jobs:
   e2e:
     needs: [unit, integration]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -80,22 +80,17 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - uses: docker/bake-action@v7
         with:
-          context: .
+          files: docker-bake.hcl
           load: true
-          tags: atelier-test-server
-          build-args: |
-            PROFILE=work-server
-          cache-from: type=gha,scope=work-server
-          cache-to: type=gha,mode=max,scope=work-server
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          load: true
-          tags: atelier-test-personal-server
-          build-args: |
-            PROFILE=personal-server
-          cache-from: type=gha,scope=personal-server
-          cache-to: type=gha,mode=max,scope=personal-server
+          set: |
+            work-desktop.cache-from=type=gha,scope=work-desktop
+            work-desktop.cache-to=type=gha,mode=max,scope=work-desktop
+            work-server.cache-from=type=gha,scope=work-server
+            work-server.cache-to=type=gha,mode=max,scope=work-server
+            personal-desktop.cache-from=type=gha,scope=personal-desktop
+            personal-desktop.cache-to=type=gha,mode=max,scope=personal-desktop
+            personal-server.cache-from=type=gha,scope=personal-server
+            personal-server.cache-to=type=gha,mode=max,scope=personal-server
       - run: mise run test-end-to-end

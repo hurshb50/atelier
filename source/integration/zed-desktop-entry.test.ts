@@ -11,8 +11,12 @@ async function makeFake(binDir: string, name: string, body: string): Promise<voi
     await chmod(path, 0o755);
 }
 
-async function runScript(scriptPath: string, env: Record<string, string>): Promise<RunResult> {
-    const proc = Bun.spawn([process.execPath, scriptPath], {
+async function runScript(
+    scriptPath: string,
+    env: Record<string, string>,
+    extraArgs: Array<string> = [],
+): Promise<RunResult> {
+    const proc = Bun.spawn([process.execPath, scriptPath, ...extraArgs], {
         env,
         stderr: "pipe",
         stdin: "ignore",
@@ -38,6 +42,7 @@ interface RunResult {
 
 describe("zed-desktop-entry", () => {
     let binDir = "";
+    let fakeLog = "";
     let tempHome = "";
     let zedApp = "";
     let zedBin = "";
@@ -47,6 +52,7 @@ describe("zed-desktop-entry", () => {
         const prefix = join(baseDir, "atelier-zed-");
         tempHome = await mkdtemp(prefix);
         binDir = join(tempHome, "bin");
+        fakeLog = join(tempHome, "fake.log");
         zedApp = join(tempHome, "zed.app");
         zedBin = join(zedApp, "bin", "zed");
         await mkdir(binDir, { recursive: true });
@@ -84,22 +90,31 @@ Icon=zed
         const scriptPath = new URL("source/scripts/zed-desktop-entry.ts", ROOT).pathname;
 
         const env = {
+            FAKE_LOG: fakeLog,
             FAKE_ZED_BIN: zedBin,
             HOME: tempHome,
             PATH: `${binDir}:/usr/bin:/bin`,
             ...extraEnv,
         };
 
-        return runScript(scriptPath, env);
+        return runScript(scriptPath, env, ["work-desktop"]);
     }
 
     it("writes the desktop entry", async () => {
-        await makeFake(binDir, "mise", `printf '%s\n' "$FAKE_ZED_BIN"`);
+        await makeFake(
+            binDir,
+            "mise",
+            `printf '%s\n' "$*" >> "$FAKE_LOG"
+printf '%s\n' "$FAKE_ZED_BIN"`,
+        );
+
         const result = await runZed();
+        const log = await Bun.file(fakeLog).text();
         const destination = join(tempHome, ".local", "share", "applications", "dev.zed.Zed.desktop");
         const text = await Bun.file(destination).text();
         const expectedIcon = join(zedApp, "share", "icons", "hicolor", "512x512", "apps", "zed.png");
         expect(result.exitCode).toBe(0);
+        expect(log).toContain("-E work-desktop which zed");
         expect(text).toContain(`TryExec=${zedBin}`);
         expect(text).toContain(`Exec=${zedBin}`);
         expect(text).toContain(`Icon=${expectedIcon}`);

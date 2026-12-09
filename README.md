@@ -186,20 +186,28 @@ mise run test-end-to-end
 
 ## Docker test
 
-Build the default `work-desktop` profile:
+Build all four profiles in parallel:
 
 ```bash
-docker build -t atelier-test .
+mise run build-images
 ```
 
-Build another profile with a build argument:
+That runs `docker buildx bake` with `docker-bake.hcl`.
+
+Tags:
+
+- `atelier-test` (work desktop)
+- `atelier-test-server`
+- `atelier-test-personal-desktop`
+- `atelier-test-personal-server`
+
+Build one profile with a build argument:
 
 ```bash
 docker build --build-arg PROFILE=work-server -t atelier-test-server .
-docker build --build-arg PROFILE=personal-server -t atelier-test-personal-server .
 ```
 
-The server end-to-end tests use these images.
+The end-to-end tests use these images.
 
 Run:
 
@@ -226,9 +234,7 @@ GitHub Actions runs on push to `main`:
 - Type check
 - Unit
 - Integration
-- Server end-to-end
-
-Desktop end-to-end tests are not automated yet.
+- All four profiles end-to-end
 
 ## Layout
 
@@ -265,6 +271,7 @@ source/
 bunfig.toml
 package.json
 tsconfig.json
+docker-bake.hcl
 Dockerfile
 README.md
 AGENTS.md

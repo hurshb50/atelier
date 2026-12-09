@@ -31,7 +31,7 @@ post-dotfiles = ["fc-cache -f", "{{ mise_bin | quote }} x http:bun@canary -- bun
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/zed-desktop-entry.ts"
+run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/zed-desktop-entry.ts personal-desktop"
 
 [bootstrap.packages]
 "apt:1password" = "latest"
