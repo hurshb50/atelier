@@ -48,7 +48,11 @@ printf '%s' "test-token"`,
         await makeFake("jira", `printf 'jira:token=%s args=%s\n' "$JIRA_API_TOKEN" "$*" >> "$FAKE_LOG"`);
     }
 
-    async function runJira(extraEnv: Record<string, string> = {}, extraArgs: Array<string> = []): Promise<RunResult> {
+    async function runJira(
+        defaultRef: string,
+        extraEnv: Record<string, string> = {},
+        extraArgs: Array<string> = [],
+    ): Promise<RunResult> {
         const script = new URL("source/scripts/setup-jira.ts", ROOT).pathname;
 
         const env = {
@@ -58,7 +62,7 @@ printf '%s' "test-token"`,
             ...extraEnv,
         };
 
-        const proc = Bun.spawn([process.execPath, script, ...extraArgs], {
+        const proc = Bun.spawn([process.execPath, script, defaultRef, ...extraArgs], {
             env,
             stderr: "pipe",
             stdin: "ignore",
@@ -78,11 +82,7 @@ printf '%s' "test-token"`,
 
     it("configures Jira", async () => {
         await makeJiraFakes();
-
-        const result = await runJira({
-            JIRA_TOKEN_REF: "op://Work/Jira/token",
-        });
-
+        const result = await runJira("op://Work/Jira/token");
         const log = await Bun.file(fakeLog).text();
         expect(result.exitCode).toBe(0);
         expect(log).toContain("op:read op://Work/Jira/token");
@@ -91,7 +91,7 @@ printf '%s' "test-token"`,
 
     it("forwards extra arguments", async () => {
         await makeJiraFakes();
-        const result = await runJira({ JIRA_TOKEN_REF: "op://Work/Jira/token" }, ["--project", "SW"]);
+        const result = await runJira("op://Work/Jira/token", {}, ["--project", "SW"]);
         const log = await Bun.file(fakeLog).text();
         expect(result.exitCode).toBe(0);
         expect(log).toContain("args=init --force --project SW");
@@ -100,7 +100,7 @@ printf '%s' "test-token"`,
     it("rejects a missing reference", async () => {
         await makeJiraFakes();
 
-        const result = await runJira({
+        const result = await runJira("", {
             JIRA_TOKEN_REF: "",
         });
 
@@ -111,7 +111,7 @@ printf '%s' "test-token"`,
     it("rejects a non-op reference", async () => {
         await makeJiraFakes();
 
-        const result = await runJira({
+        const result = await runJira("op://Work/Jira/token", {
             JIRA_TOKEN_REF: "https://example.com/token",
         });
 

@@ -80,6 +80,19 @@ mise x http:bun@canary -- bun --version
         expect(result.exitCode).toBe(0);
     });
 
+    it.each([
+        ["work-server", WORK_SERVER_IMAGE],
+        ["personal-server", PERSONAL_SERVER_IMAGE],
+    ])("passes doctor for %s", async (profile, image) => {
+        const command = `cd "$HOME/.dotfiles"
+mise -E ${profile} run doctor`;
+
+        const result = await runContainer(image, command);
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("Doctor summary");
+        expect(result.stdout).toContain("0 fail");
+    });
+
     it("lists Jira tasks only for work-server", async () => {
         const workCommand = `cd "$HOME/.dotfiles"
 mise -E work-server tasks`;

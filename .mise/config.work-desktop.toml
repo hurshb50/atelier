@@ -67,4 +67,7 @@ linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
 run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-auth.ts op://Work/GitHub/token"
 
 [tasks.setup-jira]
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-jira.ts"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-jira.ts op://Work/Jira/token"
+
+[tasks.doctor]
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/doctor.ts work-desktop"

@@ -60,6 +60,19 @@ mise -E ${profile} bootstrap --skip packages --skip services --force-dotfiles --
         expect(result.stdout).toContain("Teardown mode: dry run");
     });
 
+    it.each([
+        ["work-desktop", WORK_DESKTOP_IMAGE],
+        ["personal-desktop", PERSONAL_DESKTOP_IMAGE],
+    ])("passes doctor for %s", async (profile, image) => {
+        const command = `cd "$HOME/.dotfiles"
+mise -E ${profile} run doctor`;
+
+        const result = await runContainer(image, command);
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain("Doctor summary");
+        expect(result.stdout).toContain("0 fail");
+    });
+
     it("installs Jira on work desktop only", async () => {
         const workCommand = `cd "$HOME/.dotfiles"
 mise -E work-desktop tasks`;

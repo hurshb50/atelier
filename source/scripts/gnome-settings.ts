@@ -1,11 +1,11 @@
 #!/usr/bin/env bun
 
-import { homedir, userInfo } from "node:os";
-import { join } from "node:path";
+import { homedir } from "node:os";
 
 import { runCommand } from "../modules/command.ts";
-import { isSocket, pathExists } from "../modules/files.ts";
+import { pathExists } from "../modules/files.ts";
 import { writeStdout } from "../modules/log.ts";
+import { hasSession } from "../modules/session.ts";
 
 const HOME = homedir();
 const WALLPAPER = `file://${HOME}/.local/share/backgrounds/horizontal-wallpaper.jpeg`;
@@ -378,24 +378,7 @@ async function applySettings(settings: Array<GnomeSetting>): Promise<void> {
 }
 
 /**
- * Checks whether a D-Bus session is available.
- *
- * @returns True when a session bus address or socket exists.
- *
- * @example
- * const session = await hasSession();
- */
-async function hasSession(): Promise<boolean> {
-    const address = process.env.DBUS_SESSION_BUS_ADDRESS ?? "";
-    const hasAddress = address !== "";
-    const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${userInfo().uid}`;
-    const socketPath = join(runtimeDir, "bus");
-    const socketPresent = await isSocket(socketPath);
-
-    return hasAddress || socketPresent;
-}
-
-/**
+ * Applies one setting when the schema and key exist.
  * Applies GNOME settings when a D-Bus session is available.
  *
  * @example

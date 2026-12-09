@@ -15,9 +15,10 @@ const REQUIRED_COMMANDS = ["jira", "op"];
  * await main();
  */
 async function main(): Promise<void> {
-    const extraArgs = readArgs();
+    const args = readArgs();
+    const [defaultRef = "", ...extraArgs] = args;
     requireCommands(REQUIRED_COMMANDS);
-    const ref = resolveRef();
+    const ref = resolveRef(defaultRef);
 
     await runJira({
         extraArgs,
@@ -28,13 +29,17 @@ async function main(): Promise<void> {
 /**
  * Resolves the Jira token reference.
  *
+ * @param defaultRef - Profile default reference.
+ *
  * @returns Reference to read from 1Password.
  *
  * @example
- * const ref = resolveRef();
+ * const ref = resolveRef("op://Work/Jira/token");
  */
-function resolveRef(): string {
-    const ref = process.env.JIRA_TOKEN_REF ?? "";
+function resolveRef(defaultRef: string): string {
+    const configured = process.env.JIRA_TOKEN_REF ?? "";
+    const hasOverride = configured !== "";
+    const ref = hasOverride ? configured : defaultRef;
     const missing = ref === "";
 
     if (missing) {

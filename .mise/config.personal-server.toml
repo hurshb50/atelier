@@ -3,3 +3,6 @@ dotfile_groups = ["personal-server"]
 
 [tasks.setup-auth]
 run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-auth.ts op://Personal/GitHub/token"
+
+[tasks.doctor]
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/doctor.ts personal-server"
