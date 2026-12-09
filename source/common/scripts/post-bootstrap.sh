@@ -26,4 +26,5 @@ Bootstrap complete. Manual checklist:
 21. Verify Cloudflare, Blue Cross MA, and GitHub Work logins.
 22. Sign in to 1Password browser extension.
 23. Pick wallpapers if needed.
+24. Run `mise -E work run setup-jira` to configure JiraCLI.
 EOF

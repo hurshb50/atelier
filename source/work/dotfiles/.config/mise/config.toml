@@ -1,5 +1,9 @@
 [tools]
+"aqua:ankitpokhrel/jira-cli" = "latest"
 fzf = "latest"
 gh = "latest"
 oh-my-posh = "latest"
 zoxide = "latest"
+
+[env]
+JIRA_TOKEN_REF = "op://Work/Jira/token"

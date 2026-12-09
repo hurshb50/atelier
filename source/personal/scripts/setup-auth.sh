@@ -8,13 +8,7 @@ for command in op gh; do
     fi
 done
 
-token_ref="${GITHUB_TOKEN_REF:-}"
-
-if [ -z "$token_ref" ]; then
-    echo "GITHUB_TOKEN_REF is required." >&2
-    echo "Run with a personal or work profile." >&2
-    exit 1
-fi
+token_ref="${GITHUB_TOKEN_REF:-op://Personal/GitHub/token}"
 
 case "$token_ref" in
     op://*) ;;

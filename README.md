@@ -1,10 +1,10 @@
 # atelier
 
-Dotfiles and machine setup for work and personal computers.
+Machine setup and dotfiles for work and personal computers.
 
-The repo drives setup. Home files are symlinks into the repo checkout.
+Common files are shared. A profile selects either `work` or `personal`.
 
-## New machine
+## Fresh machine
 
 Install mise first:
 
@@ -13,7 +13,7 @@ curl https://mise.run | sh
 exec "$SHELL" -l
 ```
 
-Then pick a profile.
+Then bootstrap one profile.
 
 Work:
 
@@ -21,7 +21,6 @@ Work:
 mise -E work bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
-  --skip tools,task \
   --yes
 ```
 
@@ -31,25 +30,59 @@ Personal:
 mise -E personal bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
-  --skip tools,task \
   --yes
 ```
 
 Replace the Git URL with your repository.
 
-## What this does
+Use one profile per machine. Never apply both.
+
+## What bootstrap does
 
 - Clones the repo to `~/.dotfiles`.
 - Links common dotfiles into `~`.
-- Links the chosen profile into `~`.
+- Links the selected profile into `~`.
 - Deploys that profile's global mise config.
-- Skips Bun and dev tasks.
+- Installs apt packages and mise tools.
+- Writes Brave policies.
+- Clones and builds `ble.sh`.
+- Installs the Zed desktop entry.
+- Prints a manual checklist.
 
 If existing files block the run, add `--force-dotfiles`.
 
-## Edit and push
+## After bootstrap
 
-Your home files link into `~/.dotfiles`.
+Sign in to 1Password. Enable CLI integration and the SSH agent.
+
+Then configure authentication.
+
+Work:
+
+```bash
+cd ~/.dotfiles
+MISE_ENV=work mise run setup-auth
+MISE_ENV=work mise run setup-jira
+```
+
+Personal:
+
+```bash
+cd ~/.dotfiles
+MISE_ENV=personal mise run setup-auth
+```
+
+`setup-jira` writes:
+
+```text
+~/.config/.jira/.config.yml
+```
+
+That file is not managed by this repo yet.
+
+## Daily use
+
+Home files are symlinks into `~/.dotfiles`.
 
 Edit them normally. Then commit and push:
 
@@ -60,81 +93,125 @@ git commit -m "Update dotfiles"
 git push
 ```
 
-## Another machine
+On another machine:
 
 ```bash
 cd ~/.dotfiles
 git pull
-mise dot apply
+MISE_ENV=work mise dot apply
 ```
 
 Changed files update automatically. New files need `mise dot apply`.
 
+Use `MISE_ENV=personal` on personal machines.
+
 ## Update setup
 
-Run the same profile command with `--update`:
+Commit and push local changes first.
+
+Then rerun bootstrap with `--update`:
 
 ```bash
 mise -E work bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
   --update \
-  --skip tools,task \
   --yes
-```
-
-Commit and push local changes first.
-
-## Development
-
-Bun is installed only inside this repo.
-
-```bash
-cd ~/.dotfiles
-mise install
-mise run test-unit
-```
-
-Available tasks:
-
-```text
-mise run format-fix
-mise run lint-check
-mise run type-check
-mise run test-unit
-mise run test-end-to-end
 ```
 
 ## Profiles
 
-Each machine uses one profile:
+Each machine uses exactly one profile:
 
 - `work`
 - `personal`
 
-Profile files live in `assets/<profile>/dotfiles`.
+Profile files live in `source/<profile>`.
 
-Never apply both profiles on one machine.
-
-Switching profiles? Add `--prune-dotfiles`.
+Switching profiles on one machine needs `--prune-dotfiles`.
 
 ## Check state
 
+Run these from the checkout:
+
 ```bash
-mise bootstrap status
-mise dot status
+cd ~/.dotfiles
+MISE_ENV=work mise bootstrap status
+MISE_ENV=work mise dot status
 ```
+
+Profile flags are required. Without them, both dotfile groups apply and conflict.
+
+## Tasks
+
+Shared task:
+
+```bash
+mise run teardown -- --dry-run
+```
+
+Work tasks:
+
+```bash
+MISE_ENV=work mise run setup-auth
+MISE_ENV=work mise run setup-jira
+```
+
+Personal task:
+
+```bash
+MISE_ENV=personal mise run setup-auth
+```
+
+## Docker test
+
+Build:
+
+```bash
+docker build -t atelier-test .
+```
+
+Run:
+
+```bash
+docker run --rm -it atelier-test
+```
+
+The Dockerfile runs `bootstrap` during build. It is not a full fresh-machine test.
+
+Container limits:
+
+- No systemd.
+- No 1Password sign-in.
+- No SSH agent.
+- No GNOME session.
+- Docker service is skipped.
 
 ## Layout
 
 ```text
-assets/common/dotfiles/       Shared dotfiles
-assets/work/dotfiles/         Work profile
-assets/personal/dotfiles/     Personal profile
-.mise/config.toml             Setup recipe
-.mise/config.work.toml        Work selector
-.mise/config.personal.toml    Personal selector
-source/                       atelier source
+.mise/
+├── config.toml
+├── config.work.toml
+└── config.personal.toml
+
+source/
+├── common/
+│   ├── dotfiles/
+│   ├── policies/
+│   └── scripts/
+├── work/
+│   ├── dotfiles/
+│   ├── policies/
+│   └── scripts/
+└── personal/
+    ├── dotfiles/
+    ├── policies/
+    └── scripts/
+
+Dockerfile
+README.md
+AGENTS.md
 ```
 
 ## Related docs
