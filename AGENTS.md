@@ -204,6 +204,7 @@ mise run lint-check
 mise run type-check
 mise run test-unit
 mise run test-integration
+mise run test-end-to-end
 
 MISE_ENV=work-desktop mise config ls
 MISE_ENV=work-server mise config ls
@@ -223,6 +224,7 @@ git add -A
 git commit -m "Describe change"
 docker build -t atelier-test .
 docker build --build-arg PROFILE=work-server -t atelier-test-server .
+docker build --build-arg PROFILE=personal-server -t atelier-test-personal-server .
 docker run --rm -it atelier-test
 ```
 
@@ -242,7 +244,7 @@ docker run --rm -it atelier-test
 
 - CI is not configured yet.
 - Integration tests cover auth, Jira, teardown, Zed, GNOME, and bootstrap files.
-- No end-to-end tests yet.
+- End-to-end tests cover both server profiles.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Docker is the main integration check.

@@ -181,6 +181,7 @@ mise run lint-check
 mise run type-check
 mise run test-unit
 mise run test-integration
+mise run test-end-to-end
 ```
 
 ## Docker test
@@ -195,7 +196,10 @@ Build another profile with a build argument:
 
 ```bash
 docker build --build-arg PROFILE=work-server -t atelier-test-server .
+docker build --build-arg PROFILE=personal-server -t atelier-test-personal-server .
 ```
+
+The server end-to-end tests use these images.
 
 Run:
 
