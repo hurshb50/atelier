@@ -114,7 +114,7 @@ source/
 ├── scripts/
 └── modules/
 
-docs/
+documentation/
 ├── usage.md
 ├── vm-testing.md
 └── development.md
