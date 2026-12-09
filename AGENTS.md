@@ -83,11 +83,14 @@ cd ~/.dotfiles
 MISE_ENV=work-desktop mise install
 MISE_ENV=work-desktop mise run setup-auth
 MISE_ENV=work-desktop mise run setup-jira
+MISE_ENV=work-desktop mise run doctor
 MISE_ENV=work-desktop mise bootstrap status
 MISE_ENV=work-desktop mise dot apply --dry-run
 ```
 
 Both work profiles run `setup-auth` and `setup-jira`. Both personal profiles run `setup-auth` only.
+
+`doctor` checks the bootstrapped state for the active profile.
 
 Shared teardown:
 
@@ -159,6 +162,11 @@ Add an integration test:
 
 - Put it in `source/integration`.
 - Run `mise run test-integration`.
+
+Add a doctor check:
+
+- Put it in `source/scripts/doctor.ts`.
+- Warn for manual items.
 
 Add a Brave policy:
 
@@ -243,6 +251,7 @@ docker run --rm -it atelier-test
 - `teardown` is partial; it removes legacy items only.
 - Apt source cleanup for 1Password is intentional. Do not remove it.
 - Hooks install Bun with `mise x` before running TypeScript scripts.
+- Shared image stages build common and desktop packages once.
 
 ## Known gaps
 
@@ -252,3 +261,4 @@ docker run --rm -it atelier-test
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Docker is the main integration check.
+- No automated fresh-VM bootstrap test yet.

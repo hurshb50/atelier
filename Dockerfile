@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=common-packages
+ARG BASE_IMAGE
 
 FROM ubuntu:26.04 AS base
 

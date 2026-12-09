@@ -76,6 +76,37 @@ Use the matching profile for the machine:
 
 That file is not managed by this repo yet.
 
+Work tasks default to `op://Work/Jira/token`.
+
+## Check a fresh machine
+
+Run the doctor after bootstrap:
+
+```bash
+cd ~/.dotfiles
+MISE_ENV=work-desktop mise run doctor
+```
+
+It checks commands, packages, symlinks, fonts, and profiles.
+
+Warnings cover manual items like 1Password and GNOME.
+
+### Fresh-machine runbook
+
+1. Push the commit to test.
+2. Snapshot a disposable Ubuntu VM.
+3. Install mise.
+4. Run bootstrap for the profile.
+5. Reboot the VM.
+6. Run `mise run doctor`.
+7. Verify 1Password, Brave, Zed, and GNOME manually.
+
+Start with `work-server`, then `work-desktop`.
+
+Personal profiles share the same scripts.
+
+Restore the snapshot for each new run.
+
 ## Daily use
 
 Home files are symlinks into `~/.dotfiles`.
@@ -194,6 +225,8 @@ mise run build-images
 
 That runs `docker buildx bake` with `docker-bake.hcl`.
 
+Shared stages install common and desktop packages once.
+
 Tags:
 
 - `atelier-test` (work desktop)
@@ -201,10 +234,10 @@ Tags:
 - `atelier-test-personal-desktop`
 - `atelier-test-personal-server`
 
-Build one profile with a build argument:
+Build one profile with bake:
 
 ```bash
-docker build --build-arg PROFILE=work-server -t atelier-test-server .
+docker buildx bake work-server
 ```
 
 The end-to-end tests use these images.
