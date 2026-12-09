@@ -26,7 +26,6 @@ COPY --chown=${USER}:${USER} . ${HOME}/atelier
 
 ARG PROFILE=work-desktop
 
-# Keep the expensive package install in its own layer.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     --mount=type=cache,target=/home/tester/.cache/mise,mode=0777,sharing=locked \
@@ -36,8 +35,9 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
       --from-dir ~/.dotfiles \
       --yes
 
-# Repos, dotfiles, tools, and hooks reuse the package layer.
-RUN --mount=type=cache,target=/home/tester/.cache/mise,mode=0777,sharing=locked \
+RUN --mount=type=cache,id=mise-downloads-v2,target=/home/tester/.cache/mise,uid=1001,gid=1001,mode=0700,sharing=locked \
+    MISE_GITHUB_ATTESTATIONS=false \
+    MISE_SLSA=false \
     mise -E "${PROFILE}" bootstrap \
       --skip packages \
       --from ~/atelier \
