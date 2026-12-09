@@ -1,2 +1,11 @@
 [bootstrap]
 dotfile_groups = ["personal"]
+
+[vars]
+github_token_ref = "op://Personal/GitHub/token"
+
+[bootstrap.files."/etc/brave/policies/managed/mise-extensions.json"]
+source = "../source/personal/policies/brave/extensions.json"
+owner = "root"
+group = "root"
+mode = "0644"

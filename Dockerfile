@@ -7,6 +7,7 @@ RUN apt-get update \
 ENV USER=tester
 ENV HOME=/home/${USER}
 ENV PATH="${HOME}/.local/bin:${PATH}"
+ENV LANG=C.UTF-8
 
 RUN useradd --create-home --user-group --shell /bin/bash ${USER} \
     && printf '%s\n' "${USER} ALL=(ALL) NOPASSWD:ALL" \

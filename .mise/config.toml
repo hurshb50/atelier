@@ -110,3 +110,14 @@ version = "1.30.2"
 
 [tools."github:zed-industries/zed".platforms]
 linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
+
+[tasks.setup-auth]
+run = "GITHUB_TOKEN_REF={{ vars.github_token_ref | default(value='') | quote }} {{ config_root | quote }}/source/common/scripts/setup-auth.sh"
+
+[tasks.teardown]
+usage = '''
+flag "--dry-run" help="Preview changes"
+flag "-y --yes" help="Apply changes"
+flag "--purge-data" help="Remove user data"
+'''
+run = "{{ config_root | quote }}/source/common/scripts/teardown.sh{% if usage.dry_run %} --dry-run{% endif %}{% if usage.yes %} --yes{% endif %}{% if usage.purge_data %} --purge-data{% endif %}"
