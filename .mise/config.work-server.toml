@@ -1,0 +1,8 @@
+[bootstrap]
+dotfile_groups = ["work-server"]
+
+[tasks.setup-auth]
+run = "{{ config_root | quote }}/assets/work-server/scripts/setup-auth.sh"
+
+[tasks.setup-jira]
+run = "{{ config_root | quote }}/assets/work-server/scripts/setup-jira.sh"

@@ -1,11 +1,3 @@
-[bootstrap.apt.sources.brave]
-architectures = "amd64 arm64"
-components = "main"
-fingerprint = "DBF1A116C220B8C7164F98230686B78420038257"
-key = "https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg"
-suites = "stable"
-uris = "https://brave-browser-apt-release.s3.brave.com"
-
 [bootstrap.apt.sources.docker]
 components = "stable"
 fingerprint = "9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88"
@@ -20,22 +12,10 @@ key = "https://downloads.1password.com/linux/keys/1password.asc"
 suites = "stable"
 uris = "https://downloads.1password.com/linux/debian/amd64"
 
-[bootstrap.directories."/etc/brave/policies/managed"]
-group = "root"
-mode = "0755"
-owner = "root"
-
 [bootstrap.directories."~/.ssh"]
 mode = "0700"
 
-[bootstrap.files."/etc/brave/policies/managed/mise.json"]
-group = "root"
-mode = "0644"
-owner = "root"
-source = "../assets/common/policies/brave/policies.json"
-
 [bootstrap.hooks]
-post-dotfiles = ["fc-cache -f", "{{ config_root }}/assets/common/scripts/gnome-settings.sh"]
 post-packages = [
     'sudo usermod --append --groups docker "$(id -un)"',
     'sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list',
@@ -44,8 +24,8 @@ post-repos = 'cd ~/.local/share/blesh && make -s'
 pre-packages = "sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ config_root | quote }}/assets/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
 
 [bootstrap.hooks.post-tools]
-description = "Install the Zed desktop entry and Bun dependencies"
-run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/assets/common/scripts/zed-desktop-entry.sh && cd {{ config_root | quote }} && {{ mise_bin | quote }} x http:bun@canary -- bun install --frozen-lockfile"
+description = "Install Bun dependencies"
+run = "cd {{ config_root | quote }} && {{ mise_bin | quote }} x http:bun@canary -- bun install --frozen-lockfile"
 
 [bootstrap.hooks.final]
 description = "Print manual next steps"
@@ -65,27 +45,7 @@ run = "{{ config_root | quote }}/assets/common/scripts/post-bootstrap.sh"
 "apt:git-lfs" = "latest"
 "apt:unzip" = "latest"
 "apt:xz-utils" = "latest"
-"apt:1password" = "latest"
 "apt:1password-cli" = "latest"
-"apt:brave-browser" = "latest"
-"apt:fontconfig" = "latest"
-"apt:gnome-keyring" = "latest"
-"apt:hydrapaper" = "latest"
-"apt:libasound2t64" = "latest"
-"apt:libfontconfig1" = "latest"
-"apt:libglib2.0-0t64" = "latest"
-"apt:libvulkan1" = "latest"
-"apt:libwayland-client0" = "latest"
-"apt:libwayland-cursor0" = "latest"
-"apt:libwayland-egl1" = "latest"
-"apt:libx11-xcb1" = "latest"
-"apt:libxcb1" = "latest"
-"apt:libxkbcommon-x11-0" = "latest"
-"apt:libxkbcommon0" = "latest"
-"apt:mesa-vulkan-drivers" = "latest"
-"apt:pipewire-alsa" = "latest"
-"apt:xdg-desktop-portal" = "latest"
-"apt:xdg-desktop-portal-gnome" = "latest"
 
 [bootstrap.repos."~/.local/share/blesh"]
 ref = "master"
@@ -95,14 +55,24 @@ url = "https://github.com/akinomyoga/ble.sh.git"
 enabled = true
 state = "running"
 
-[dotfile_groups.personal]
+[dotfile_groups.work-desktop]
 mode = "symlink-each"
-root = "assets/personal/dotfiles"
+root = "assets/work-desktop/dotfiles"
 target = "~"
 
-[dotfile_groups.work]
+[dotfile_groups.work-server]
 mode = "symlink-each"
-root = "assets/work/dotfiles"
+root = "assets/work-server/dotfiles"
+target = "~"
+
+[dotfile_groups.personal-desktop]
+mode = "symlink-each"
+root = "assets/personal-desktop/dotfiles"
+target = "~"
+
+[dotfile_groups.personal-server]
+mode = "symlink-each"
+root = "assets/personal-server/dotfiles"
 target = "~"
 
 [dotfiles]
@@ -113,14 +83,6 @@ dotfiles.root = ".."
 
 [tools]
 "http:bun" = "canary"
-
-[tools."github:zed-industries/zed"]
-bin_path = "zed.app/bin"
-strip_components = 0
-version = "1.30.2"
-
-[tools."github:zed-industries/zed".platforms]
-linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
 
 [tasks.format-fix]
 run = "bun fmt source"

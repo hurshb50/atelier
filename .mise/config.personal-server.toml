@@ -1,0 +1,5 @@
+[bootstrap]
+dotfile_groups = ["personal-server"]
+
+[tasks.setup-auth]
+run = "{{ config_root | quote }}/assets/personal-server/scripts/setup-auth.sh"

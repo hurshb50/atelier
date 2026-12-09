@@ -4,7 +4,7 @@ Instructions and context for agents working in this repo.
 
 ## Purpose
 
-`atelier` provisions work and personal Ubuntu machines.
+`atelier` provisions work and personal Ubuntu machines, both desktop and server.
 
 It installs packages, tools, dotfiles, policies, and authentication helpers.
 
@@ -20,18 +20,22 @@ Two config layers:
 Profiles are selected with `-E`:
 
 ```bash
-mise -E work ...
-mise -E personal ...
+mise -E work-desktop ...
+mise -E work-server ...
+mise -E personal-desktop ...
+mise -E personal-server ...
 ```
 
-`work` and `personal` groups must never apply together.
+Each machine uses exactly one profile. Never combine profiles.
 
 ## File map
 
 ```text
-.mise/config.toml              Bootstrap recipe
-.mise/config.work.toml         Work selector and tasks
-.mise/config.personal.toml     Personal selector and tasks
+.mise/config.toml              Common bootstrap recipe
+.mise/config.work-desktop.toml Work desktop selector and tasks
+.mise/config.work-server.toml  Work server selector and tasks
+.mise/config.personal-desktop.toml Personal desktop selector and tasks
+.mise/config.personal-server.toml  Personal server selector and tasks
 
 source/unit/                   Unit tests
 source/integration/            Integration tests
@@ -40,13 +44,19 @@ assets/common/dotfiles/        Shared files
 assets/common/policies/        Brave and 1Password policies
 assets/common/scripts/         Shared scripts
 
-assets/work/dotfiles/          Work files
-assets/work/policies/          Work Brave extensions
-assets/work/scripts/           Work auth and Jira
+assets/work-desktop/dotfiles/  Work desktop files
+assets/work-desktop/policies/  Work desktop Brave extensions
+assets/work-desktop/scripts/   Work desktop auth and Jira
 
-assets/personal/dotfiles/      Personal files
-assets/personal/policies/      Personal Brave extensions
-assets/personal/scripts/       Personal auth
+assets/work-server/dotfiles/   Work server files
+assets/work-server/scripts/    Work server auth and Jira
+
+assets/personal-desktop/dotfiles/ Personal desktop files
+assets/personal-desktop/policies/ Personal desktop Brave extensions
+assets/personal-desktop/scripts/  Personal desktop auth
+
+assets/personal-server/dotfiles/  Personal server files
+assets/personal-server/scripts/   Personal server auth
 
 Dockerfile                      Test harness
 ```
@@ -56,7 +66,7 @@ Dockerfile                      Test harness
 Fresh machine:
 
 ```bash
-mise -E work bootstrap \
+mise -E work-desktop bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
@@ -66,18 +76,14 @@ Repo-scoped commands:
 
 ```bash
 cd ~/.dotfiles
-MISE_ENV=work mise install
-MISE_ENV=work mise run setup-auth
-MISE_ENV=work mise run setup-jira
-MISE_ENV=work mise bootstrap status
-MISE_ENV=work mise dot apply --dry-run
+MISE_ENV=work-desktop mise install
+MISE_ENV=work-desktop mise run setup-auth
+MISE_ENV=work-desktop mise run setup-jira
+MISE_ENV=work-desktop mise bootstrap status
+MISE_ENV=work-desktop mise dot apply --dry-run
 ```
 
-Personal:
-
-```bash
-MISE_ENV=personal mise run setup-auth
-```
+Both work profiles run `setup-auth` and `setup-jira`. Both personal profiles run `setup-auth` only.
 
 Shared teardown:
 
@@ -129,7 +135,9 @@ Add a machine tool:
 
 Add an apt package:
 
-- Put it in `[bootstrap.packages]` in `.mise/config.toml`.
+- Common: put it in `[bootstrap.packages]` in `.mise/config.toml`.
+- Desktop-only: put it in both desktop profile configs.
+- Persona-only: put it in both matching persona profiles.
 
 Add a profile task:
 
@@ -142,8 +150,9 @@ Add a TypeScript test:
 
 Add a Brave policy:
 
-- Common policy: `assets/common/policies/brave/policies.json`.
-- Profile extensions: `assets/<profile>/policies/brave/extensions.json`.
+- Common policy: `assets/common/policies/brave/policies.json`, referenced by both desktop profiles.
+- Desktop extensions: `assets/<desktop-profile>/policies/brave/extensions.json`.
+- Servers do not deploy Brave files.
 
 ## Path rules
 
@@ -153,6 +162,7 @@ Inside `.mise/config.toml`:
 - Use `../assets/...` from `.mise/`.
 - `dotfiles.root = ".."` is required for group roots.
 - `source/` holds development code and tests. It is not deployed.
+- The four dotfile groups are independent. Do not apply two at once.
 
 In hooks and tasks:
 
@@ -182,20 +192,22 @@ Jira:
 Run these before finishing changes:
 
 ```bash
-for f in assets/common/scripts/*.sh assets/work/scripts/*.sh assets/personal/scripts/*.sh; do
-  bash -n "$f"
-done
+find assets -name '*.sh' -exec bash -n {} \;
 
 mise run format-check
 mise run lint-check
 mise run type-check
 mise run test-unit
 
-MISE_ENV=work mise config ls
-MISE_ENV=work mise tasks
-MISE_ENV=personal mise tasks
+MISE_ENV=work-desktop mise config ls
+MISE_ENV=work-server mise config ls
+MISE_ENV=personal-desktop mise config ls
+MISE_ENV=personal-server mise config ls
 
-MISE_ENV=work mise bootstrap --dry-run --only files
+MISE_ENV=work-desktop mise bootstrap --dry-run --only files
+MISE_ENV=work-server mise bootstrap --dry-run --only files
+MISE_ENV=personal-desktop mise bootstrap --dry-run --only files
+MISE_ENV=personal-server mise bootstrap --dry-run --only files
 ```
 
 Docker validation:
@@ -211,7 +223,7 @@ docker run --rm -it atelier-test
 
 - `--from` clones the committed repo. Commit before rebuilding.
 - `mise dot apply` and `bootstrap status` need the checkout and `-E`.
-- Without `-E`, both groups apply and conflict.
+- Without `-E`, all groups apply and conflict.
 - Docker has no systemd, so services are skipped.
 - Docker has no 1Password session, so auth tasks cannot complete.
 - Desktop hooks skip without D-Bus.
@@ -225,5 +237,4 @@ docker run --rm -it atelier-test
 - Only a Bun smoke test exists.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
-- Desktop packages apply to both profiles.
 - Docker is the main integration check.

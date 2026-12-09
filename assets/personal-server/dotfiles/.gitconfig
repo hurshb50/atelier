@@ -1,0 +1,24 @@
+[init]
+	defaultBranch = main
+
+[push]
+	autoSetupRemote = true
+
+[merge]
+	conflictStyle = merge
+
+[diff]
+	algorithm = histogram
+
+[fetch]
+	prune = true
+
+[rerere]
+	enabled = true
+
+[branch]
+	sort = -committerdate
+
+[user]
+	name = "Hursh Patel"
+	email = "hurshb50@gmail.com"

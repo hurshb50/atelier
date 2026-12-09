@@ -8,23 +8,31 @@ Bootstrap complete. Manual checklist:
 3. Enable SSH agent.
 4. Enable system authentication.
 5. Keep 1Password in the system tray.
-6. Run `mise -E work run setup-auth` or `mise -E personal run setup-auth`.
-7. Sign in to Brave Sync.
-8. Open `brave://policy`; remove any policy errors.
-9. Verify the new tab page is blank.
-10. Re-pin Chrome Labs if wanted.
-11. Clear saved Brave passwords once.
-12. Confirm P3A is off.
-13. Sign in to Dark Reader and Okta if needed.
-14. Sign in to Zed.
-15. Set up HydraPaper per monitor.
-16. Add SSH keys to 1Password.
-17. Add public keys to GitHub, personal and work.
-18. Test `ssh -T git@github.com`.
-19. Test `gh auth status`.
-20. Log out and back in for the Docker group.
-21. Verify Cloudflare, Blue Cross MA, and GitHub Work logins.
+6. Run setup-auth with the matching profile:
+   mise -E work-desktop run setup-auth
+   mise -E work-server run setup-auth
+   mise -E personal-desktop run setup-auth
+   mise -E personal-server run setup-auth
+7. Add SSH keys to 1Password.
+8. Add public keys to GitHub, personal and work.
+9. Test `ssh -T git@github.com`.
+10. Test `gh auth status`.
+11. Log out and back in for the Docker group.
+12. Verify Cloudflare, Blue Cross MA, and GitHub Work logins.
+
+Desktop profiles only:
+13. Sign in to Brave Sync.
+14. Open `brave://policy`; remove any policy errors.
+15. Verify the new tab page is blank.
+16. Re-pin Chrome Labs if wanted.
+17. Clear saved Brave passwords once.
+18. Confirm P3A is off.
+19. Sign in to Dark Reader; work also signs in to Okta.
+20. Sign in to Zed.
+21. Set up HydraPaper per monitor.
 22. Sign in to 1Password browser extension.
 23. Pick wallpapers if needed.
-24. Run `mise -E work run setup-jira` to configure JiraCLI.
+
+Work profiles only:
+24. Run `mise -E work-desktop run setup-jira` or `mise -E work-server run setup-jira`.
 EOF

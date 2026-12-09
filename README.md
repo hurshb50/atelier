@@ -1,8 +1,8 @@
 # atelier
 
-Machine setup and dotfiles for work and personal computers.
+Machine setup and dotfiles for work and personal computers, desktop and server.
 
-Common files are shared. A profile selects either `work` or `personal`.
+Common files are shared. A profile selects one of four machine types.
 
 ## Fresh machine
 
@@ -15,27 +15,23 @@ exec "$SHELL" -l
 
 Then bootstrap one profile.
 
-Work:
-
 ```bash
-mise -E work bootstrap \
+mise -E work-desktop bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
 ```
 
-Personal:
+Use the matching `-E` value for the machine:
 
-```bash
-mise -E personal bootstrap \
-  --from git@github.com:you/atelier.git \
-  --from-dir ~/.dotfiles \
-  --yes
-```
+- `work-desktop`
+- `work-server`
+- `personal-desktop`
+- `personal-server`
 
 Replace the Git URL with your repository.
 
-Use one profile per machine. Never apply both.
+Use one profile per machine. Never apply more than one.
 
 ## What bootstrap does
 
@@ -44,9 +40,9 @@ Use one profile per machine. Never apply both.
 - Links the selected profile into `~`.
 - Deploys that profile's global mise config.
 - Installs apt packages and mise tools.
-- Writes Brave policies.
+- Writes Brave policies on desktop profiles.
 - Clones and builds `ble.sh`.
-- Installs the Zed desktop entry.
+- Installs the Zed desktop entry on desktop profiles.
 - Prints a manual checklist.
 
 If existing files block the run, add `--force-dotfiles`.
@@ -57,20 +53,20 @@ Sign in to 1Password. Enable CLI integration and the SSH agent.
 
 Then configure authentication.
 
-Work:
-
 ```bash
 cd ~/.dotfiles
-MISE_ENV=work mise run setup-auth
-MISE_ENV=work mise run setup-jira
+MISE_ENV=work-desktop mise run setup-auth
+MISE_ENV=work-desktop mise run setup-jira
 ```
 
-Personal:
+Use the matching profile for the machine:
 
-```bash
-cd ~/.dotfiles
-MISE_ENV=personal mise run setup-auth
-```
+| Profile | Commands |
+|---|---|
+| Work desktop | `setup-auth`, `setup-jira` |
+| Work server | `setup-auth`, `setup-jira` |
+| Personal desktop | `setup-auth` |
+| Personal server | `setup-auth` |
 
 `setup-jira` writes:
 
@@ -98,12 +94,12 @@ On another machine:
 ```bash
 cd ~/.dotfiles
 git pull
-MISE_ENV=work mise dot apply
+MISE_ENV=work-desktop mise dot apply
 ```
 
 Changed files update automatically. New files need `mise dot apply`.
 
-Use `MISE_ENV=personal` on personal machines.
+Use the `MISE_ENV` value that matches the machine.
 
 ## Update setup
 
@@ -112,7 +108,7 @@ Commit and push local changes first.
 Then rerun bootstrap with `--update`:
 
 ```bash
-mise -E work bootstrap \
+mise -E work-desktop bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
   --update \
@@ -123,8 +119,10 @@ mise -E work bootstrap \
 
 Each machine uses exactly one profile:
 
-- `work`
-- `personal`
+- `work-desktop`
+- `work-server`
+- `personal-desktop`
+- `personal-server`
 
 Profile files live in `assets/<profile>`.
 
@@ -136,11 +134,11 @@ Run these from the checkout:
 
 ```bash
 cd ~/.dotfiles
-MISE_ENV=work mise bootstrap status
-MISE_ENV=work mise dot status
+MISE_ENV=work-desktop mise bootstrap status
+MISE_ENV=work-desktop mise dot status
 ```
 
-Profile flags are required. Without them, both dotfile groups apply and conflict.
+Profile flags are required. Without them, all four dotfile groups apply and conflict.
 
 ## Tasks
 
@@ -153,15 +151,19 @@ mise run teardown -- --dry-run
 Work tasks:
 
 ```bash
-MISE_ENV=work mise run setup-auth
-MISE_ENV=work mise run setup-jira
+MISE_ENV=work-desktop mise run setup-auth
+MISE_ENV=work-desktop mise run setup-jira
 ```
+
+Use the same commands with `MISE_ENV=work-server` on a work server.
 
 Personal task:
 
 ```bash
-MISE_ENV=personal mise run setup-auth
+MISE_ENV=personal-desktop mise run setup-auth
 ```
+
+Use the same command with `MISE_ENV=personal-server` on a personal server.
 
 ## Development checks
 
@@ -209,21 +211,29 @@ Container limits:
 ```text
 .mise/
 ├── config.toml
-├── config.work.toml
-└── config.personal.toml
+├── config.work-desktop.toml
+├── config.work-server.toml
+├── config.personal-desktop.toml
+└── config.personal-server.toml
 
 assets/
 ├── common/
 │   ├── dotfiles/
 │   ├── policies/
 │   └── scripts/
-├── work/
+├── work-desktop/
 │   ├── dotfiles/
 │   ├── policies/
 │   └── scripts/
-└── personal/
+├── work-server/
+│   ├── dotfiles/
+│   └── scripts/
+├── personal-desktop/
+│   ├── dotfiles/
+│   ├── policies/
+│   └── scripts/
+└── personal-server/
     ├── dotfiles/
-    ├── policies/
     └── scripts/
 
 source/
