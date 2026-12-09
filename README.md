@@ -165,7 +165,7 @@ MISE_ENV=personal mise run setup-auth
 
 ## Development checks
 
-Install Bun dependencies once:
+Bootstrap installs Bun dependencies. After changing `package.json`, run:
 
 ```bash
 bun install

@@ -44,8 +44,8 @@ post-repos = 'cd ~/.local/share/blesh && make -s'
 pre-packages = "sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ config_root | quote }}/assets/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
 
 [bootstrap.hooks.post-tools]
-description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/assets/common/scripts/zed-desktop-entry.sh"
+description = "Install the Zed desktop entry and Bun dependencies"
+run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/assets/common/scripts/zed-desktop-entry.sh && cd {{ config_root | quote }} && {{ mise_bin | quote }} x http:bun@canary -- bun install --frozen-lockfile"
 
 [bootstrap.hooks.final]
 description = "Print manual next steps"

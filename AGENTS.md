@@ -85,8 +85,9 @@ mise run teardown -- --dry-run
 
 Development checks:
 
+Bootstrap installs Bun dependencies. After changing `package.json`, run `bun install`.
+
 ```bash
-bun install
 mise run format-check
 mise run lint-check
 mise run type-check
