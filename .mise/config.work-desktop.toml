@@ -27,7 +27,7 @@ group = "root"
 mode = "0644"
 
 [bootstrap.hooks]
-post-dotfiles = ["fc-cache -f", "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/gnome-settings.ts"]
+post-dotfiles = ["mkdir -p \"$HOME/.cache/fontconfig\" && fc-cache -f \"$HOME/.local/share/fonts\"", "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/gnome-settings.ts"]
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
