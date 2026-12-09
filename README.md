@@ -180,6 +180,7 @@ mise run format-check
 mise run lint-check
 mise run type-check
 mise run test-unit
+mise run test-integration
 ```
 
 ## Docker test

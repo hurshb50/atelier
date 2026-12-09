@@ -1339,6 +1339,8 @@ vars-on-top = "off"
 files = ["**/*.test.ts"]
 
 [lint.overrides.rules]
+"bun:test/require-hook" = "off"
+"jsdoc/*" = "off"
 id-length = "off"
 max-nested-callbacks = "off"
 max-params = "off"

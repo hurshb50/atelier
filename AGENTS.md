@@ -148,6 +148,11 @@ Add a TypeScript test:
 - Put it in `source/unit`.
 - Run `mise run test-unit`.
 
+Add an integration test:
+
+- Put it in `source/integration`.
+- Run `mise run test-integration`.
+
 Add a Brave policy:
 
 - Common policy: `assets/common/policies/brave/policies.json`, referenced by both desktop profiles.
@@ -198,6 +203,7 @@ mise run format-check
 mise run lint-check
 mise run type-check
 mise run test-unit
+mise run test-integration
 
 MISE_ENV=work-desktop mise config ls
 MISE_ENV=work-server mise config ls
@@ -235,7 +241,8 @@ docker run --rm -it atelier-test
 ## Known gaps
 
 - CI is not configured yet.
-- Only a Bun smoke test exists.
+- Integration tests cover auth, Jira, and teardown.
+- No end-to-end tests yet.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
 - Docker is the main integration check.
