@@ -3,7 +3,7 @@
 import { homedir } from "node:os";
 
 import { readArgs } from "../modules/args.ts";
-import { requireCommands, runCommand } from "../modules/command.ts";
+import { requireCommands, runOrExit } from "../modules/command.ts";
 import { isSocket } from "../modules/files.ts";
 import { writeStderr, writeStdout } from "../modules/log.ts";
 import { readSecret } from "../modules/op.ts";
@@ -120,30 +120,12 @@ async function signIn(ref: string): Promise<void> {
     writeStdout("Reading GitHub token from 1Password...");
     const token = await readSecret(ref);
 
-    const login = await runCommand({
+    await runOrExit({
         args: ["gh", "auth", "login", "--with-token"],
         stdin: `${token}\n`,
     });
 
-    const loginFailed = login.exitCode !== 0;
-
-    if (loginFailed) {
-        const message = login.stderr.trim();
-        writeStderr(message);
-        process.exit(EXIT_FAILURE);
-    }
-
-    const setup = await runCommand({
-        args: ["gh", "auth", "setup-git"],
-    });
-
-    const setupFailed = setup.exitCode !== 0;
-
-    if (setupFailed) {
-        const message = setup.stderr.trim();
-        writeStderr(message);
-        process.exit(EXIT_FAILURE);
-    }
+    await runOrExit({ args: ["gh", "auth", "setup-git"] });
 }
 
 /**

@@ -12,7 +12,7 @@ async function makeFake(binDir: string, name: string, body: string): Promise<voi
 }
 
 async function runScript(scriptPath: string, env: Record<string, string>): Promise<RunResult> {
-    const proc = Bun.spawn(["bash", scriptPath], {
+    const proc = Bun.spawn([process.execPath, scriptPath], {
         env,
         stderr: "pipe",
         stdin: "ignore",
@@ -81,7 +81,7 @@ Icon=zed
     });
 
     async function runZed(extraEnv: Record<string, string> = {}): Promise<RunResult> {
-        const scriptPath = new URL("assets/common/scripts/zed-desktop-entry.sh", ROOT).pathname;
+        const scriptPath = new URL("source/scripts/zed-desktop-entry.ts", ROOT).pathname;
 
         const env = {
             FAKE_ZED_BIN: zedBin,

@@ -72,6 +72,25 @@ async function runCommand(options: CommandOptions): Promise<CommandResult> {
     };
 }
 
+/**
+ * Runs a command and exits when it fails.
+ *
+ * @param options - Arguments, environment, and optional standard input.
+ *
+ * @example
+ * await runOrExit({ args: ["true"] });
+ */
+async function runOrExit(options: CommandOptions): Promise<void> {
+    const result = await runCommand(options);
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        const message = result.stderr.trim();
+        writeStderr(message);
+        process.exit(EXIT_FAILURE);
+    }
+}
+
 interface CommandOptions {
     /** Arguments to execute. */
     args: Array<string>;
@@ -90,4 +109,4 @@ interface CommandResult {
     stdout: string;
 }
 
-export { requireCommands, runCommand };
+export { requireCommands, runCommand, runOrExit };

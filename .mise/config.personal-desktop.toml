@@ -27,11 +27,11 @@ group = "root"
 mode = "0644"
 
 [bootstrap.hooks]
-post-dotfiles = ["fc-cache -f", "{{ config_root }}/assets/common/scripts/gnome-settings.sh"]
+post-dotfiles = ["fc-cache -f", "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/gnome-settings.ts"]
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/assets/common/scripts/zed-desktop-entry.sh"
+run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/zed-desktop-entry.ts"
 
 [bootstrap.packages]
 "apt:1password" = "latest"

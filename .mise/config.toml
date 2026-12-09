@@ -21,7 +21,7 @@ post-packages = [
     'sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list',
 ]
 post-repos = 'cd ~/.local/share/blesh && make -s'
-pre-packages = "sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ config_root | quote }}/assets/common/scripts/one-password-debsig.sh {{ config_root | quote }}"
+pre-packages = 'sudo rm -f /etc/apt/sources.list.d/1password.sources /etc/apt/sources.list.d/1password.list && {{ mise_bin | quote }} -C {{ config_root | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/one-password-debsig.ts {{ config_root | quote }}'
 
 [bootstrap.hooks.post-tools]
 description = "Install Bun dependencies"
@@ -29,7 +29,7 @@ run = "cd {{ config_root | quote }} && {{ mise_bin | quote }} x http:bun@canary 
 
 [bootstrap.hooks.final]
 description = "Print manual next steps"
-run = "{{ config_root | quote }}/assets/common/scripts/post-bootstrap.sh"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/post-bootstrap.ts"
 
 [bootstrap.packages]
 "apt:build-essential" = "latest"

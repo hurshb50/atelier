@@ -12,7 +12,7 @@ async function makeFake(binDir: string, name: string, body: string): Promise<voi
 }
 
 async function runScript(scriptPath: string, env: Record<string, string>): Promise<RunResult> {
-    const proc = Bun.spawn(["bash", scriptPath], {
+    const proc = Bun.spawn([process.execPath, scriptPath], {
         env,
         stderr: "pipe",
         stdin: "ignore",
@@ -71,7 +71,7 @@ fi`,
     }
 
     async function runGnome(extraEnv: Record<string, string> = {}): Promise<RunResult> {
-        const scriptPath = new URL("assets/common/scripts/gnome-settings.sh", ROOT).pathname;
+        const scriptPath = new URL("source/scripts/gnome-settings.ts", ROOT).pathname;
 
         const env = {
             FAKE_LOG: fakeLog,

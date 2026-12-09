@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { readArgs } from "../modules/args.ts";
-import { requireCommands, runCommand } from "../modules/command.ts";
+import { requireCommands, runOrExit } from "../modules/command.ts";
 import { writeStderr } from "../modules/log.ts";
 import { readSecret } from "../modules/op.ts";
 
@@ -71,18 +71,10 @@ async function runJira(options: JiraOptions): Promise<void> {
 
     const args = ["jira", "init", "--force", ...options.extraArgs];
 
-    const result = await runCommand({
+    await runOrExit({
         args,
         env,
     });
-
-    const failed = result.exitCode !== 0;
-
-    if (failed) {
-        const message = result.stderr.trim();
-        writeStderr(message);
-        process.exit(EXIT_FAILURE);
-    }
 }
 
 interface JiraOptions {
