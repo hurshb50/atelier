@@ -33,7 +33,9 @@ mise -E personal ...
 .mise/config.work.toml         Work selector and tasks
 .mise/config.personal.toml     Personal selector and tasks
 
-source/tests/                  TypeScript tests
+source/unit/                   Unit tests
+source/integration/            Integration tests
+source/end-to-end/             End-to-end tests
 assets/common/dotfiles/        Shared files
 assets/common/policies/        Brave and 1Password policies
 assets/common/scripts/         Shared scripts
@@ -135,7 +137,7 @@ Add a profile task:
 
 Add a TypeScript test:
 
-- Put it in `source/tests/unit`.
+- Put it in `source/unit`.
 - Run `mise run test-unit`.
 
 Add a Brave policy:

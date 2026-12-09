@@ -227,10 +227,9 @@ assets/
     └── scripts/
 
 source/
-└── tests/
-    ├── unit/
-    ├── integration/
-    └── end-to-end/
+├── unit/
+├── integration/
+└── end-to-end/
 
 Dockerfile
 README.md

@@ -138,13 +138,13 @@ run = "bun lint source"
 run = "bun check"
 
 [tasks.test-unit]
-run = "bun test source/tests/unit"
+run = "bun test source/unit"
 
 [tasks.test-integration]
-run = "bun test source/tests/integration"
+run = "bun test source/integration"
 
 [tasks.test-end-to-end]
-run = "bun test source/tests/end-to-end"
+run = "bun test source/end-to-end"
 
 [tasks.teardown]
 usage = '''
