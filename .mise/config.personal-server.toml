@@ -2,4 +2,4 @@
 dotfile_groups = ["personal-server"]
 
 [tasks.setup-auth]
-run = "{{ config_root | quote }}/assets/personal-server/scripts/setup-auth.sh"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-auth.ts op://Personal/GitHub/token"

@@ -2,7 +2,7 @@
 dotfile_groups = ["work-server"]
 
 [tasks.setup-auth]
-run = "{{ config_root | quote }}/assets/work-server/scripts/setup-auth.sh"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-auth.ts op://Work/GitHub/token"
 
 [tasks.setup-jira]
-run = "{{ config_root | quote }}/assets/work-server/scripts/setup-jira.sh"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-jira.ts"

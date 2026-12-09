@@ -5,6 +5,13 @@ import { join } from "node:path";
 
 const ROOT = new URL("../../", import.meta.url);
 
+const DEFAULT_REFS: Record<string, string> = {
+    "personal-desktop": "op://Personal/GitHub/token",
+    "personal-server": "op://Personal/GitHub/token",
+    "work-desktop": "op://Work/GitHub/token",
+    "work-server": "op://Work/GitHub/token",
+};
+
 interface RunResult {
     exitCode: number;
     stderr: string;
@@ -55,7 +62,8 @@ fi`,
     }
 
     async function runAuth(profile: string, extraEnv: Record<string, string> = {}): Promise<RunResult> {
-        const script = new URL(`assets/${profile}/scripts/setup-auth.sh`, ROOT).pathname;
+        const script = new URL("source/scripts/setup-auth.ts", ROOT).pathname;
+        const defaultRef = DEFAULT_REFS[profile] ?? "";
 
         const env = {
             FAKE_LOG: fakeLog,
@@ -65,7 +73,7 @@ fi`,
             ...extraEnv,
         };
 
-        const proc = Bun.spawn(["bash", script], {
+        const proc = Bun.spawn([process.execPath, script, defaultRef], {
             env,
             stderr: "pipe",
             stdin: "ignore",

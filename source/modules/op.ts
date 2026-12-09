@@ -1,0 +1,32 @@
+import { runCommand } from "./command.ts";
+import { writeStderr } from "./log.ts";
+
+const EXIT_FAILURE = 1;
+
+/**
+ * Reads a secret from 1Password and exits on failure.
+ *
+ * @param ref - 1Password secret reference.
+ *
+ * @returns Trimmed secret value.
+ *
+ * @example
+ * const token = await readSecret("op://Work/GitHub/token");
+ */
+async function readSecret(ref: string): Promise<string> {
+    const result = await runCommand({
+        args: ["op", "read", ref],
+    });
+
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        const message = result.stderr.trim();
+        writeStderr(message);
+        process.exit(EXIT_FAILURE);
+    }
+
+    return result.stdout.trim();
+}
+
+export { readSecret };

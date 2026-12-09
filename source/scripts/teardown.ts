@@ -3,6 +3,7 @@
 import { readFile, readlink } from "node:fs/promises";
 import { homedir } from "node:os";
 
+import { readArgs } from "../modules/args.ts";
 import { runCommand } from "../modules/command.ts";
 import { isSymlink, pathExists } from "../modules/files.ts";
 import { writeStderr, writeStdout } from "../modules/log.ts";
@@ -50,7 +51,7 @@ function formatCommand(args: Array<string>): string {
  */
 async function main(): Promise<void> {
     home = homedir();
-    const args = process.argv.slice(1).slice(1);
+    const args = readArgs();
     parseArgs(args);
     writeStdout(`Teardown mode: ${apply ? "apply" : "dry run"}`);
 

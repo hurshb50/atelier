@@ -64,4 +64,4 @@ version = "1.30.2"
 linux-x64 = { asset_pattern = "zed-linux-x86_64.tar.gz" }
 
 [tasks.setup-auth]
-run = "{{ config_root | quote }}/assets/personal-desktop/scripts/setup-auth.sh"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/setup-auth.ts op://Personal/GitHub/token"

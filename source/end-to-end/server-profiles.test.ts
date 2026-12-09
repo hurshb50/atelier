@@ -55,7 +55,7 @@ mise -E ${profile} bootstrap --skip packages --skip services --force-dotfiles --
     });
 
     it.each([WORK_SERVER_IMAGE, PERSONAL_SERVER_IMAGE])("runs teardown dry-run in %s", async (image) => {
-        const command = `bash "$HOME/.dotfiles/assets/common/scripts/teardown.sh" --dry-run`;
+        const command = `mise x http:bun@canary -- bun "$HOME/.dotfiles/source/scripts/teardown.ts" --dry-run`;
         const result = await runContainer(image, command);
         expect(result.exitCode).toBe(0);
         expect(result.stdout).toContain("Teardown mode: dry run");

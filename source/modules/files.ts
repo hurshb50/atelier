@@ -1,4 +1,24 @@
-import { lstat } from "node:fs/promises";
+import { lstat, stat } from "node:fs/promises";
+
+/**
+ * Checks whether a path is a Unix socket.
+ *
+ * @param path - Path to inspect.
+ *
+ * @returns True when the path is a socket.
+ *
+ * @example
+ * const socket = await isSocket("agent.sock");
+ */
+async function isSocket(path: string): Promise<boolean> {
+    try {
+        const stats = await stat(path);
+
+        return stats.isSocket();
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Checks whether a path is a symbolic link.
@@ -36,4 +56,4 @@ async function pathExists(path: string): Promise<boolean> {
     }
 }
 
-export { isSymlink, pathExists };
+export { isSocket, isSymlink, pathExists };
