@@ -18,6 +18,8 @@ USER ${USER}
 
 WORKDIR ${HOME}
 
+RUN mkdir -p ${HOME}/.cache
+
 RUN curl -fsSL https://mise.run | sh
 
 COPY --chown=${USER}:${USER} . ${HOME}/atelier
