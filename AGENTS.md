@@ -216,6 +216,7 @@ Docker validation:
 git add -A
 git commit -m "Describe change"
 docker build -t atelier-test .
+docker build --build-arg PROFILE=work-server -t atelier-test-server .
 docker run --rm -it atelier-test
 ```
 

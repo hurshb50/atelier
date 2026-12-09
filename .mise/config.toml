@@ -81,8 +81,9 @@ target = "~"
 [settings]
 dotfiles.root = ".."
 
-[tools]
-"http:bun" = "canary"
+[tools."http:bun"]
+version = "canary"
+url = "https://github.com/oven-sh/bun/releases/download/canary/bun-linux-x64.zip"
 
 [tasks.format-fix]
 run = "bun fmt source"

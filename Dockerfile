@@ -22,7 +22,9 @@ RUN curl -fsSL https://mise.run | sh
 
 COPY --chown=${USER}:${USER} . ${HOME}/atelier
 
-RUN mise -E work-desktop bootstrap \
+ARG PROFILE=work-desktop
+
+RUN mise -E "${PROFILE}" bootstrap \
     --from ~/atelier \
     --from-dir ~/.dotfiles \
     --skip services \

@@ -184,10 +184,16 @@ mise run test-unit
 
 ## Docker test
 
-Build:
+Build the default `work-desktop` profile:
 
 ```bash
 docker build -t atelier-test .
+```
+
+Build another profile with a build argument:
+
+```bash
+docker build --build-arg PROFILE=work-server -t atelier-test-server .
 ```
 
 Run:
