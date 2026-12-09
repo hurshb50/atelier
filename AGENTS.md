@@ -241,7 +241,7 @@ docker run --rm -it atelier-test
 ## Known gaps
 
 - CI is not configured yet.
-- Integration tests cover auth, Jira, and teardown.
+- Integration tests cover auth, Jira, teardown, Zed, GNOME, and bootstrap files.
 - No end-to-end tests yet.
 - No Jira dotfile yet.
 - Teardown does not fully reverse bootstrap.
