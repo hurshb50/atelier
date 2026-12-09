@@ -44,6 +44,10 @@ pre-packages = "{{ config_root | quote }}/source/common/scripts/one-password-deb
 description = "Install the Zed desktop entry"
 run = "MISE_BIN={{ mise_bin | quote }} {{ config_root | quote }}/source/common/scripts/zed-desktop-entry.sh"
 
+[bootstrap.hooks.final]
+description = "Print manual next steps"
+run = "{{ config_root | quote }}/source/common/scripts/post-bootstrap.sh"
+
 [bootstrap.packages]
 "apt:build-essential" = "latest"
 "apt:ca-certificates" = "latest"
