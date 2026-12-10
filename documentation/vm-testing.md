@@ -58,6 +58,8 @@ multipass snapshot atelier-server --name fresh --restart
 multipass shell atelier-server
 ```
 
+The mise installer may warn about activation. Bootstrap does not need it.
+
 Inside the VM:
 
 ```bash
@@ -117,6 +119,8 @@ sudo usermod -aG libvirt "$USER"
 Log out and back in.
 
 Create `atelier-desktop` in Virtual Machine Manager from the Ubuntu 26.04 Desktop ISO. Use 4 CPUs, 8 GB RAM, 60 GB disk, Virtio video, and 3D acceleration. Take a `fresh` snapshot with **VM → Snapshots → Add**.
+
+The mise installer may warn about activation. Bootstrap does not need it.
 
 Inside the VM:
 
