@@ -82,7 +82,7 @@ MISE_ENV=work-server mise run doctor
 
 Manual checks:
 
-- Sign in to 1Password
+- Sign in to 1Password CLI ([details](usage.md#server))
 - Run `setup-auth`
 - Run `setup-jira` on work
 
@@ -141,7 +141,7 @@ MISE_ENV=work-desktop mise run doctor
 
 Manual checks:
 
-- Sign in to 1Password
+- Sign in to 1Password app
 - Run `setup-auth`
 - Run `setup-jira` on work
 - Sign in to Brave

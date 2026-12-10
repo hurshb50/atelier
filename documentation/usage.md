@@ -29,9 +29,33 @@ Switching profiles on one machine needs `--prune-dotfiles`.
 
 ## After bootstrap
 
-Sign in to 1Password.
+### Desktop
+
+Sign in to the 1Password app.
 
 Enable CLI integration and the SSH agent.
+
+### Server
+
+Sign in with the CLI:
+
+```bash
+op account add --address my.1password.com --email you@example.com
+eval $(op signin)
+op vault list
+```
+
+Use your account's sign-in address.
+
+The CLI asks for your secret key and password.
+
+Get the secret key from 1Password on another device.
+
+For non-interactive use, set `OP_SERVICE_ACCOUNT_TOKEN`.
+
+Sessions expire after 30 minutes of inactivity.
+
+Run the auth tasks in the same shell.
 
 Then run the matching commands:
 
