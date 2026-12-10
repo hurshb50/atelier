@@ -43,10 +43,11 @@ Keep one older kernel installed.
 
 ## Server VM
 
+Run Multipass commands on the host.
+
 ```bash
 sudo snap install multipass
 multipass launch 26.04 --name atelier-server --cpus 2 --memory 4G --disk 30G
-multipass shell atelier-server
 ```
 
 If launch fails, check `multipass find`.
@@ -54,7 +55,14 @@ If launch fails, check `multipass find`.
 Take a snapshot before testing:
 
 ```bash
-multipass snapshot atelier-server --name fresh --restart
+multipass stop atelier-server
+multipass snapshot atelier-server --name fresh
+multipass start atelier-server
+```
+
+Enter the VM:
+
+```bash
 multipass shell atelier-server
 ```
 
