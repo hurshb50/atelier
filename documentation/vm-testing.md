@@ -6,24 +6,40 @@ Use a disposable VM with a `fresh` snapshot.
 
 Requirements: Linux, KVM, 8 GB RAM, 60 GB disk.
 
+AMD and Intel need no extra driver steps.
+
 ```bash
 test -e /dev/kvm && echo ok
 ```
 
-Update the host and reboot. On NVIDIA, check the driver after reboot. If `nvidia-smi` fails, see Troubleshooting. AMD and Intel use kernel drivers; skip NVIDIA steps. Keep one older kernel installed.
+Update the host:
 
 ```bash
 sudo apt update
 sudo apt upgrade
+```
+
+> **NVIDIA GPU?**
+> Run `sudo ubuntu-drivers install` before rebooting.
+> This may change the driver branch.
+
+Reboot:
+
+```bash
 sudo reboot
 ```
 
-After reboot:
+After reboot, verify:
 
 ```bash
 uname -r
-nvidia-smi
 ```
+
+> **NVIDIA GPU?**
+> Also run `nvidia-smi`.
+> If it fails, see [NVIDIA troubleshooting](#nvidia-troubleshooting).
+
+Keep one older kernel installed.
 
 ## Server VM
 
@@ -146,9 +162,9 @@ rm ~/Downloads/ubuntu-26.04-*.iso
 
 Check space with `df -h /` and `sudo du -sh /var/lib/libvirt/images`.
 
-## Troubleshooting: one monitor
+## NVIDIA troubleshooting
 
-NVIDIA-specific.
+Only for NVIDIA hosts.
 
 ```bash
 uname -r
@@ -163,6 +179,8 @@ ubuntu-drivers devices
 sudo ubuntu-drivers install
 sudo reboot
 ```
+
+Install `ubuntu-drivers-common` if the command is missing.
 
 This may change the driver branch. For a targeted fix, install modules for your branch. Example for 595:
 
