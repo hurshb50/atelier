@@ -19,17 +19,68 @@ Check KVM:
 test -e /dev/kvm && echo ok
 ```
 
+## Host preflight
+
+Do host updates before VM work.
+
+Keep host updates separate from VM work.
+
+Apply pending updates:
+
+```bash
+sudo apt update
+sudo apt upgrade
+```
+
+On NVIDIA hosts, install matching modules:
+
+```bash
+sudo apt install linux-modules-nvidia-595-open-generic-hwe-26.04
+```
+
+Replace `595` with your driver version.
+
+Then reboot:
+
+```bash
+sudo reboot
+```
+
+After reboot, verify:
+
+```bash
+uname -r
+nvidia-smi
+```
+
+Skip `nvidia-smi` on non-NVIDIA hosts.
+
+If it fails, see Troubleshooting.
+
+Keep one older kernel installed for fallback.
+
 ## Install tools
+
+Install only what you need.
+
+### Multipass
+
+```bash
+sudo snap install multipass
+```
+
+### virt-manager
 
 ```bash
 sudo apt update
 sudo apt install virt-manager libvirt-daemon-system qemu-system-x86 qemu-utils
 sudo systemctl enable --now libvirtd
 sudo usermod -aG libvirt "$USER"
-sudo snap install multipass
 ```
 
-Log out and back in after the group change.
+Log out and back in.
+
+Verify the display before creating VMs.
 
 ## Server VM
 
@@ -159,6 +210,48 @@ multipass shell atelier-server
 ```
 
 Personal profiles reuse the same scripts.
+
+## Troubleshooting
+
+### One monitor after reboot
+
+The host may have booted a new kernel.
+
+NVIDIA modules may be missing.
+
+Check:
+
+```bash
+uname -r
+nvidia-smi
+dpkg -l | grep linux-modules-nvidia
+```
+
+Fix:
+
+```bash
+sudo apt install linux-modules-nvidia-595-open-generic-hwe-26.04
+sudo reboot
+```
+
+Replace `595` with your driver version.
+
+If the screen is unusable:
+
+1. Reboot.
+2. Open GRUB.
+3. Choose Advanced options.
+4. Boot the previous kernel.
+5. Run the fix.
+6. Reboot.
+
+### Multipass image missing
+
+```bash
+multipass find
+```
+
+Use the listed Ubuntu name.
 
 ## Cleanup
 
