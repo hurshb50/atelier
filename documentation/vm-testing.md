@@ -60,17 +60,27 @@ multipass shell atelier-server
 
 The mise installer may warn about activation. Bootstrap does not need it.
 
-Inside the VM:
+Inside the VM, install prerequisites and mise:
 
 ```bash
 sudo apt update
 sudo apt install -y git curl
 curl https://mise.run | sh
 exec "$SHELL" -l
+```
+
+Bootstrap:
+
+```bash
 mise -E work-server bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
+```
+
+Reboot:
+
+```bash
 sudo reboot
 ```
 
@@ -137,17 +147,27 @@ Create `atelier-desktop` in Virtual Machine Manager from the Ubuntu 26.04 Deskto
 
 The mise installer may warn about activation. Bootstrap does not need it.
 
-Inside the VM:
+Inside the VM, install prerequisites and mise:
 
 ```bash
 sudo apt update
 sudo apt install -y git curl
 curl https://mise.run | sh
 exec "$SHELL" -l
+```
+
+Bootstrap:
+
+```bash
 mise -E work-desktop bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --yes
+```
+
+Reboot:
+
+```bash
 sudo reboot
 ```
 
