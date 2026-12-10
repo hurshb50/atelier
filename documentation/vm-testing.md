@@ -75,6 +75,7 @@ Bootstrap:
 mise -E work-server bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
+  --force-dotfiles \
   --yes
 ```
 
@@ -162,6 +163,7 @@ Bootstrap:
 mise -E work-desktop bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
+  --force-dotfiles \
   --yes
 ```
 

@@ -133,6 +133,7 @@ mise -E work-desktop bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --update \
+  --force-dotfiles \
   --yes
 ```
 

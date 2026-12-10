@@ -77,6 +77,7 @@ Fresh machine:
 mise -E work-desktop bootstrap \
   --from git@github.com:you/atelier.git \
   --from-dir ~/.dotfiles \
+  --force-dotfiles \
   --yes
 ```
 
