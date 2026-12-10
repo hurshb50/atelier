@@ -1,6 +1,6 @@
 # VM testing
 
-Use a disposable VM with a `fresh` snapshot.
+Use a fresh, disposable VM for each test.
 
 ## Host preflight
 
@@ -52,14 +52,6 @@ multipass launch 26.04 --name atelier-server --cpus 2 --memory 4G --disk 30G
 
 If launch fails, check `multipass find`.
 
-Take a snapshot before testing:
-
-```bash
-multipass stop atelier-server
-multipass snapshot atelier-server --name fresh
-multipass start atelier-server
-```
-
 Enter the VM:
 
 ```bash
@@ -96,24 +88,39 @@ Manual checks:
 - Run `setup-auth`
 - Run `setup-jira` on work
 
-For `personal-server`, restore `fresh` and repeat:
+For `personal-server`, exit and delete the VM:
+
+```bash
+exit
+```
+
+On the host, relaunch it:
 
 ```bash
 multipass stop atelier-server
-multipass restore atelier-server.fresh
-multipass start atelier-server
+multipass delete atelier-server
+multipass purge
+multipass launch 26.04 --name atelier-server --cpus 2 --memory 4G --disk 30G
 multipass shell atelier-server
 ```
 
-Cleanup:
+Repeat the test with `personal-server`.
+
+Exit the VM:
+
+```bash
+exit
+```
+
+Cleanup on the host:
 
 ```bash
 multipass stop atelier-server
-multipass delete atelier-server.fresh
+multipass delete atelier-server
 multipass purge
 ```
 
-To remove the VM, run `multipass delete atelier-server`, then `multipass purge`. Check space with `df -h /` and `sudo du -sh /var/snap/multipass`.
+Check space with `df -h /` and `sudo du -sh /var/snap/multipass`.
 
 ## Desktop VM
 
@@ -126,7 +133,7 @@ sudo usermod -aG libvirt "$USER"
 
 Log out and back in.
 
-Create `atelier-desktop` in Virtual Machine Manager from the Ubuntu 26.04 Desktop ISO. Use 4 CPUs, 8 GB RAM, 60 GB disk, Virtio video, and 3D acceleration. Take a `fresh` snapshot with **VM → Snapshots → Add**.
+Create `atelier-desktop` in Virtual Machine Manager from the Ubuntu 26.04 Desktop ISO. Use 4 CPUs, 8 GB RAM, 60 GB disk, Virtio video, and 3D acceleration.
 
 The mise installer may warn about activation. Bootstrap does not need it.
 
@@ -160,12 +167,18 @@ Manual checks:
 - Open Zed
 - Check GNOME settings
 
-For `personal-desktop`, restore `fresh` and repeat.
+For `personal-desktop`, delete and recreate:
+
+```bash
+virsh destroy atelier-desktop
+virsh undefine atelier-desktop --remove-all-storage
+```
+
+Create `atelier-desktop` again from the ISO, then repeat the test with `personal-desktop`.
 
 Cleanup:
 
 ```bash
-virsh snapshot-delete atelier-desktop fresh
 virsh destroy atelier-desktop
 virsh undefine atelier-desktop --remove-all-storage
 sudo rm -f /var/lib/libvirt/images/atelier-desktop.qcow2
