@@ -21,7 +21,19 @@ Check KVM:
 test -e /dev/kvm && echo ok
 ```
 
-### Host preflight
+### GPU check
+
+Check the GPU:
+
+```bash
+lspci -k | grep -A3 -E 'VGA|3D'
+```
+
+AMD and Intel GPUs use kernel drivers.
+
+No extra driver is needed.
+
+### Host updates
 
 Do host updates before VM work.
 
@@ -32,13 +44,19 @@ sudo apt update
 sudo apt upgrade
 ```
 
-On NVIDIA hosts, install matching modules:
+On NVIDIA hosts, install the recommended driver:
 
 ```bash
-sudo apt install linux-modules-nvidia-595-open-generic-hwe-26.04
+sudo ubuntu-drivers install
 ```
 
-Replace `595` with your driver version.
+If the command is missing:
+
+```bash
+sudo apt install ubuntu-drivers-common
+```
+
+This may change the driver branch.
 
 Then reboot:
 
@@ -333,6 +351,8 @@ virsh list --all
 
 ### Host shows one monitor
 
+This section is NVIDIA-specific.
+
 The host may have booted a new kernel.
 
 NVIDIA modules may be missing.
@@ -348,11 +368,20 @@ dpkg -l | grep linux-modules-nvidia
 Fix:
 
 ```bash
-sudo apt install linux-modules-nvidia-595-open-generic-hwe-26.04
+ubuntu-drivers devices
+sudo ubuntu-drivers install
 sudo reboot
 ```
 
-Replace `595` with your driver version.
+Or install matching modules for your branch.
+
+Example for driver 595:
+
+```bash
+sudo apt install linux-modules-nvidia-595-open-generic-hwe-26.04
+```
+
+Do not copy `595` to another machine.
 
 If the screen is unusable:
 
