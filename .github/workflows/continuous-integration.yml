@@ -1,0 +1,61 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "source/**"
+      - "assets/**"
+  workflow_dispatch:
+
+concurrency:
+  group: continuous-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - run: mise run format-check
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - run: mise run lint-check
+
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - run: mise run type-check
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - run: mise run test-unit
