@@ -41,6 +41,8 @@ Dockerfile                     Local container
 
 ## Validation
 
+Run `bun install` before development checks.
+
 ```bash
 mise run format-check
 mise run lint-check

@@ -1,11 +1,9 @@
 name: Continuous Integration
 
 on:
+  pull_request:
   push:
     branches: [main]
-    paths:
-      - "source/**"
-      - "assets/**"
   workflow_dispatch:
 
 concurrency:
@@ -16,9 +14,9 @@ permissions:
   contents: read
 
 jobs:
-  format:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,36 +24,13 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
       - run: mise run format-check
-
-  lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-      - uses: jdx/mise-action@v5
-      - run: bun install --frozen-lockfile
       - run: mise run lint-check
-
-  typecheck:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-      - uses: jdx/mise-action@v5
-      - run: bun install --frozen-lockfile
       - run: mise run type-check
-
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-      - uses: jdx/mise-action@v5
-      - run: bun install --frozen-lockfile
       - run: mise run test-unit
+      - name: Validate profiles
+        run: |
+          for profile in work-desktop work-server personal-desktop personal-server; do
+            MISE_ENV="$profile" mise config ls >/dev/null
+            MISE_ENV="$profile" mise tasks ls >/dev/null
+            MISE_ENV="$profile" mise bootstrap plan --unprivileged --json >/dev/null
+          done

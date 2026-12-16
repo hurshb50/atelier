@@ -26,7 +26,15 @@ async function readSecret(ref: string): Promise<string> {
         process.exit(EXIT_FAILURE);
     }
 
-    return result.stdout.trim();
+    const value = result.stdout.trim();
+    const empty = value === "";
+
+    if (empty) {
+        writeStderr("1Password returned an empty secret.");
+        process.exit(EXIT_FAILURE);
+    }
+
+    return value;
 }
 
 export { readSecret };

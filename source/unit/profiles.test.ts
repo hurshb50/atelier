@@ -1,13 +1,107 @@
 import { describe, expect, it } from "bun:test";
+import { lstat, readdir } from "node:fs/promises";
 
 const ROOT = new URL("../../", import.meta.url);
+const PROFILES = ["work-desktop", "work-server", "personal-desktop", "personal-server"];
+const DESKTOP_PROFILES = ["work-desktop", "personal-desktop"];
+const SERVER_PROFILES = ["work-server", "personal-server"];
+const WORK_PROFILES = ["work-desktop", "work-server"];
+const PERSONAL_PROFILES = ["personal-desktop", "personal-server"];
+
+async function assetSourcesExist(): Promise<Array<boolean>> {
+    const configs = await readMiseConfigs();
+    const base = new URL(".mise/", ROOT);
+
+    const sources = configs.flatMap((config) => {
+        const matches = config.text.matchAll(/source = "([^"]+)"/gu);
+        const values = Array.from(matches, (match) => match[1]);
+
+        return values.filter((value) => isString(value));
+    });
+
+    const external = sources.filter((source) => source.startsWith("../"));
+
+    const tasks = external.map(async (source) => {
+        const url = new URL(source, base);
+        const exists = await pathExistsUrl(url);
+
+        return exists;
+    });
+
+    const results = await Promise.all(tasks);
+
+    return results;
+}
 
 async function fileExists(relativePath: string): Promise<boolean> {
     const url = new URL(relativePath, ROOT);
-    const file = Bun.file(url);
-    const exists = await file.exists();
+    const exists = await pathExistsUrl(url);
 
     return exists;
+}
+
+function isString(value: unknown): value is string {
+    const string = typeof value === "string";
+
+    return string;
+}
+
+async function missingScripts(): Promise<Array<string>> {
+    const configs = await readMiseConfigs();
+    const texts = configs.map((config) => config.text);
+    const combined = texts.join("\n");
+    const matches = combined.matchAll(/source\/scripts\/[A-Za-z0-9._/-]+\.ts/gu);
+    const matchList = Array.from(matches, (match) => match[0]);
+    const referenced = new Set(matchList);
+    const directory = new URL("source/scripts/", ROOT);
+    const entries = await readdir(directory);
+    const scripts = entries.filter((name) => name.endsWith(".ts")).toSorted();
+
+    const missingReferences = scripts
+        .map((script) => `source/scripts/${script}`)
+        .filter((script) => !referenced.has(script));
+
+    const paths = [...referenced];
+
+    const tasks = paths.map(async (script) => {
+        const exists = await fileExists(script);
+
+        return exists ? null : script;
+    });
+
+    const missingFiles = await Promise.all(tasks);
+    const filteredFiles = missingFiles.filter((script) => script !== null);
+
+    return [...missingReferences, ...filteredFiles];
+}
+
+async function pathExistsUrl(url: URL): Promise<boolean> {
+    try {
+        await lstat(url);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function readMiseConfigs(): Promise<Array<MiseConfig>> {
+    const directory = new URL(".mise/", ROOT);
+    const entries = await readdir(directory);
+    const names = entries.filter((name) => name.endsWith(".toml")).toSorted();
+
+    const tasks = names.map(async (name) => {
+        const text = await readText(`.mise/${name}`);
+
+        return {
+            name,
+            text,
+        };
+    });
+
+    const configs = await Promise.all(tasks);
+
+    return configs;
 }
 
 async function readText(relativePath: string): Promise<string> {
@@ -18,91 +112,149 @@ async function readText(relativePath: string): Promise<string> {
     return text;
 }
 
+interface MiseConfig {
+    name: string;
+    text: string;
+}
+
 describe("profile isolation", () => {
-    it("keeps desktop-only files out of servers", async () => {
-        const workDesktopZed = await fileExists("assets/work-desktop/dotfiles/.config/zed/settings.json");
-        expect(workDesktopZed).toBe(true);
-        const workServerZed = await fileExists("assets/work-server/dotfiles/.config/zed/settings.json");
-        expect(workServerZed).toBe(false);
+    it("has exactly four profile configs", async () => {
+        const configs = await readMiseConfigs();
+        const names = configs.map((config) => config.name);
 
-        const personalDesktopWallpaper = await fileExists(
-            "assets/personal-desktop/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg",
-        );
+        const expected = [
+            ...PROFILES.map((profile) => `config.${profile}.toml`),
+            "config.toml",
+            "desktop.toml",
+        ].toSorted();
 
-        expect(personalDesktopWallpaper).toBe(true);
-
-        const personalServerWallpaper = await fileExists(
-            "assets/personal-server/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg",
-        );
-
-        expect(personalServerWallpaper).toBe(false);
+        expect(names).toEqual(expected);
     });
 
-    it("keeps Brave policy on desktops only", async () => {
-        const workDesktopBrave = await fileExists("assets/work-desktop/policies/brave/extensions.json");
-        expect(workDesktopBrave).toBe(true);
-        const workServerBrave = await fileExists("assets/work-server/policies/brave/extensions.json");
-        expect(workServerBrave).toBe(false);
-        const personalDesktopBrave = await fileExists("assets/personal-desktop/policies/brave/extensions.json");
-        expect(personalDesktopBrave).toBe(true);
-        const personalServerBrave = await fileExists("assets/personal-server/policies/brave/extensions.json");
-        expect(personalServerBrave).toBe(false);
-    });
-
-    it.each(["work-desktop", "work-server", "personal-desktop", "personal-server"])(
-        "uses the %s dotfile group",
-        async (profile) => {
-            const text = await readText(`.mise/config.${profile}.toml`);
-            const config = Bun.TOML.parse(text);
-
-            expect(config).toMatchObject({
-                bootstrap: { dotfile_groups: [profile] },
-            });
-        },
-    );
-
-    it.each(["work-desktop", "personal-desktop"])("includes the shared desktop module in %s", async (profile) => {
+    it.each(PROFILES)("uses the %s dotfile group", async (profile) => {
         const text = await readText(`.mise/config.${profile}.toml`);
-        const config = Bun.TOML.parse(text);
-
-        expect(config).toMatchObject({
-            include: ["./desktop.toml"],
-        });
+        expect(text).toContain(`dotfile_groups = ["${profile}"]`);
+        const exists = await fileExists(`assets/${profile}/dotfiles`);
+        expect(exists).toBe(true);
     });
 
-    it("keeps desktop packages and tools out of servers", async () => {
-        const desktopText = await readText(".mise/desktop.toml");
-        const serverText = await readText(".mise/config.work-server.toml");
-        const desktopConfig = Bun.TOML.parse(desktopText);
-        const serverConfig = Bun.TOML.parse(serverText);
-
-        expect(desktopConfig).toMatchObject({
-            bootstrap: { packages: { "apt:brave-browser": "latest" } },
-            tools: { "github:zed-industries/zed": { version: "1.30.2" } },
-        });
-
-        expect(serverConfig).not.toMatchObject({
-            bootstrap: { packages: { "apt:brave-browser": "latest" } },
-        });
-
-        expect(serverConfig).not.toMatchObject({
-            tools: { "github:zed-industries/zed": { version: "1.30.2" } },
-        });
+    it.each(DESKTOP_PROFILES)("includes the shared desktop module in %s", async (profile) => {
+        const text = await readText(`.mise/config.${profile}.toml`);
+        expect(text).toContain('include = ["./desktop.toml"]');
     });
 
-    it("keeps Jira on both work profiles", async () => {
-        const workDesktop = await readText("assets/work-desktop/dotfiles/.config/mise/config.toml");
-        expect(workDesktop).toContain("jira-cli");
-        const workServer = await readText("assets/work-server/dotfiles/.config/mise/config.toml");
-        expect(workServer).toContain("jira-cli");
-        const personalServer = await readText("assets/personal-server/dotfiles/.config/mise/config.toml");
-        expect(personalServer).not.toContain("jira-cli");
+    it.each(DESKTOP_PROFILES)("keeps desktop files on %s", async (profile) => {
+        const zed = await fileExists(`assets/${profile}/dotfiles/.config/zed/settings.json`);
+
+        const wallpaper = await fileExists(
+            `assets/${profile}/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg`,
+        );
+
+        const extensions = await fileExists(`assets/${profile}/policies/brave/extensions.json`);
+        expect(zed).toBe(true);
+        expect(wallpaper).toBe(true);
+        expect(extensions).toBe(true);
+    });
+
+    it.each(SERVER_PROFILES)("keeps desktop files off %s", async (profile) => {
+        const zed = await fileExists(`assets/${profile}/dotfiles/.config/zed/settings.json`);
+
+        const wallpaper = await fileExists(
+            `assets/${profile}/dotfiles/.local/share/backgrounds/horizontal-wallpaper.jpeg`,
+        );
+
+        const extensions = await fileExists(`assets/${profile}/policies/brave/extensions.json`);
+        expect(zed).toBe(false);
+        expect(wallpaper).toBe(false);
+        expect(extensions).toBe(false);
+    });
+
+    it("has desktop packages and tools", async () => {
+        const text = await readText(".mise/desktop.toml");
+        expect(text).toContain("apt:brave-browser");
+        expect(text).toContain("github:zed-industries/zed");
+    });
+
+    it.each(SERVER_PROFILES)("keeps desktop packages and tools off %s", async (profile) => {
+        const text = await readText(`.mise/config.${profile}.toml`);
+        expect(text).not.toContain("brave-browser");
+        expect(text).not.toContain("zed-industries/zed");
+    });
+
+    it.each(WORK_PROFILES)("keeps Jira on %s", async (profile) => {
+        const profileConfig = await readText(`.mise/config.${profile}.toml`);
+        const globalConfig = await readText(`assets/${profile}/dotfiles/.config/mise/config.toml`);
+        expect(profileConfig).toContain("[tasks.setup-jira]");
+        expect(globalConfig).toContain("jira-cli");
+    });
+
+    it.each(PERSONAL_PROFILES)("keeps Jira off %s", async (profile) => {
+        const profileConfig = await readText(`.mise/config.${profile}.toml`);
+        const globalConfig = await readText(`assets/${profile}/dotfiles/.config/mise/config.toml`);
+        expect(profileConfig).not.toContain("[tasks.setup-jira]");
+        expect(globalConfig).not.toContain("jira-cli");
+    });
+
+    it.each(WORK_PROFILES)("keeps personal secrets off %s", async (profile) => {
+        const profileConfig = await readText(`.mise/config.${profile}.toml`);
+        const globalConfig = await readText(`assets/${profile}/dotfiles/.config/mise/config.toml`);
+        expect(profileConfig).not.toContain("op://Personal");
+        expect(globalConfig).not.toContain("op://Personal");
+    });
+
+    it.each(PERSONAL_PROFILES)("keeps work secrets off %s", async (profile) => {
+        const profileConfig = await readText(`.mise/config.${profile}.toml`);
+        const globalConfig = await readText(`assets/${profile}/dotfiles/.config/mise/config.toml`);
+        expect(profileConfig).toContain("op://Personal");
+        expect(profileConfig).not.toContain("op://Work");
+        expect(globalConfig).not.toContain("op://Work");
     });
 
     it("keeps GCP SSH hosts on work desktop only", async () => {
         const workDesktopSsh = await readText("assets/work-desktop/dotfiles/.ssh/config");
+        const personalDesktopSsh = await readText("assets/personal-desktop/dotfiles/.ssh/config");
         expect(workDesktopSsh).toContain("hpatel-dynamometer");
-        const workServerSsh = await readText("assets/work-server/dotfiles/.ssh/config");
-        expect(workServerSsh).not.toContain("hpatel-dynamometer");
+        expect(personalDesktopSsh).not.toContain("hpatel-dynamometer");
+    });
+
+    it.each(DESKTOP_PROFILES)("keeps the 1Password SSH agent on %s", async (profile) => {
+        const sshConfig = await readText(`assets/${profile}/dotfiles/.ssh/config`);
+        expect(sshConfig).toContain("IdentityAgent");
+    });
+
+    it.each(SERVER_PROFILES)("has no desktop SSH config on %s", async (profile) => {
+        const exists = await fileExists(`assets/${profile}/dotfiles/.ssh/config`);
+        expect(exists).toBe(false);
+    });
+});
+
+describe("repository configuration", () => {
+    it("parses all mise configs", async () => {
+        const configs = await readMiseConfigs();
+
+        for (const config of configs) {
+            expect(() => Bun.TOML.parse(config.text)).not.toThrow();
+        }
+    });
+
+    it("references only existing scripts and uses every script", async () => {
+        const missing = await missingScripts();
+        expect(missing).toEqual([]);
+    });
+
+    it("references only existing asset files", async () => {
+        const results = await assetSourcesExist();
+        expect(results).not.toContain(false);
+    });
+
+    it("has existing dotfile group roots", async () => {
+        const exists = await fileExists("assets/common/dotfiles");
+        expect(exists).toBe(true);
+    });
+
+    it("declares a Bun tool without bootstrap install", async () => {
+        const text = await readText(".mise/config.toml");
+        expect(text).toContain('[tools."http:bun"]');
+        expect(text).not.toContain("bun install");
     });
 });

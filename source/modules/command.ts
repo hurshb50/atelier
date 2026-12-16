@@ -4,6 +4,66 @@ const EXIT_FAILURE = 1;
 const TEXT_ENCODER = new TextEncoder();
 
 /**
+ * Converts an unknown thrown value to text.
+ *
+ * @param error - Thrown value.
+ *
+ * @returns Error message.
+ *
+ * @example
+ * const message = errorMessage(new Error("failed"));
+ */
+function errorMessage(error: unknown): string {
+    const isError = error instanceof Error;
+
+    if (isError) {
+        return error.message;
+    }
+
+    return String(error);
+}
+
+/**
+ * Executes a resolved command.
+ *
+ * @param options - Resolved command options.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await executeCommand(options);
+ */
+async function executeCommand(options: ExecuteOptions): Promise<CommandResult> {
+    if (options.interactive) {
+        return runInteractive(options.args, options.env);
+    }
+
+    const input = options.stdin;
+    const hasInput = input !== undefined;
+    const stdin = hasInput ? TEXT_ENCODER.encode(input) : "ignore";
+
+    return runCaptured(options.args, options.env, stdin);
+}
+
+/**
+ * Builds a failure result.
+ *
+ * @param message - Error message.
+ *
+ * @returns Failure result.
+ *
+ * @example
+ * const result = failureResult("failed");
+ */
+function failureResult(message: string): CommandResult {
+    return {
+        exitCode: EXIT_FAILURE,
+        stderr: message,
+        stdout: "",
+    };
+}
+
+/**
  * Exits when a required command is unavailable.
  *
  * @param commands - Commands that must exist on `PATH`.
@@ -16,10 +76,47 @@ function requireCommands(commands: Array<string>): void {
     const hasMissing = missing.length > 0;
 
     if (hasMissing) {
-        const [command] = missing;
-        writeStderr(`Missing required command: ${command}`);
+        const names = missing.join(", ");
+        writeStderr(`Missing required commands: ${names}`);
         process.exit(EXIT_FAILURE);
     }
+}
+
+/**
+ * Runs a command and captures its streams.
+ *
+ * @param args - Command and arguments.
+ * @param env - Environment.
+ * @param stdin - Standard input bytes.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await runCaptured(["cat"], process.env, "hello");
+ */
+async function runCaptured(
+    args: Array<string>,
+    env: Record<string, string | undefined>,
+    stdin: "ignore" | Uint8Array,
+): Promise<CommandResult> {
+    const proc = Bun.spawn(args, {
+        env,
+        stderr: "pipe",
+        stdin,
+        stdout: "pipe",
+    });
+
+    const stdoutResponse = new Response(proc.stdout);
+    const stderrResponse = new Response(proc.stderr);
+    const stdoutPromise = stdoutResponse.text();
+    const stderrPromise = stderrResponse.text();
+    const [exitCode, stdout, stderr] = await Promise.all([proc.exited, stdoutPromise, stderrPromise]);
+
+    return {
+        exitCode,
+        stderr,
+        stdout,
+    };
 }
 
 /**
@@ -38,11 +135,7 @@ async function runCommand(options: CommandOptions): Promise<CommandResult> {
     const missingCommand = command === undefined;
 
     if (missingCommand) {
-        return {
-            exitCode: EXIT_FAILURE,
-            stderr: "No command provided.",
-            stdout: "",
-        };
+        return failureResult("No command provided.");
     }
 
     const path = env.PATH;
@@ -50,25 +143,47 @@ async function runCommand(options: CommandOptions): Promise<CommandResult> {
     const whichOptions = hasPath ? { PATH: path } : {};
     const executable = Bun.which(command, whichOptions) ?? command;
     const args = [executable, ...options.args.slice(1)];
-    const input = options.stdin;
-    const hasInput = input !== undefined;
-    const stdin = hasInput ? TEXT_ENCODER.encode(input) : "ignore";
+    const interactive = options.interactive === true;
 
+    try {
+        return await executeCommand({
+            args,
+            env,
+            interactive,
+            stdin: options.stdin,
+        });
+    } catch (error) {
+        const message = errorMessage(error);
+
+        return failureResult(message);
+    }
+}
+
+/**
+ * Runs a command with inherited terminal streams.
+ *
+ * @param args - Command and arguments.
+ * @param env - Environment.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await runInteractive(["true"], process.env);
+ */
+async function runInteractive(args: Array<string>, env: Record<string, string | undefined>): Promise<CommandResult> {
     const proc = Bun.spawn(args, {
         env,
-        stderr: "pipe",
-        stdin,
-        stdout: "pipe",
+        stderr: "inherit",
+        stdin: "inherit",
+        stdout: "inherit",
     });
 
     const exitCode = await proc.exited;
-    const stdout = await new Response(proc.stdout).text();
-    const stderr = await new Response(proc.stderr).text();
 
     return {
         exitCode,
-        stderr,
-        stdout,
+        stderr: "",
+        stdout: "",
     };
 }
 
@@ -82,13 +197,20 @@ async function runCommand(options: CommandOptions): Promise<CommandResult> {
  */
 async function runOrExit(options: CommandOptions): Promise<void> {
     const result = await runCommand(options);
-    const failed = result.exitCode !== 0;
+    const succeeded = result.exitCode === 0;
 
-    if (failed) {
-        const message = result.stderr.trim();
-        writeStderr(message);
-        process.exit(EXIT_FAILURE);
+    if (succeeded) {
+        return;
     }
+
+    const message = result.stderr.trim();
+    const hasMessage = message !== "";
+
+    if (hasMessage) {
+        writeStderr(message);
+    }
+
+    process.exit(EXIT_FAILURE);
 }
 
 interface CommandOptions {
@@ -96,6 +218,8 @@ interface CommandOptions {
     args: Array<string>;
     /** Optional environment overrides. */
     env?: Record<string, string | undefined>;
+    /** Whether to inherit terminal input and output. */
+    interactive?: boolean;
     /** Optional standard input. */
     stdin?: string;
 }
@@ -107,6 +231,17 @@ interface CommandResult {
     stderr: string;
     /** Standard output. */
     stdout: string;
+}
+
+interface ExecuteOptions {
+    /** Resolved command and arguments. */
+    args: Array<string>;
+    /** Resolved environment. */
+    env: Record<string, string | undefined>;
+    /** Whether to inherit terminal streams. */
+    interactive: boolean;
+    /** Optional standard input. */
+    stdin: string | undefined;
 }
 
 export { requireCommands, runCommand, runOrExit };

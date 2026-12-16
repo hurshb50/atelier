@@ -37,6 +37,8 @@ The container has no systemd, D-Bus, or 1Password session.
 
 ## Continuous integration
 
-Runs format, lint, type check, and unit tests.
+Runs on pull requests and pushes to `main`.
+
+Checks format, lint, type check, unit tests, and profile configuration.
 
 See `AGENTS.md` for change rules.
