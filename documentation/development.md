@@ -87,6 +87,7 @@ GitHub Actions runs on push to `main` when `source/` or `assets/` change:
 ```text
 .mise/
 ├── config.toml
+├── desktop.toml
 ├── config.work-desktop.toml
 ├── config.work-server.toml
 ├── config.personal-desktop.toml

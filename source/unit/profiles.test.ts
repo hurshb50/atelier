@@ -61,8 +61,17 @@ describe("profile isolation", () => {
         },
     );
 
+    it.each(["work-desktop", "personal-desktop"])("includes the shared desktop module in %s", async (profile) => {
+        const text = await readText(`.mise/config.${profile}.toml`);
+        const config = Bun.TOML.parse(text);
+
+        expect(config).toMatchObject({
+            include: ["./desktop.toml"],
+        });
+    });
+
     it("keeps desktop packages and tools out of servers", async () => {
-        const desktopText = await readText(".mise/config.work-desktop.toml");
+        const desktopText = await readText(".mise/desktop.toml");
         const serverText = await readText(".mise/config.work-server.toml");
         const desktopConfig = Bun.TOML.parse(desktopText);
         const serverConfig = Bun.TOML.parse(serverText);

@@ -14,7 +14,7 @@ There is no production application code. Development tests live in `source/`. CI
 
 Two config layers:
 
-- Project config: `.mise/config.toml` and profile env files.
+- Project config: `.mise/config.toml`, shared desktop module, and profile env files.
 - Global config: deployed to `~/.config/mise/config.toml` from `assets/<profile>/dotfiles`.
 
 Profiles are selected with `-E`:
@@ -32,6 +32,7 @@ Each machine uses exactly one profile. Never combine profiles.
 
 ```text
 .mise/config.toml              Common bootstrap recipe
+.mise/desktop.toml             Shared desktop module
 .mise/config.work-desktop.toml Work desktop selector and tasks
 .mise/config.work-server.toml  Work server selector and tasks
 .mise/config.personal-desktop.toml Personal desktop selector and tasks
@@ -151,8 +152,13 @@ Add a machine tool:
 Add an apt package:
 
 - Common: put it in `[bootstrap.packages]` in `.mise/config.toml`.
-- Desktop-only: put it in both desktop profile configs.
+- Desktop-only: put it in `.mise/desktop.toml`.
 - Persona-only: put it in both matching persona profiles.
+
+Add shared desktop config:
+
+- Put it in `.mise/desktop.toml`.
+- Both desktop profiles include it.
 
 Add a profile task:
 
@@ -175,19 +181,20 @@ Add a doctor check:
 
 Add a Brave policy:
 
-- Common policy: `assets/common/policies/brave/policies.json`, referenced by both desktop profiles.
+- Common policy: `assets/common/policies/brave/policies.json`, referenced by `.mise/desktop.toml`.
 - Desktop extensions: `assets/<desktop-profile>/policies/brave/extensions.json`.
 - Servers do not deploy Brave files.
 
 ## Path rules
 
-Inside `.mise/config.toml`:
+Inside `.mise/`:
 
 - `[dotfiles]` and `[bootstrap.files]` sources resolve relative to the file.
 - Use `../assets/...` from `.mise/`.
 - `dotfiles.root = ".."` is required for group roots.
 - `source/` holds development code and tests. It is not deployed.
 - The four dotfile groups are independent. Do not apply two at once.
+- `desktop.toml` is included, not selected.
 
 In hooks and tasks:
 
