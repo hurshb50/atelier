@@ -397,7 +397,7 @@ async function listKeys(schema: string): Promise<Set<string>> {
     }
 
     const result = await runCommand({
-        args: ["gsettings", "list-keys", schema],
+        commandArguments: ["gsettings", "list-keys", schema],
     });
 
     const lines = result.stdout.split("\n");
@@ -424,7 +424,7 @@ async function listSchemas(): Promise<Set<string>> {
     }
 
     const result = await runCommand({
-        args: ["gsettings", "list-schemas"],
+        commandArguments: ["gsettings", "list-schemas"],
     });
 
     const lines = result.stdout.split("\n");
@@ -482,7 +482,7 @@ async function setKey(setting: GnomeSetting): Promise<void> {
     }
 
     await runCommand({
-        args: ["gsettings", "set", setting.schema, setting.key, setting.value],
+        commandArguments: ["gsettings", "set", setting.schema, setting.key, setting.value],
     });
 }
 

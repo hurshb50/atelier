@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { isSocket, isSymlink, pathExists } from "../../modules/files.ts";
 
-const TEMP_DIR = tmpdir();
-const TEMP_PREFIX = join(TEMP_DIR, "atelier-files-");
+const TEMPORARY_DIRECTORY = tmpdir();
+const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-files-");
 
 const REMOVE_OPTIONS = {
     force: true,
@@ -15,7 +15,7 @@ const REMOVE_OPTIONS = {
 
 describe("files", () => {
     it("checks whether paths exist", async () => {
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
         const file = join(root, "file.txt");
         const missing = join(root, "missing.txt");
 
@@ -31,7 +31,7 @@ describe("files", () => {
     });
 
     it("detects symbolic links", async () => {
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
         const file = join(root, "file.txt");
         const link = join(root, "link.txt");
 
@@ -48,7 +48,7 @@ describe("files", () => {
     });
 
     it("detects unix sockets", async () => {
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
         const file = join(root, "file.txt");
         const socketPath = join(root, "test.sock");
 

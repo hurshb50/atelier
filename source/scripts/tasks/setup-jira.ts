@@ -1,20 +1,20 @@
 #!/usr/bin/env bun
 
-import { readArgs, wantsHelp } from "../../modules/args.ts";
+import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
 import { requireCommands, runOrExit } from "../../modules/command.ts";
-import { readSecret } from "../../modules/op.ts";
+import { readSecret } from "../../modules/one-password.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["jira", "op"];
 
-const USAGE = `Usage: setup-jira [REF] [EXTRA_ARGS...]
+const USAGE = `Usage: setup-jira [REFERENCE] [EXTRA_ARGUMENTS...]
 
-Initialize Jira CLI using a token from 1Password.
+Initialize the Jira command-line interface using a token from 1Password.
 
 Arguments:
-  REF         1Password token reference; JIRA_TOKEN_REF overrides it.
-  EXTRA_ARGS  Arguments forwarded to jira init.
+  REFERENCE        1Password token reference; JIRA_TOKEN_REFERENCE overrides it.
+  EXTRA_ARGUMENTS  Arguments forwarded to jira init.
 
 Options:
   -h, --help  Show this help.`;
@@ -26,22 +26,22 @@ Options:
  * await main();
  */
 async function main(): Promise<void> {
-    const args = readArgs();
-    const help = wantsHelp(args);
+    const commandArguments = readCommandArguments();
+    const help = wantsHelp(commandArguments);
 
     if (help) {
         writeUsage(USAGE);
         return;
     }
 
-    const [defaultRef = "", ...extraArgs] = args;
+    const [defaultReference = "", ...extraArguments] = commandArguments;
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("Jira setup");
-    const ref = resolveRef(defaultRef);
+    const reference = resolveReference(defaultReference);
 
     await runJira({
-        extraArgs,
-        ref,
+        extraArguments,
+        reference,
     });
 
     writeSuccess("Jira setup complete.");
@@ -50,33 +50,33 @@ async function main(): Promise<void> {
 /**
  * Resolves the Jira token reference.
  *
- * @param defaultRef - Profile default reference.
+ * @param defaultReference - Profile default reference.
  *
  * @returns Reference to read from 1Password.
  *
  * @example
- * const ref = resolveRef("op://Work/Jira/token");
+ * const reference = resolveReference("op://Work/Jira/token");
  */
-function resolveRef(defaultRef: string): string {
-    const configured = process.env.JIRA_TOKEN_REF ?? "";
+function resolveReference(defaultReference: string): string {
+    const configured = process.env.JIRA_TOKEN_REFERENCE ?? "";
     const hasOverride = configured !== "";
-    const ref = hasOverride ? configured : defaultRef;
-    const missing = ref === "";
+    const reference = hasOverride ? configured : defaultReference;
+    const missing = reference === "";
 
     if (missing) {
         writeError("Missing Jira token reference.");
-        writeError("Pass REF or set JIRA_TOKEN_REF.");
+        writeError("Pass REFERENCE or set JIRA_TOKEN_REFERENCE.");
         process.exit(EXIT_FAILURE);
     }
 
-    const invalid = !ref.startsWith("op://");
+    const invalid = !reference.startsWith("op://");
 
     if (invalid) {
         writeError("Jira token reference must start with op://.");
         process.exit(EXIT_FAILURE);
     }
 
-    return ref;
+    return reference;
 }
 
 /**
@@ -85,31 +85,31 @@ function resolveRef(defaultRef: string): string {
  * @param options - Token reference and forwarded arguments.
  *
  * @example
- * await runJira({ extraArgs: [], ref: "op://Work/Jira/token" });
+ * await runJira({ extraArguments: [], reference: "op://Work/Jira/token" });
  */
 async function runJira(options: JiraOptions): Promise<void> {
     writeInfo("Reading Jira token from 1Password...");
-    const token = await readSecret(options.ref);
+    const token = await readSecret(options.reference);
 
-    const env = {
+    const environment = {
         ...process.env,
         JIRA_API_TOKEN: token,
     };
 
-    const args = ["jira", "init", "--force", ...options.extraArgs];
+    const commandArguments = ["jira", "init", "--force", ...options.extraArguments];
 
     await runOrExit({
-        args,
-        env,
+        commandArguments,
+        environment,
         interactive: true,
     });
 }
 
 interface JiraOptions {
     /** Extra arguments forwarded to `jira init`. */
-    extraArgs: Array<string>;
+    extraArguments: Array<string>;
     /** Jira token reference. */
-    ref: string;
+    reference: string;
 }
 
 const isMain = Bun.main === import.meta.path;

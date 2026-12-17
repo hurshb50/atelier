@@ -20,11 +20,11 @@ Replace `work-desktop` with your profile.
 
 Sign in to the 1Password app.
 
-Enable CLI integration and the SSH agent.
+Enable command-line interface integration and the SSH agent.
 
 ### Server
 
-Sign in with the CLI:
+Sign in with the command-line interface:
 
 ```bash
 op account add --address my.1password.com --email you@example.com
@@ -38,7 +38,7 @@ For non-interactive use, set `OP_SERVICE_ACCOUNT_TOKEN`.
 
 Sessions expire after 30 minutes of inactivity.
 
-Run the auth tasks in the same shell.
+Run the authentication tasks in the same shell.
 
 ## Tasks
 
@@ -46,7 +46,7 @@ Run tasks from the checkout:
 
 ```bash
 cd ~/.dotfiles
-MISE_ENV=<profile> mise run setup-auth
+MISE_ENV=<profile> mise run setup-authentication
 MISE_ENV=work-desktop mise run setup-jira
 ```
 
@@ -88,5 +88,5 @@ Switching profiles on one machine needs `--prune-dotfiles`.
 
 - Existing files: add `--force-dotfiles`.
 - Profile conflicts: pass `-E`.
-- Auth tasks require 1Password.
+- Authentication tasks require 1Password.
 - Work desktop SSH hosts require `gcloud`.

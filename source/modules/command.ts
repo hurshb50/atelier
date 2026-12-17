@@ -35,14 +35,14 @@ function errorMessage(error: unknown): string {
  */
 async function executeCommand(options: ExecuteOptions): Promise<CommandResult> {
     if (options.interactive) {
-        return runInteractive(options.args, options.env);
+        return runInteractive(options.commandArguments, options.environment);
     }
 
     const input = options.stdin;
     const hasInput = input !== undefined;
     const stdin = hasInput ? TEXT_ENCODER.encode(input) : "ignore";
 
-    return runCaptured(options.args, options.env, stdin);
+    return runCaptured(options.commandArguments, options.environment, stdin);
 }
 
 /**
@@ -85,8 +85,8 @@ function requireCommands(commands: Array<string>): void {
 /**
  * Runs a command and captures its streams.
  *
- * @param args - Command and arguments.
- * @param env - Environment.
+ * @param commandArguments - Command and arguments.
+ * @param environment - Environment.
  * @param stdin - Standard input bytes.
  *
  * @returns Command result.
@@ -95,22 +95,22 @@ function requireCommands(commands: Array<string>): void {
  * const result = await runCaptured(["cat"], process.env, "hello");
  */
 async function runCaptured(
-    args: Array<string>,
-    env: Record<string, string | undefined>,
+    commandArguments: Array<string>,
+    environment: Record<string, string | undefined>,
     stdin: "ignore" | Uint8Array,
 ): Promise<CommandResult> {
-    const proc = Bun.spawn(args, {
-        env,
+    const childProcess = Bun.spawn(commandArguments, {
+        env: environment,
         stderr: "pipe",
         stdin,
         stdout: "pipe",
     });
 
-    const stdoutResponse = new Response(proc.stdout);
-    const stderrResponse = new Response(proc.stderr);
+    const stdoutResponse = new Response(childProcess.stdout);
+    const stderrResponse = new Response(childProcess.stderr);
     const stdoutPromise = stdoutResponse.text();
     const stderrPromise = stderrResponse.text();
-    const [exitCode, stdout, stderr] = await Promise.all([proc.exited, stdoutPromise, stderrPromise]);
+    const [exitCode, stdout, stderr] = await Promise.all([childProcess.exited, stdoutPromise, stderrPromise]);
 
     return {
         exitCode,
@@ -127,28 +127,28 @@ async function runCaptured(
  * @returns Exit code, standard output, and standard error.
  *
  * @example
- * const result = await runCommand({ args: ["true"] });
+ * const result = await runCommand({ commandArguments: ["true"] });
  */
 async function runCommand(options: CommandOptions): Promise<CommandResult> {
-    const env = options.env ?? process.env;
-    const command = options.args[0];
+    const environment = options.environment ?? process.env;
+    const command = options.commandArguments[0];
     const missingCommand = command === undefined;
 
     if (missingCommand) {
         return failureResult("No command provided.");
     }
 
-    const path = env.PATH;
+    const path = environment.PATH;
     const hasPath = path !== undefined;
     const whichOptions = hasPath ? { PATH: path } : {};
     const executable = Bun.which(command, whichOptions) ?? command;
-    const args = [executable, ...options.args.slice(1)];
+    const commandArguments = [executable, ...options.commandArguments.slice(1)];
     const interactive = options.interactive === true;
 
     try {
         return await executeCommand({
-            args,
-            env,
+            commandArguments,
+            environment,
             interactive,
             stdin: options.stdin,
         });
@@ -162,23 +162,26 @@ async function runCommand(options: CommandOptions): Promise<CommandResult> {
 /**
  * Runs a command with inherited terminal streams.
  *
- * @param args - Command and arguments.
- * @param env - Environment.
+ * @param commandArguments - Command and arguments.
+ * @param environment - Environment.
  *
  * @returns Command result.
  *
  * @example
  * const result = await runInteractive(["true"], process.env);
  */
-async function runInteractive(args: Array<string>, env: Record<string, string | undefined>): Promise<CommandResult> {
-    const proc = Bun.spawn(args, {
-        env,
+async function runInteractive(
+    commandArguments: Array<string>,
+    environment: Record<string, string | undefined>,
+): Promise<CommandResult> {
+    const childProcess = Bun.spawn(commandArguments, {
+        env: environment,
         stderr: "inherit",
         stdin: "inherit",
         stdout: "inherit",
     });
 
-    const exitCode = await proc.exited;
+    const exitCode = await childProcess.exited;
 
     return {
         exitCode,
@@ -193,7 +196,7 @@ async function runInteractive(args: Array<string>, env: Record<string, string | 
  * @param options - Arguments, environment, and optional standard input.
  *
  * @example
- * await runOrExit({ args: ["true"] });
+ * await runOrExit({ commandArguments: ["true"] });
  */
 async function runOrExit(options: CommandOptions): Promise<void> {
     const result = await runCommand(options);
@@ -215,9 +218,9 @@ async function runOrExit(options: CommandOptions): Promise<void> {
 
 interface CommandOptions {
     /** Arguments to execute. */
-    args: Array<string>;
+    commandArguments: Array<string>;
     /** Optional environment overrides. */
-    env?: Record<string, string | undefined>;
+    environment?: Record<string, string | undefined>;
     /** Whether to inherit terminal input and output. */
     interactive?: boolean;
     /** Optional standard input. */
@@ -235,9 +238,9 @@ interface CommandResult {
 
 interface ExecuteOptions {
     /** Resolved command and arguments. */
-    args: Array<string>;
+    commandArguments: Array<string>;
     /** Resolved environment. */
-    env: Record<string, string | undefined>;
+    environment: Record<string, string | undefined>;
     /** Whether to inherit terminal streams. */
     interactive: boolean;
     /** Optional standard input. */

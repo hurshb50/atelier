@@ -48,18 +48,18 @@ Run this on demand because it builds a container image.
 
 ## End-to-end
 
-Run a fresh Multipass server VM check:
+Run a fresh Multipass server virtual machine check:
 
 ```bash
 mise run test-end-to-end
-mise run test-end-to-end -- <ref>
+mise run test-end-to-end -- <reference>
 ```
 
-The script launches `atelier-e2e-server`, provisions the VM, runs bootstrap, doctor, and an idempotent rerun, then removes the VM.
+The script launches `atelier-e2e-server`, provisions the virtual machine, runs bootstrap, doctor, and an idempotent rerun, then removes the virtual machine.
 It requires `multipass` and network access.
 
-Desktop VM checks stay selective and manual.
-Containers and automated VM checks cannot cover systemd, D-Bus, GNOME, interactive 1Password, or reboot behavior.
+Desktop virtual machine checks stay selective and manual.
+Containers and automated virtual machine checks cannot cover systemd, D-Bus, GNOME, interactive 1Password, or reboot behavior.
 
 ## Continuous integration
 

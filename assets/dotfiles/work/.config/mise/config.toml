@@ -6,4 +6,4 @@ oh-my-posh = "latest"
 zoxide = "latest"
 
 [env]
-JIRA_TOKEN_REF = "op://Work/Jira/token"
+JIRA_TOKEN_REFERENCE = "op://Work/Jira/token"

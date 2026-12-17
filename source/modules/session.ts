@@ -14,8 +14,8 @@ import { isSocket } from "./files.ts";
 async function hasSession(): Promise<boolean> {
     const address = process.env.DBUS_SESSION_BUS_ADDRESS ?? "";
     const hasAddress = address !== "";
-    const runtimeDir = process.env.XDG_RUNTIME_DIR ?? `/run/user/${userInfo().uid}`;
-    const socketPath = join(runtimeDir, "bus");
+    const runtimeDirectory = process.env.XDG_RUNTIME_DIR ?? `/run/user/${userInfo().uid}`;
+    const socketPath = join(runtimeDirectory, "bus");
     const socketPresent = await isSocket(socketPath);
 
     return hasAddress || socketPresent;

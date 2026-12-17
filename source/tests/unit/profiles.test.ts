@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { lstat, readdir } from "node:fs/promises";
 
-const ROOT = new URL("../../../", import.meta.url);
+const REPOSITORY_ROOT = new URL("../../../", import.meta.url);
 const PROFILES = ["work-desktop", "work-server", "personal-desktop", "personal-server"];
 const DESKTOP_PROFILES = ["work-desktop", "personal-desktop"];
 const SERVER_PROFILES = ["work-server", "personal-server"];
@@ -15,12 +15,12 @@ const PROFILE_GROUPS: Record<string, Array<string>> = {
     "work-server": ["work"],
 };
 
-async function configSourcesExist(): Promise<Array<boolean>> {
-    const configs = await readMiseConfigs();
-    const base = new URL("mise/", ROOT);
+async function configurationSourcesExist(): Promise<Array<boolean>> {
+    const configurations = await readMiseConfigurations();
+    const base = new URL("mise/", REPOSITORY_ROOT);
 
-    const sources = configs.flatMap((config) => {
-        const matches = config.text.matchAll(/source = "([^"]+)"/gu);
+    const sources = configurations.flatMap((configuration) => {
+        const matches = configuration.text.matchAll(/source = "([^"]+)"/gu);
         const values = Array.from(matches, (match) => match[1]);
 
         return values.filter((value) => isString(value));
@@ -41,7 +41,7 @@ async function configSourcesExist(): Promise<Array<boolean>> {
 }
 
 async function fileExists(relativePath: string): Promise<boolean> {
-    const url = new URL(relativePath, ROOT);
+    const url = new URL(relativePath, REPOSITORY_ROOT);
     const exists = await pathExistsUrl(url);
 
     return exists;
@@ -54,13 +54,13 @@ function isString(value: unknown): value is string {
 }
 
 async function missingScripts(): Promise<Array<string>> {
-    const configs = await readMiseConfigs();
-    const texts = configs.map((config) => config.text);
+    const configurations = await readMiseConfigurations();
+    const texts = configurations.map((configuration) => configuration.text);
     const combined = texts.join("\n");
     const matches = combined.matchAll(/source\/scripts\/[A-Za-z0-9._/-]+\.ts/gu);
     const matchList = Array.from(matches, (match) => match[0]);
     const referenced = new Set(matchList);
-    const directory = new URL("source/scripts/", ROOT);
+    const directory = new URL("source/scripts/", REPOSITORY_ROOT);
     const entries = await readdir(directory, { recursive: true });
 
     const scripts = entries
@@ -99,8 +99,8 @@ function profileGroups(profile: string): Array<string> {
     return groups ?? [];
 }
 
-async function readMiseConfigs(): Promise<Array<MiseConfig>> {
-    const directory = new URL("mise/", ROOT);
+async function readMiseConfigurations(): Promise<Array<MiseConfiguration>> {
+    const directory = new URL("mise/", REPOSITORY_ROOT);
     const entries = await readdir(directory);
     const names = entries.filter((name) => name.endsWith(".toml")).toSorted();
 
@@ -113,28 +113,28 @@ async function readMiseConfigs(): Promise<Array<MiseConfig>> {
         };
     });
 
-    const configs = await Promise.all(tasks);
+    const configurations = await Promise.all(tasks);
 
-    return configs;
+    return configurations;
 }
 
 async function readText(relativePath: string): Promise<string> {
-    const url = new URL(relativePath, ROOT);
+    const url = new URL(relativePath, REPOSITORY_ROOT);
     const file = Bun.file(url);
     const text = await file.text();
 
     return text;
 }
 
-interface MiseConfig {
+interface MiseConfiguration {
     name: string;
     text: string;
 }
 
 describe("profile isolation", () => {
-    it("has exactly four profile configs", async () => {
-        const configs = await readMiseConfigs();
-        const names = configs.map((config) => config.name);
+    it("has exactly four profile configurations", async () => {
+        const configurations = await readMiseConfigurations();
+        const names = configurations.map((configuration) => configuration.name);
 
         const expected = [
             ...PROFILES.map((profile) => `config.${profile}.toml`),
@@ -150,9 +150,9 @@ describe("profile isolation", () => {
         const groups = profileGroups(profile);
         const expectedGroups = groups.map((group) => `"${group}"`).join(", ");
         expect(text).toContain(`dotfile_groups = [${expectedGroups}]`);
-        const rootConfig = await readText("mise/config.toml");
-        const definitions = groups.map((group) => rootConfig.includes(`[dotfile_groups.${group}]`));
-        const roots = groups.map((group) => rootConfig.includes(`root = "assets/dotfiles/${group}"`));
+        const rootConfiguration = await readText("mise/config.toml");
+        const definitions = groups.map((group) => rootConfiguration.includes(`[dotfile_groups.${group}]`));
+        const roots = groups.map((group) => rootConfiguration.includes(`root = "assets/dotfiles/${group}"`));
 
         const checks = groups.map(async (group) => {
             const exists = await fileExists(`assets/dotfiles/${group}`);
@@ -233,32 +233,32 @@ describe("profile isolation", () => {
     });
 
     it.each(WORK_PROFILES)("keeps Jira on %s", async (profile) => {
-        const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("assets/dotfiles/work/.config/mise/config.toml");
-        expect(profileConfig).toContain("[tasks.setup-jira]");
-        expect(globalConfig).toContain("jira-cli");
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        const globalConfiguration = await readText("assets/dotfiles/work/.config/mise/config.toml");
+        expect(profileConfiguration).toContain("[tasks.setup-jira]");
+        expect(globalConfiguration).toContain("jira-cli");
     });
 
     it.each(PERSONAL_PROFILES)("keeps Jira off %s", async (profile) => {
-        const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("assets/dotfiles/personal/.config/mise/config.toml");
-        expect(profileConfig).not.toContain("[tasks.setup-jira]");
-        expect(globalConfig).not.toContain("jira-cli");
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        const globalConfiguration = await readText("assets/dotfiles/personal/.config/mise/config.toml");
+        expect(profileConfiguration).not.toContain("[tasks.setup-jira]");
+        expect(globalConfiguration).not.toContain("jira-cli");
     });
 
     it.each(WORK_PROFILES)("keeps personal secrets off %s", async (profile) => {
-        const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("assets/dotfiles/work/.config/mise/config.toml");
-        expect(profileConfig).not.toContain("op://Personal");
-        expect(globalConfig).not.toContain("op://Personal");
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        const globalConfiguration = await readText("assets/dotfiles/work/.config/mise/config.toml");
+        expect(profileConfiguration).not.toContain("op://Personal");
+        expect(globalConfiguration).not.toContain("op://Personal");
     });
 
     it.each(PERSONAL_PROFILES)("keeps work secrets off %s", async (profile) => {
-        const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("assets/dotfiles/personal/.config/mise/config.toml");
-        expect(profileConfig).toContain("op://Personal");
-        expect(profileConfig).not.toContain("op://Work");
-        expect(globalConfig).not.toContain("op://Work");
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        const globalConfiguration = await readText("assets/dotfiles/personal/.config/mise/config.toml");
+        expect(profileConfiguration).toContain("op://Personal");
+        expect(profileConfiguration).not.toContain("op://Work");
+        expect(globalConfiguration).not.toContain("op://Work");
     });
 
     it("keeps GCP SSH hosts on work desktop only", async () => {
@@ -269,22 +269,22 @@ describe("profile isolation", () => {
     });
 
     it.each(DESKTOP_PROFILES)("keeps the 1Password SSH agent on %s", async (profile) => {
-        const sshConfig = await readText(`assets/dotfiles/${profile}/.ssh/config`);
-        expect(sshConfig).toContain("IdentityAgent");
+        const sshConfiguration = await readText(`assets/dotfiles/${profile}/.ssh/config`);
+        expect(sshConfiguration).toContain("IdentityAgent");
     });
 
-    it.each(SERVER_PROFILES)("has no desktop SSH config on %s", async (profile) => {
+    it.each(SERVER_PROFILES)("has no desktop SSH configuration on %s", async (profile) => {
         const exists = await fileExists(`assets/dotfiles/${profile}/.ssh/config`);
         expect(exists).toBe(false);
     });
 });
 
 describe("repository configuration", () => {
-    it("parses all mise configs", async () => {
-        const configs = await readMiseConfigs();
+    it("parses all mise configurations", async () => {
+        const configurations = await readMiseConfigurations();
 
-        for (const config of configs) {
-            expect(() => Bun.TOML.parse(config.text)).not.toThrow();
+        for (const configuration of configurations) {
+            expect(() => Bun.TOML.parse(configuration.text)).not.toThrow();
         }
     });
 
@@ -293,8 +293,8 @@ describe("repository configuration", () => {
         expect(missing).toEqual([]);
     });
 
-    it("references only existing config sources", async () => {
-        const results = await configSourcesExist();
+    it("references only existing configuration sources", async () => {
+        const results = await configurationSourcesExist();
         expect(results).not.toContain(false);
     });
 

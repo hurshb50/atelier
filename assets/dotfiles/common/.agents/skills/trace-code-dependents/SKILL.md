@@ -9,7 +9,7 @@ For the selected code, find what depends on it:
 
 - **Callers:** files that import or reference it. Show the line.
 - **Entry points:** commands or scripts that run it.
-- **Tests and docs:** files that cover or mention it.
+- **Tests and documentation:** files that cover or mention it.
 - **People:** recent authors of those files, as a rough guide to who uses it:
   `git --no-pager log --since=3.months --format=%an -- PATH | sort | uniq -c`
 

@@ -216,7 +216,7 @@ Testing expectations:
 
 ### Tasks
 
-- `source/scripts/tasks/setup-auth.ts`
+- `source/scripts/tasks/setup-authentication.ts`
   - User command-line interface.
   - Reads GitHub token from 1Password.
   - Signs in with `gh`.
@@ -254,12 +254,12 @@ Do not reintroduce these without a new decision.
 
 ### Modules
 
-- `args.ts`: reads command-line arguments and detects help flags
+- `arguments.ts`: reads command-line arguments and detects help flags
 - `command.ts`: supports captured and interactive commands; drains streams; catches failures
 - `files.ts`
 - `log.ts`
 - `mise.ts`: checks mise bootstrap and dotfile state
-- `op.ts`: rejects empty secrets
+- `one-password.ts`: rejects empty secrets
 - `session.ts`: detects D-Bus sessions
 - `terminal.ts`: shared terminal output
 

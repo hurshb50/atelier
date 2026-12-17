@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { runCommand } from "../../modules/command.ts";
 
-const ROOT_URL = new URL("../../../", import.meta.url);
-const ROOT = fileURLToPath(ROOT_URL);
+const REPOSITORY_URL = new URL("../../../", import.meta.url);
+const REPOSITORY_ROOT = fileURLToPath(REPOSITORY_URL);
 const IMAGE = "atelier-integration-server";
 const PROFILE = "work-server";
 const BUILD_TIMEOUT = 900_000;
@@ -16,8 +16,19 @@ const RERUN_COMMAND =
     "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E work-server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=work-server mise run doctor";
 
 async function buildImage(): Promise<void> {
-    const dockerfile = join(ROOT, "Dockerfile");
-    const result = await runDocker(["build", "-f", dockerfile, "--build-arg", `PROFILE=${PROFILE}`, "-t", IMAGE, ROOT]);
+    const dockerfile = join(REPOSITORY_ROOT, "Dockerfile");
+
+    const result = await runDocker([
+        "build",
+        "-f",
+        dockerfile,
+        "--build-arg",
+        `PROFILE=${PROFILE}`,
+        "-t",
+        IMAGE,
+        REPOSITORY_ROOT,
+    ]);
+
     const failed = result.exitCode !== 0;
 
     if (failed) {
@@ -36,9 +47,9 @@ async function runContainer(command: string): Promise<CommandResult> {
     return runDocker(["run", "--rm", IMAGE, "bash", "-lc", command]);
 }
 
-async function runDocker(args: Array<string>): Promise<CommandResult> {
+async function runDocker(commandArguments: Array<string>): Promise<CommandResult> {
     return runCommand({
-        args: ["docker", ...args],
+        commandArguments: ["docker", ...commandArguments],
     });
 }
 

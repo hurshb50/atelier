@@ -5,15 +5,15 @@ import { join } from "node:path";
 
 import { hasSession } from "../../modules/session.ts";
 
-const TEMP_DIR = tmpdir();
-const TEMP_PREFIX = join(TEMP_DIR, "atelier-session-");
+const TEMPORARY_DIRECTORY = tmpdir();
+const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-session-");
 
 const REMOVE_OPTIONS = {
     force: true,
     recursive: true,
 };
 
-function restoreEnv(name: string, value: string | undefined): void {
+function restoreEnvironment(name: string, value: string | undefined): void {
     const missing = value === undefined;
 
     if (missing) {
@@ -29,7 +29,7 @@ describe("hasSession", () => {
     it("detects a session bus address", async () => {
         const previousAddress = process.env.DBUS_SESSION_BUS_ADDRESS;
         const previousRuntime = process.env.XDG_RUNTIME_DIR;
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
 
         try {
             process.env.DBUS_SESSION_BUS_ADDRESS = "unix:path=/tmp/fake";
@@ -37,8 +37,8 @@ describe("hasSession", () => {
             const session = await hasSession();
             expect(session).toBe(true);
         } finally {
-            restoreEnv("DBUS_SESSION_BUS_ADDRESS", previousAddress);
-            restoreEnv("XDG_RUNTIME_DIR", previousRuntime);
+            restoreEnvironment("DBUS_SESSION_BUS_ADDRESS", previousAddress);
+            restoreEnvironment("XDG_RUNTIME_DIR", previousRuntime);
             await rm(root, REMOVE_OPTIONS);
         }
     });
@@ -46,7 +46,7 @@ describe("hasSession", () => {
     it("reports no session without an address or socket", async () => {
         const previousAddress = process.env.DBUS_SESSION_BUS_ADDRESS;
         const previousRuntime = process.env.XDG_RUNTIME_DIR;
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
 
         try {
             process.env.DBUS_SESSION_BUS_ADDRESS = "";
@@ -54,8 +54,8 @@ describe("hasSession", () => {
             const session = await hasSession();
             expect(session).toBe(false);
         } finally {
-            restoreEnv("DBUS_SESSION_BUS_ADDRESS", previousAddress);
-            restoreEnv("XDG_RUNTIME_DIR", previousRuntime);
+            restoreEnvironment("DBUS_SESSION_BUS_ADDRESS", previousAddress);
+            restoreEnvironment("XDG_RUNTIME_DIR", previousRuntime);
             await rm(root, REMOVE_OPTIONS);
         }
     });
@@ -63,7 +63,7 @@ describe("hasSession", () => {
     it("detects a session bus socket", async () => {
         const previousAddress = process.env.DBUS_SESSION_BUS_ADDRESS;
         const previousRuntime = process.env.XDG_RUNTIME_DIR;
-        const root = await mkdtemp(TEMP_PREFIX);
+        const root = await mkdtemp(TEMPORARY_PREFIX);
         const socketPath = join(root, "bus");
 
         const listener = Bun.listen({
@@ -82,8 +82,8 @@ describe("hasSession", () => {
             expect(session).toBe(true);
         } finally {
             listener.stop();
-            restoreEnv("DBUS_SESSION_BUS_ADDRESS", previousAddress);
-            restoreEnv("XDG_RUNTIME_DIR", previousRuntime);
+            restoreEnvironment("DBUS_SESSION_BUS_ADDRESS", previousAddress);
+            restoreEnvironment("XDG_RUNTIME_DIR", previousRuntime);
             await rm(root, REMOVE_OPTIONS);
         }
     });
