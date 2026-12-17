@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-const BUNFIG_PATH = new URL("../../bunfig.toml", import.meta.url);
+const BUNFIG_PATH = new URL("../../../bunfig.toml", import.meta.url);
 const EXPECTED_PRINT_WIDTH = 120;
 
 describe("bunfig", () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { readdir } from "node:fs/promises";
 
-const REPOSITORY_ROOT = new URL("../../../", import.meta.url);
-const PROVISIONING_DIRECTORIES = ["provisioning/scripts", "provisioning/modules"];
-const SOURCE_IMPORT_PATTERN = /from\s+["'][^"']*source\//u;
+const REPOSITORY_ROOT = new URL("../../../../", import.meta.url);
+const PROVISIONING_DIRECTORIES = ["provisioning/source/scripts", "provisioning/source/modules"];
+const DEVELOPMENT_IMPORT_PATTERN = /from\s+["'][^"']*(?:development|source)\//u;
 
 async function listFiles(directory: string, extension: string): Promise<Array<string>> {
     const url = new URL(`${directory}/`, REPOSITORY_ROOT);
@@ -30,7 +30,9 @@ describe("repository boundaries", () => {
         const texts = await Promise.all(reads);
 
         for (const text of texts) {
-            expect(text).not.toContain("source/");
+            const withoutProvisioningSource = text.replaceAll("provisioning/source/", "");
+            expect(withoutProvisioningSource).not.toContain("source/");
+            expect(text).not.toContain("development/");
         }
     });
 
@@ -39,7 +41,7 @@ describe("repository boundaries", () => {
         expect(text).not.toContain("[tasks.");
     });
 
-    it("keeps provisioning code independent from source", async () => {
+    it("keeps provisioning code independent from development", async () => {
         const checks = PROVISIONING_DIRECTORIES.map(async (directory) => listFiles(directory, ".ts"));
         const lists = await Promise.all(checks);
         const files = lists.flat();
@@ -47,7 +49,7 @@ describe("repository boundaries", () => {
         const texts = await Promise.all(reads);
 
         for (const text of texts) {
-            expect(text).not.toMatch(SOURCE_IMPORT_PATTERN);
+            expect(text).not.toMatch(DEVELOPMENT_IMPORT_PATTERN);
         }
     });
 });

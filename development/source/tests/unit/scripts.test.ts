@@ -4,9 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SETUP_AUTHENTICATION_URL = new URL("../../../provisioning/scripts/setup-authentication.ts", import.meta.url);
-const SETUP_JIRA_URL = new URL("../../../provisioning/scripts/setup-jira.ts", import.meta.url);
-const DOCTOR_URL = new URL("../../../provisioning/scripts/doctor.ts", import.meta.url);
+const SETUP_AUTHENTICATION_URL = new URL(
+    "../../../../provisioning/source/scripts/setup-authentication.ts",
+    import.meta.url,
+);
+
+const SETUP_JIRA_URL = new URL("../../../../provisioning/source/scripts/setup-jira.ts", import.meta.url);
+const DOCTOR_URL = new URL("../../../../provisioning/source/scripts/doctor.ts", import.meta.url);
 const TEST_INTEGRATION_URL = new URL("../../scripts/test-integration.ts", import.meta.url);
 const TEST_END_TO_END_URL = new URL("../../scripts/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { lstat, readdir } from "node:fs/promises";
 
-const REPOSITORY_ROOT = new URL("../../../", import.meta.url);
+const REPOSITORY_ROOT = new URL("../../../../", import.meta.url);
 const PROFILES = ["work-desktop", "work-server", "personal-desktop", "personal-server"];
 const DESKTOP_PROFILES = ["work-desktop", "personal-desktop"];
 const SERVER_PROFILES = ["work-server", "personal-server"];
 const WORK_PROFILES = ["work-desktop", "work-server"];
 const PERSONAL_PROFILES = ["personal-desktop", "personal-server"];
-const DEVELOPMENT_CONFIGURATION = "source/mise/config.toml";
-const SCRIPT_DIRECTORIES = ["provisioning/scripts", "source/scripts"];
+const DEVELOPMENT_CONFIGURATION = "development/mise/config.toml";
+const SCRIPT_DIRECTORIES = ["provisioning/source/scripts", "development/source/scripts"];
 
 const PROFILE_GROUPS: Record<string, Array<string>> = {
     "personal-desktop": ["desktop", "personal", "personal-desktop"],
@@ -73,13 +73,25 @@ async function missingScripts(): Promise<Array<string>> {
     const developmentConfiguration = await readText(DEVELOPMENT_CONFIGURATION);
     const texts = configurations.map((configuration) => configuration.text);
     const combined = [...texts, developmentConfiguration].join("\n");
-    const matches = combined.matchAll(/(?:provisioning\/|source\/)?scripts\/[A-Za-z0-9._/-]+\.ts/gu);
+
+    const matches = combined.matchAll(
+        /(?:provisioning\/source\/|development\/source\/|source\/)?scripts\/[A-Za-z0-9._/-]+\.ts/gu,
+    );
 
     const matchList = Array.from(matches, (match) => {
         const value = match[0];
-        const sourceScript = value.startsWith("scripts/");
+        const isDevelopmentScript = value.startsWith("scripts/");
+        const isSourceScript = value.startsWith("source/");
 
-        return sourceScript ? `source/${value}` : value;
+        if (isDevelopmentScript) {
+            return `development/source/${value}`;
+        }
+
+        if (isSourceScript) {
+            return `development/${value}`;
+        }
+
+        return value;
     });
 
     const referenced = new Set(matchList);

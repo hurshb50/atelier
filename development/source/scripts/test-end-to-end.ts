@@ -5,9 +5,9 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { readCommandArguments, wantsHelp } from "../../provisioning/modules/arguments.ts";
-import { runCommand } from "../../provisioning/modules/command.ts";
-import { pathExists } from "../../provisioning/modules/files.ts";
+import { readCommandArguments, wantsHelp } from "../../../provisioning/source/modules/arguments.ts";
+import { runCommand } from "../../../provisioning/source/modules/command.ts";
+import { pathExists } from "../../../provisioning/source/modules/files.ts";
 import {
     writeError,
     writeHeading,
@@ -15,7 +15,7 @@ import {
     writeSuccess,
     writeUsage,
     writeWarning,
-} from "../../provisioning/modules/terminal.ts";
+} from "../../../provisioning/source/modules/terminal.ts";
 import {
     buildDesktopDomainConfiguration,
     checklistFor,
