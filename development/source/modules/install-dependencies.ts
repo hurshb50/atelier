@@ -9,6 +9,7 @@ const TEST_USER_PASSWORD_HASH =
     "$6$atelier$d9oUc19lo9HDu4W1QpAK897b8fDxWNgG2mMP7/v4kTb0nOF1cwKsr0BHVEY2HuQRFUc.sdrNDIQ/7Efmy.4hq.";
 
 const DEVELOPMENT_HOST_PACKAGES = [
+    "acl",
     "ca-certificates",
     "cloud-image-utils",
     "curl",
@@ -17,6 +18,7 @@ const DEVELOPMENT_HOST_PACKAGES = [
     "libvirt-clients",
     "libvirt-daemon-system",
     "openssh-client",
+    "qemu-system-modules-spice",
     "qemu-system-x86",
     "qemu-utils",
     "snapd",

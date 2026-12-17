@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,6 +25,8 @@ import {
 } from "../modules/install-dependencies.ts";
 
 const EXIT_FAILURE = 1;
+const DIRECTORY_PERMISSIONS = 0o755;
+const SEED_PERMISSIONS = 0o644;
 const DEVELOPMENT_URL = new URL("../../", import.meta.url);
 const DEVELOPMENT_DIRECTORY = fileURLToPath(DEVELOPMENT_URL);
 const HOME_DIRECTORY = homedir();
@@ -38,6 +40,7 @@ const DESKTOP_IMAGE_PATH = join(IMAGE_CACHE_DIRECTORY, "ubuntu-26.04-desktop-amd
 const LIBVIRT_NETWORK_NAME = "default";
 const LIBVIRT_NETWORK_DEFINITION_PATH = "/usr/share/libvirt/networks/default.xml";
 const LIBVIRT_GROUP = "libvirt";
+const HYPERVISOR_USER = "libvirt-qemu";
 const ACTIVE_NETWORK_PATTERN = /^Active:\s+yes$/mu;
 const WHITESPACE_PATTERN = /\s+/u;
 
@@ -71,6 +74,7 @@ async function buildBaseVirtualMachine(temporaryDirectory: string, publicKey: st
     const seedArguments = ["cloud-localds", seedPath, userDataPath, metadataPath];
     const seedResult = await runCommand({ commandArguments: seedArguments });
     ensureCommandSuccess(seedResult, "cloud-localds");
+    await chmod(seedPath, SEED_PERMISSIONS);
 
     const installationArguments = buildBaseVirtualMachineArguments({
         baseImagePath: BASE_IMAGE_PATH,
@@ -156,8 +160,9 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
         return;
     }
 
-    await ensureDesktopImage();
     await cleanupBuilderDomain();
+    await prepareHypervisorAccess();
+    await ensureDesktopImage();
     const shouldRemove = force && baseExists;
 
     if (shouldRemove) {
@@ -168,6 +173,7 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
     const temporaryParent = tmpdir();
     const temporaryPrefix = join(temporaryParent, "atelier-base-");
     const temporaryDirectory = await mkdtemp(temporaryPrefix);
+    await chmod(temporaryDirectory, DIRECTORY_PERMISSIONS);
 
     try {
         await buildBaseVirtualMachine(temporaryDirectory, publicKey);
@@ -428,6 +434,33 @@ async function findMissingPackages(packages: Array<string>): Promise<Array<strin
 }
 
 /**
+ * Grants the hypervisor user access to a path.
+ *
+ * @param path - Path to update.
+ * @param permissions - Access permissions.
+ * @param defaultPermissions - Default directory permissions, or null.
+ *
+ * @example
+ * await grantHypervisorAccess("/home/user", "--x", null);
+ */
+async function grantHypervisorAccess(
+    path: string,
+    permissions: string,
+    defaultPermissions: null | string,
+): Promise<void> {
+    const specification = `u:${HYPERVISOR_USER}:${permissions}`;
+    const argumentsList = ["setfacl", "-m", specification, path];
+    await runPrivilegedOrExit(argumentsList);
+    const hasDefaultPermissions = defaultPermissions !== null;
+
+    if (hasDefaultPermissions) {
+        const defaultSpecification = `u:${HYPERVISOR_USER}:${defaultPermissions}`;
+        const defaultArguments = ["setfacl", "-d", "-m", defaultSpecification, path];
+        await runPrivilegedOrExit(defaultArguments);
+    }
+}
+
+/**
  * Installs mise tools and Bun dependencies.
  *
  * @example
@@ -476,6 +509,49 @@ async function main(): Promise<void> {
         const message = errorMessage(error);
         writeError(message);
         process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Allows the hypervisor user to read images and access the base image directory.
+ *
+ * @example
+ * await prepareHypervisorAccess();
+ */
+async function prepareHypervisorAccess(): Promise<void> {
+    await mkdir(VIRTUAL_MACHINE_DIRECTORY, { recursive: true });
+    await mkdir(IMAGE_CACHE_DIRECTORY, { recursive: true });
+
+    const traversalDirectories = [
+        HOME_DIRECTORY,
+        join(HOME_DIRECTORY, ".local"),
+        join(HOME_DIRECTORY, ".local/share"),
+        join(HOME_DIRECTORY, ".local/share/atelier"),
+        join(HOME_DIRECTORY, ".cache"),
+        join(HOME_DIRECTORY, ".cache/atelier"),
+    ];
+
+    const checks = traversalDirectories.map(async (directory) => {
+        const exists = await pathExists(directory);
+
+        if (exists) {
+            await grantHypervisorAccess(directory, "--x", null);
+        }
+    });
+
+    await Promise.all(checks);
+    await grantHypervisorAccess(IMAGE_CACHE_DIRECTORY, "r-x", "r--");
+    await grantHypervisorAccess(VIRTUAL_MACHINE_DIRECTORY, "rwx", "rw-");
+    const imageExists = await pathExists(DESKTOP_IMAGE_PATH);
+
+    if (imageExists) {
+        await grantHypervisorAccess(DESKTOP_IMAGE_PATH, "r--", null);
+    }
+
+    const baseExists = await pathExists(BASE_IMAGE_PATH);
+
+    if (baseExists) {
+        await grantHypervisorAccess(BASE_IMAGE_PATH, "rw-", null);
     }
 }
 

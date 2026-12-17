@@ -50,7 +50,9 @@ describe("install-dependencies helpers", () => {
     });
 
     it("includes host packages", () => {
+        expect(DEVELOPMENT_HOST_PACKAGES).toContain("acl");
         expect(DEVELOPMENT_HOST_PACKAGES).toContain("cloud-image-utils");
+        expect(DEVELOPMENT_HOST_PACKAGES).toContain("qemu-system-modules-spice");
         expect(DEVELOPMENT_HOST_PACKAGES).toContain("qemu-system-x86");
         expect(DEVELOPMENT_HOST_PACKAGES).toContain("virtinst");
     });
