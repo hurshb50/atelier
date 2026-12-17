@@ -28,7 +28,7 @@ Keep 1Password in the system tray.
 Confirm CLI access:
 
 ```bash
-op whoami
+op vault list
 ```
 
 ### Server

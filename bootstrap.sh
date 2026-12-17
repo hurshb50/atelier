@@ -68,8 +68,7 @@ EOF
 Next steps:
 1. Start a new shell: exec "$SHELL" -l
 2. Sign in to 1Password command-line interface:
-   op account add --address my.1password.com --email you@example.com
-   eval $(op signin)
+   eval $(op account add --signin)
    op vault list
 3. Run:
    cd ~/.dotfiles

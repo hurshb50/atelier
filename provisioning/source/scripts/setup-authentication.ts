@@ -91,7 +91,7 @@ async function ensureSshKey(): Promise<void> {
  */
 async function isOnePasswordSignedIn(): Promise<boolean> {
     const result = await runCommand({
-        commandArguments: ["op", "whoami"],
+        commandArguments: ["op", "vault", "list"],
     });
 
     const signedIn = result.exitCode === 0;
@@ -179,7 +179,7 @@ function printSignInInstructions(isDesktop: boolean): void {
         writeInfo("1. Open 1Password and sign in.");
         writeInfo("2. Enable system authentication in Settings -> Security.");
         writeInfo("3. In Settings -> Developer, enable CLI integration and SSH agent.");
-        writeInfo("4. Confirm `op whoami` shows your account.");
+        writeInfo("4. Confirm `op vault list` shows your vaults.");
         writeInfo("5. Rerun:");
         writeInfo("   mise run setup-authentication");
         return;
