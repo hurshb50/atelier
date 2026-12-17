@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jira calls the jira CLI can't make.
+"""Jira calls the jira command-line interface can't make.
 
 Usage:
   python3 jira_api.py comment KEY FILE          Post FILE as a comment. Tags work.
@@ -24,14 +24,14 @@ LOGIN = "hpatel@theaiinstitute.com"
 
 def call(method, path, payload=None):
     token = os.environ["JIRA_API_TOKEN"]
-    auth = base64.b64encode(f"{LOGIN}:{token}".encode()).decode()
+    authentication = base64.b64encode(f"{LOGIN}:{token}".encode()).decode()
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request(
         SITE + path,
         data=data,
         method=method,
         headers={
-            "Authorization": f"Basic {auth}",
+            "Authorization": f"Basic {authentication}",
             "Accept": "application/json",
             "Content-Type": "application/json",
         },
@@ -43,7 +43,7 @@ def call(method, path, payload=None):
 
 def comment(key, path):
     # API v2 reads wiki markup, so [~accountid:ID] becomes a real tag.
-    # The jira CLI uses v3, where the same text stays plain.
+    # The jira command-line interface uses v3, where the same text stays plain.
     with open(path) as file:
         body = file.read()
     result = call("POST", f"/rest/api/2/issue/{key}/comment", {"body": body})
@@ -73,13 +73,13 @@ def rank(direction, target, issues):
 
 
 def main():
-    args = sys.argv[1:]
-    if len(args) == 3 and args[0] == "comment":
-        comment(args[1], args[2])
-    elif len(args) == 2 and args[0] == "user":
-        user(args[1])
-    elif len(args) >= 4 and args[0] == "rank" and args[1] in {"before", "after"}:
-        rank(args[1], args[2], args[3:])
+    arguments = sys.argv[1:]
+    if len(arguments) == 3 and arguments[0] == "comment":
+        comment(arguments[1], arguments[2])
+    elif len(arguments) == 2 and arguments[0] == "user":
+        user(arguments[1])
+    elif len(arguments) >= 4 and arguments[0] == "rank" and arguments[1] in {"before", "after"}:
+        rank(arguments[1], arguments[2], arguments[3:])
     else:
         sys.exit(__doc__)
 

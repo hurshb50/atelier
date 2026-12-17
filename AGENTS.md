@@ -2,7 +2,7 @@
 
 ## Scope
 
-Provisioning repo; no application code.
+Provisioning repository; no application code.
 
 Unit tests live in `source/tests/unit`.
 
@@ -13,9 +13,9 @@ Current plan and status: `documentation/plan.md`.
 ## Layout
 
 ```text
-mise/config.toml               Common config
-mise/desktop.toml              Shared desktop config
-mise/config.<profile>.toml     Profile config
+mise/config.toml               Common configuration
+mise/desktop.toml              Shared desktop configuration
+mise/config.<profile>.toml     Profile configuration
 assets/dotfiles/common/        Shared dotfiles
 assets/dotfiles/<layer>/       Shared dotfile layers
 assets/dotfiles/<profile>/     Profile dotfile differences
@@ -43,9 +43,9 @@ Dockerfile                     Local container
 - Helpers: `source/modules`.
 - Unit tests: `source/tests/unit`.
 - Integration tests: `source/tests/integration`.
-- Shared desktop config: `mise/desktop.toml`.
-- Profile config: `mise/config.<profile>.toml`.
-- Repo paths: use `{{ config_root }}`.
+- Shared desktop configuration: `mise/desktop.toml`.
+- Profile configuration: `mise/config.<profile>.toml`.
+- Repository paths: use `{{ config_root }}`.
 - `mise` sources: use `../assets/dotfiles/...` or `../assets/policies/...`.
 - Keep `dotfiles.root = ".."`.
 - `desktop.toml` is included, not selected.
@@ -78,4 +78,4 @@ mise run test-integration
 mise run test-end-to-end
 ```
 
-Keep desktop VM checks selective and manual.
+Keep desktop virtual machine checks selective and manual.

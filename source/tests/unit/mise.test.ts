@@ -5,8 +5,8 @@ import { join } from "node:path";
 
 import { checkBootstrap, checkDotfiles } from "../../modules/mise.ts";
 
-const TEMP_DIR = tmpdir();
-const TEMP_PREFIX = join(TEMP_DIR, "atelier-mise-");
+const TEMPORARY_DIRECTORY = tmpdir();
+const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-mise-");
 
 const REMOVE_OPTIONS = {
     force: true,
@@ -127,7 +127,7 @@ const FAILING_DOTFILES = JSON.stringify({
     files: [{ state: "differs" }, { state: "missing" }],
 });
 
-function restoreEnv(name: string, value: string | undefined): void {
+function restoreEnvironment(name: string, value: string | undefined): void {
     const missing = value === undefined;
 
     if (missing) {
@@ -140,34 +140,34 @@ function restoreEnv(name: string, value: string | undefined): void {
 }
 
 async function withMiseStub<T>(options: StubOptions, run: () => Promise<T>): Promise<T> {
-    const root = await mkdtemp(TEMP_PREFIX);
-    const bin = join(root, "bin");
+    const root = await mkdtemp(TEMPORARY_PREFIX);
+    const binaryDirectory = join(root, "bin");
     const output = join(root, "output.json");
     const error = join(root, "error.txt");
-    const stub = join(bin, "mise");
-    await mkdir(bin, { recursive: true });
+    const stub = join(binaryDirectory, "mise");
+    await mkdir(binaryDirectory, { recursive: true });
     await writeFile(output, options.output);
     await writeFile(error, options.stderr);
     const script = `#!/bin/sh\ncat '${output}'\ncat '${error}' >&2\nexit ${options.exitCode}\n`;
     await writeFile(stub, script);
     await chmod(stub, 0o755);
     const previousPath = process.env.PATH;
-    const previousBin = process.env.MISE_BIN;
-    process.env.PATH = `${bin}:${previousPath ?? ""}`;
+    const previousBinary = process.env.MISE_BIN;
+    process.env.PATH = `${binaryDirectory}:${previousPath ?? ""}`;
     process.env.MISE_BIN = "mise";
 
     try {
         return await run();
     } finally {
-        restoreEnv("PATH", previousPath);
-        restoreEnv("MISE_BIN", previousBin);
+        restoreEnvironment("PATH", previousPath);
+        restoreEnvironment("MISE_BIN", previousBinary);
         await rm(root, REMOVE_OPTIONS);
     }
 }
 
 const OPTIONS = {
     profile: "work-server",
-    repoRoot: "/repo",
+    repositoryRoot: "/repository",
 };
 
 describe("checkBootstrap", () => {

@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 
-import { readArgs, wantsHelp } from "../../modules/args.ts";
+import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
 import { runCommand } from "../../modules/command.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../modules/terminal.ts";
 
-const DEFAULT_REF = "main";
+const DEFAULT_REFERENCE = "main";
 const EXIT_FAILURE = 1;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
@@ -17,36 +17,36 @@ const IDEMPOTENCE_MARKERS = [
     "all tools are installed",
 ];
 
-const REF_PATTERN = /^[A-Za-z0-9._/-]+$/u;
-const REPO_URL = "https://github.com/hurshb50/atelier.git";
+const REFERENCE_PATTERN = /^[A-Za-z0-9._/-]+$/u;
+const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
 
-const USAGE = `Usage: test-end-to-end [REF]
+const USAGE = `Usage: test-end-to-end [REFERENCE]
 
 Run a fresh Multipass server end-to-end check.
 
 Arguments:
-  REF  Git ref to bootstrap from origin (default: ${DEFAULT_REF})
+  REFERENCE  Git reference to bootstrap from origin (default: ${DEFAULT_REFERENCE})
 
 Options:
   -h, --help  Show this help.`;
 
-const VM_IMAGE = "26.04";
-const VM_NAME = "atelier-e2e-server";
+const VIRTUAL_MACHINE_IMAGE = "26.04";
+const VIRTUAL_MACHINE_NAME = "atelier-e2e-server";
 
 /**
- * Runs the bootstrap command inside the VM.
+ * Runs the bootstrap command inside the virtual machine.
  *
- * @param ref - Git ref to bootstrap.
+ * @param reference - Git reference to bootstrap.
  *
  * @returns Combined command output.
  *
  * @example
  * const output = await bootstrapRepository("main");
  */
-async function bootstrapRepository(ref: string): Promise<string> {
-    const from = `${REPO_URL}?ref=${ref}`;
+async function bootstrapRepository(reference: string): Promise<string> {
+    const from = `${REPOSITORY_URL}?ref=${reference}`;
     const command = `export PATH="$HOME/.local/bin:$PATH" && mise -E work-server bootstrap --from '${from}' --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
-    const result = await execVm(command);
+    const result = await executeVirtualMachine(command);
     ensureSuccess(result, "bootstrap");
 
     return `${result.stdout}\n${result.stderr}`;
@@ -73,21 +73,21 @@ function checkIdempotence(output: string): void {
 }
 
 /**
- * Deletes the test VM.
+ * Deletes the test virtual machine.
  *
  * @example
- * await deleteVm();
+ * await deleteVirtualMachine();
  */
-async function deleteVm(): Promise<void> {
-    const exists = await vmExists();
+async function deleteVirtualMachine(): Promise<void> {
+    const exists = await virtualMachineExists();
     const missing = !exists;
 
     if (missing) {
         return;
     }
 
-    writeInfo(`Removing ${VM_NAME}...`);
-    await runMultipass(["delete", "--purge", VM_NAME]);
+    writeInfo(`Removing ${VIRTUAL_MACHINE_NAME}...`);
+    await runMultipass(["delete", "--purge", VIRTUAL_MACHINE_NAME]);
 }
 
 /**
@@ -112,33 +112,33 @@ function ensureSuccess(result: CommandResult, label: string): void {
 }
 
 /**
- * Checks that the test VM name is unused.
+ * Checks that the test virtual machine name is unused.
  *
  * @example
- * await ensureVmAbsent();
+ * await ensureVirtualMachineAbsent();
  */
-async function ensureVmAbsent(): Promise<void> {
-    const exists = await vmExists();
+async function ensureVirtualMachineAbsent(): Promise<void> {
+    const exists = await virtualMachineExists();
 
     if (exists) {
-        writeError(`Multipass VM already exists: ${VM_NAME}`);
-        writeError(`Delete it with: multipass delete --purge ${VM_NAME}`);
+        writeError(`Multipass virtual machine already exists: ${VIRTUAL_MACHINE_NAME}`);
+        writeError(`Delete it with: multipass delete --purge ${VIRTUAL_MACHINE_NAME}`);
         process.exit(EXIT_FAILURE);
     }
 }
 
 /**
- * Runs a command inside the VM.
+ * Runs a command inside the virtual machine.
  *
  * @param command - Shell command to run.
  *
  * @returns Command result.
  *
  * @example
- * const result = await execVm("mise --version");
+ * const result = await executeVirtualMachine("mise --version");
  */
-async function execVm(command: string): Promise<CommandResult> {
-    return runMultipass(["exec", VM_NAME, "--", "bash", "-lc", command]);
+async function executeVirtualMachine(command: string): Promise<CommandResult> {
+    return runMultipass(["exec", VIRTUAL_MACHINE_NAME, "--", "bash", "-lc", command]);
 }
 
 /**
@@ -148,7 +148,7 @@ async function execVm(command: string): Promise<CommandResult> {
  * handleInterrupt();
  */
 function handleInterrupt(): void {
-    void stopVm("SIGINT");
+    void stopVirtualMachine("SIGINT");
 }
 
 /**
@@ -158,19 +158,32 @@ function handleInterrupt(): void {
  * handleTerminate();
  */
 function handleTerminate(): void {
-    void stopVm("SIGTERM");
+    void stopVirtualMachine("SIGTERM");
 }
 
 /**
- * Launches the test VM.
+ * Launches the test virtual machine.
  *
  * @example
- * await launchVm();
+ * await launchVirtualMachine();
  */
-async function launchVm(): Promise<void> {
-    writeInfo(`Launching ${VM_NAME}...`);
-    const args = ["launch", VM_IMAGE, "--name", VM_NAME, "--cpus", "2", "--memory", "4G", "--disk", "20G"];
-    const result = await runMultipass(args);
+async function launchVirtualMachine(): Promise<void> {
+    writeInfo(`Launching ${VIRTUAL_MACHINE_NAME}...`);
+
+    const commandArguments = [
+        "launch",
+        VIRTUAL_MACHINE_IMAGE,
+        "--name",
+        VIRTUAL_MACHINE_NAME,
+        "--cpus",
+        "2",
+        "--memory",
+        "4G",
+        "--disk",
+        "20G",
+    ];
+
+    const result = await runMultipass(commandArguments);
     ensureSuccess(result, "launch");
 }
 
@@ -181,28 +194,28 @@ async function launchVm(): Promise<void> {
  * await main();
  */
 async function main(): Promise<void> {
-    const args = readArgs();
-    const help = wantsHelp(args);
+    const commandArguments = readCommandArguments();
+    const help = wantsHelp(commandArguments);
 
     if (help) {
         writeUsage(USAGE);
         return;
     }
 
-    const [ref = DEFAULT_REF, ...extra] = args;
-    const hasExtra = extra.length > 0;
+    const [reference = DEFAULT_REFERENCE, ...extraArguments] = commandArguments;
+    const hasExtra = extraArguments.length > 0;
 
     if (hasExtra) {
-        const unexpected = extra.join(" ");
+        const unexpected = extraArguments.join(" ");
         writeError(`Unexpected arguments: ${unexpected}`);
         writeError("Run test-end-to-end --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
-    const invalidRef = !REF_PATTERN.test(ref);
+    const invalidReference = !REFERENCE_PATTERN.test(reference);
 
-    if (invalidRef) {
-        writeError(`Invalid Git ref: ${ref}`);
+    if (invalidReference) {
+        writeError(`Invalid Git reference: ${reference}`);
         process.exit(EXIT_FAILURE);
     }
 
@@ -214,59 +227,59 @@ async function main(): Promise<void> {
         process.exit(EXIT_FAILURE);
     }
 
-    await ensureVmAbsent();
+    await ensureVirtualMachineAbsent();
     writeHeading("Server end-to-end check");
-    await runCheck(ref);
+    await runCheck(reference);
 }
 
 /**
- * Installs prerequisites and mise inside the VM.
+ * Installs prerequisites and mise inside the virtual machine.
  *
  * @example
- * await provisionVm();
+ * await provisionVirtualMachine();
  */
-async function provisionVm(): Promise<void> {
+async function provisionVirtualMachine(): Promise<void> {
     writeInfo("Installing prerequisites and mise...");
 
     const command =
         "sudo apt-get update && sudo apt-get install -y --no-install-recommends git curl ca-certificates && curl -fsSL https://mise.run | sh";
 
-    const result = await execVm(command);
+    const result = await executeVirtualMachine(command);
     ensureSuccess(result, "provision");
 }
 
 /**
  * Runs the full end-to-end check and cleans up.
  *
- * @param ref - Git ref to bootstrap.
+ * @param reference - Git reference to bootstrap.
  *
  * @example
  * await runCheck("main");
  */
-async function runCheck(ref: string): Promise<void> {
+async function runCheck(reference: string): Promise<void> {
     process.once("SIGINT", handleInterrupt);
     process.once("SIGTERM", handleTerminate);
 
     try {
-        await launchVm();
-        await provisionVm();
+        await launchVirtualMachine();
+        await provisionVirtualMachine();
         writeInfo("Running bootstrap...");
-        await bootstrapRepository(ref);
+        await bootstrapRepository(reference);
         await runDoctor();
         writeInfo("Rerunning bootstrap...");
-        const output = await bootstrapRepository(ref);
+        const output = await bootstrapRepository(reference);
         checkIdempotence(output);
         await runDoctor();
         writeSuccess("End-to-end server check passed.");
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
-        await deleteVm();
+        await deleteVirtualMachine();
     }
 }
 
 /**
- * Runs doctor inside the VM.
+ * Runs doctor inside the virtual machine.
  *
  * @example
  * await runDoctor();
@@ -277,7 +290,7 @@ async function runDoctor(): Promise<void> {
     const command =
         'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV=work-server mise run doctor';
 
-    const result = await execVm(command);
+    const result = await executeVirtualMachine(command);
     ensureSuccess(result, "doctor");
     const output = `${result.stdout}\n${result.stderr}`;
     const hasSummary = output.includes("Doctor summary:");
@@ -293,46 +306,46 @@ async function runDoctor(): Promise<void> {
 }
 
 /**
- * Runs the Multipass CLI.
+ * Runs the Multipass command-line interface.
  *
- * @param args - Arguments for multipass.
+ * @param commandArguments - Arguments for multipass.
  *
  * @returns Command result.
  *
  * @example
  * const result = await runMultipass(["list"]);
  */
-async function runMultipass(args: Array<string>): Promise<CommandResult> {
+async function runMultipass(commandArguments: Array<string>): Promise<CommandResult> {
     return runCommand({
-        args: ["multipass", ...args],
+        commandArguments: ["multipass", ...commandArguments],
     });
 }
 
 /**
- * Deletes the VM before exiting after a signal.
+ * Deletes the virtual machine before exiting after a signal.
  *
  * @param signal - Received signal.
  *
  * @example
- * await stopVm("SIGINT");
+ * await stopVirtualMachine("SIGINT");
  */
-async function stopVm(signal: NodeJS.Signals): Promise<void> {
-    await deleteVm();
+async function stopVirtualMachine(signal: NodeJS.Signals): Promise<void> {
+    await deleteVirtualMachine();
     const isInterrupt = signal === "SIGINT";
     const exitCode = isInterrupt ? EXIT_INTERRUPT : EXIT_TERMINATE;
     process.exit(exitCode);
 }
 
 /**
- * Checks whether the test VM exists.
+ * Checks whether the test virtual machine exists.
  *
- * @returns Whether the VM exists.
+ * @returns Whether the virtual machine exists.
  *
  * @example
- * const exists = await vmExists();
+ * const exists = await virtualMachineExists();
  */
-async function vmExists(): Promise<boolean> {
-    const result = await runMultipass(["info", VM_NAME]);
+async function virtualMachineExists(): Promise<boolean> {
+    const result = await runMultipass(["info", VIRTUAL_MACHINE_NAME]);
     const exists = result.exitCode === 0;
 
     return exists;

@@ -24,7 +24,7 @@ Read Rules first. Then run the job Hursh asked for.
 - Only a ticket key? Backlog means Refine. Ready or In Progress means Work. Done means summarize it.
 - Jira may call Ready `Selected for Development`. Treat that state as Ready when available.
 - Never rely on memory from earlier chats. The ticket is the record.
-- If the repo has a `stable/` folder, do Setup Check first.
+- If the repository has a `stable/` folder, do Setup Check first.
 
 ## Rules
 
@@ -32,7 +32,7 @@ Read Rules first. Then run the job Hursh asked for.
 
 **Keep reports scannable.** Use short sections and concise bullets. Avoid dense paragraphs or walls of text. Lead with the recommendation, then include only relevant evidence and next steps.
 
-**Proposed changes.** Before changing anything others can see, show a numbered list of proposed changes. That covers Jira edits, comments, status switches, pushes, and PRs.
+**Proposed changes.** Before changing anything others can see, show a numbered list of proposed changes. That covers Jira edits, comments, status switches, pushes, and pull requests.
 
 - Each item is one action, with its full text. Closing a ticket with its comment is one item.
 - One approval covers every listed action. Don't ask again for approved steps.
@@ -47,7 +47,7 @@ Read Rules first. Then run the job Hursh asked for.
 **Never:**
 
 - Run hardware code: anything in `scripts/`, or `hw` commands. Only run tests and lint.
-- Edit `stm-32`. It's the drive firmware repo. Read it only.
+- Edit `stm-32`. It's the drive firmware repository. Read it only.
 - Post to Slack. Draft posts. Hursh sends them.
 - Delete Jira tickets. Close them as Won't Do instead.
 
@@ -109,7 +109,7 @@ The reporter's words, unchanged.
 - **Definition of Done:** each item checkable by someone else. Five at most. More means split. No vague verbs, like "improve."
 - **Out of Scope:** new work found mid-task goes here, or into a new ticket. Never into this one.
 - **Restructure Plan Alignment:** Area is `stable/`, `experimental/`, or existing files. Workflow is one of five in `plan.md`, or none. None is fine for setup and fixes.
-- Flag work that's postponed in `plan.md`, belongs to another repo, or serves none of its goals.
+- Flag work that's postponed in `plan.md`, belongs to another repository, or serves none of its goals.
 - **Users to Notify:** people whose work this changes. Find them with `trace-code-dependents` while refining. For broad-impact changes, include all affected users. Write "None" if nobody. They get heads-ups when work starts.
 - Recommend a Slack announcement when changes affect all users. Hursh sends it; never post to Slack.
 - **Original Report:** copied exactly. Leave it out if Hursh wrote the ticket.
@@ -138,11 +138,11 @@ Add these to Definition of Done when they apply.
 **Work in `stable/`:**
 
 - Tests in `stable/tests/<workflow>/`
-- Docs in `docs/workflows/<workflow>.md`
+- Documentation in `docs/workflows/<workflow>.md`
 - Stable coverage stays at 80% or more
 - Import check passes
 - One approval
-- Hand-test results in the PR
+- Hand-test results in the pull request
 
 **Build task that replaces old code:**
 
@@ -153,12 +153,12 @@ Add these to Definition of Done when they apply.
 **Deletion task:**
 
 - Remaining callers moved to the replacement
-- Old code and its docs deleted
+- Old code and its documentation deleted
 - Deletion post sent
 
 ## Tasks and Epics
 
-- **Task:** one PR that ships on its own. The default.
+- **Task:** one pull request that ships on its own. The default.
 - **Epic:** a focused effort with a clear end. Name it by outcome, like "Stabilize calibration." Never a topic bucket.
 - No subtasks.
 - Map and Review, the plan's steps 2 and 3, happen while refining. They aren't tasks.
@@ -208,11 +208,11 @@ Most tickets stay standalone tasks. Only replacements must be in an epic.
 **Goal:** Hursh sees everything that needs attention.
 
 1. List open tickets. Read each one, with comments.
-2. Check merged PRs and recent commits for work already done.
+2. Check merged pull requests and recent commits for work already done.
 3. Report, in this order:
    1. Safety risks: anything that could damage hardware or hurt someone
    2. Deletion tasks past their date
-   3. Work already done, per merged PRs or commits
+   3. Work already done, per merged pull requests or commits
    4. Reporters who replied to questions
    5. Unanswered questions: who, and since when
    6. Duplicates and overlaps
@@ -235,18 +235,18 @@ Most tickets stay standalone tasks. Only replacements must be in an epic.
 2. Present the ticket before proposing implementation. Include its Problem, Definition of Done, Out of Scope, Restructure Plan Alignment, and Users to Notify sections. Include the Original Report when present. Preserve the ticket's meaning; summarize only when needed for clarity.
 3. Add relevant context from code, dependencies, users, plan, and history. Separate verified facts from inferences. Note risks and unanswered questions.
 4. Pause for discussion. Ask what Hursh wants to clarify or decide next. Explore the problem together; don't jump to implementation options, a recommendation, or a plan before Hursh is ready.
-5. Once Hursh is ready, confirm the Definition of Done and implementation direction. Then plan files, tests, docs, risks, and who writes the code. Use `design-api` for new APIs and `plan-tests` for tests, as applicable. Post the agreed plan as a ticket comment.
+5. Once Hursh is ready, confirm the Definition of Done and implementation direction. Then plan files, tests, documentation, risks, and who writes the code. Use `design-api` for new APIs and `plan-tests` for tests, as applicable. Post the agreed plan as a ticket comment.
 6. Switch it to In Progress. If it's an epic's first task, switch the epic too. Post a heads-up for Users to Notify, and add its link to the description.
 
    A **heads-up** is one comment tagging each person. It says what will change, roughly when, and what to do.
 7. Branch from `origin/main`, named like `SW-1234-short-name`.
 8. Build. Keep logic apart from hardware access, so tests run without hardware.
 9. Run tests and lint. See Checks.
-10. Open a draft PR with `draft-pull-request`:
+10. Open a draft pull request with `draft-pull-request`:
    - Title: `SW-1234: What changed`
    - Body: ticket link, and hand-test steps for Hursh
    - Tag Users to Notify, by GitHub username
-11. After merge, verify each Definition of Done item. Record evidence in the PR or ticket.
+11. After merge, verify each Definition of Done item. Record evidence in the pull request or ticket.
 12. Do follow-ups. See Deprecation and Deletion, and Announce.
 13. Switch it to Done. If it's an epic's last task, check the epic.
 
@@ -259,14 +259,14 @@ Most tickets stay standalone tasks. Only replacements must be in an epic.
 
 **Goal:** a Slack draft Hursh can send.
 
-1. Gather facts from the ticket, PR, and Deletion Details.
+1. Gather facts from the ticket, pull request, and Deletion Details.
 2. Pick a post type below.
 3. Draft it with `draft-announcement`. That skill owns the style. This one owns the content.
 4. List who to tag: Users to Notify, and the reporter.
 
 **Post types:**
 
-- **Feature:** a `stable/` feature merged, replacing nothing. Say what's new, how to run it, and link the docs.
+- **Feature:** a `stable/` feature merged, replacing nothing. Say what's new, how to run it, and link the documentation.
 - **Deprecation:** old code will be deleted. Say what, the deletion date, and the replacement if any. For replacements, this is also the feature post: show how to run the new version.
 - **Deletion:** old code is gone, as announced. Remind users of the replacement, if any.
 
@@ -282,7 +282,7 @@ Deprecated code still works, but gets deleted on a set date. That date is at lea
 2. After merge, Hursh sends the deprecation post.
 3. Fill in the deletion task's Deletion Details. Propose moving it to Ready.
 4. On the date, Triage flags it.
-5. The deletion task's PR moves remaining callers, then deletes the old code and its docs. Old command names can point at the replacement.
+5. The deletion task's pull request moves remaining callers, then deletes the old code and its documentation. Old command names can point at the replacement.
 6. After merge, Hursh sends the deletion post.
 
 **Pure removal**, when nothing replaces it: one deletion task. Its deprecation post goes out once it's Ready. Then steps 4 to 6.
@@ -302,13 +302,13 @@ Deprecated code still works, but gets deleted on a set date. That date is at lea
 **Edge cases:**
 
 - Replacement can't cover a caller yet? Move the date, update Deletion Details, and draft an updated deprecation post.
-- Code outside the repo can't be found. The warning and posts are its notice.
+- Code outside the repository can't be found. The warning and posts are its notice.
 
 ## Commands
 
 ### Jira
 
-Project SW, component Dynamometer, board 1470. Auth is already set up.
+Project SW, component Dynamometer, board 1470. Authentication is already set up.
 
 **Read:**
 
@@ -322,7 +322,7 @@ Project SW, component Dynamometer, board 1470. Auth is already set up.
 | Epic's tasks | `jira epic list EPIC --plain --columns key,summary,status` |
 | Not in an epic | Add `AND parent is EMPTY` to `-q` |
 
-**Write**, only after approval. One approval covers the full proposed batch. For issue descriptions, prefer Jira CLI stdin (`-T -` on create; pipe or heredoc to edit). Use a scratch file only when stdin is impractical. Comments needing mentions still use `jira_api.py comment` with a file under `/home/hpatel_rai_inst_com/.agents/skills/dynamometer/.scratch/`.
+**Write**, only after approval. One approval covers the full proposed batch. For issue descriptions, prefer the Jira command-line interface stdin (`-T -` on create; pipe or heredoc to edit). Use a scratch file only when stdin is impractical. Comments needing mentions still use `jira_api.py comment` with a file under `/home/hpatel_rai_inst_com/.agents/skills/dynamometer/.scratch/`.
 
 | Do | Command |
 | --- | --- |
@@ -350,26 +350,26 @@ Project SW, component Dynamometer, board 1470. Auth is already set up.
 - Always pass `-R` when closing. Without it, the resolution may be wrong.
 - No `ORDER BY` inside `-q`. Use `--order-by updated`.
 - The plain view can garble nested lists. Check `--raw` before copying text.
-- Jira CLI has no ranking command. Use the helper's Jira REST ranking API after approval.
+- The Jira command-line interface has no ranking command. Use the helper's Jira REST ranking API after approval.
 - Include unrelated Ready cards in the proposed order when placement matters.
 
 ### GitHub
 
 | Do | Command |
 | --- | --- |
-| Ticket's PRs | `gh pr list --state all --search "SW-1234"` |
-| Merged PRs | `gh pr list --state merged --search "WORDS"` |
+| Ticket's pull requests | `gh pr list --state all --search "SW-1234"` |
+| Merged pull requests | `gh pr list --state merged --search "WORDS"` |
 | Recent commits | `git --no-pager log --oneline -n 50` |
-| PR status | `gh pr view NUMBER --json state,reviewDecision,statusCheckRollup,mergedAt` |
-| Failed CI logs | `gh run view RUN_ID --log-failed` |
+| Pull request status | `gh pr view NUMBER --json state,reviewDecision,statusCheckRollup,mergedAt` |
+| Failed continuous integration logs | `gh run view RUN_ID --log-failed` |
 | GitHub users of a file | `gh api "repos/rai-inst/hw_testsuite/commits?path=PATH&per_page=30" --jq ".[].author.login"` |
 
-Squash merges only. CI runs on pull requests.
+Squash merges only. Continuous integration runs on pull requests.
 
 ### Checks
 
 - Python 3.10. Install with `uv sync`. `h7foc` and `flasher` come from Artifactory. If install fails, the Artifactory login is likely missing.
-- Tests: `uv run pytest src/tests`. CI runs this on every PR.
+- Tests: `uv run pytest src/tests`. Continuous integration runs this on every pull request.
 - Lint: `uv run ruff check --config .ruff.toml PATHS`
 - Format: `uv run ruff format --config .ruff.toml PATHS`
 
@@ -383,7 +383,7 @@ Squash merges only. CI runs on pull requests.
 | `src/` | Library code |
 | `src/tests/` | Tests |
 | `analysis/` | Analysis code |
-| `docs/` | Docs site, built with MkDocs |
+| `docs/` | Documentation site, built with MkDocs |
 
 `stm-32`, read only: `apps/h7foc/src/` holds `config.rs`, `commands.rs`, and `responses.rs`. Message formats live in `libs/message/`. Versions are in `apps/h7foc/CHANGELOG.md`.
 
@@ -391,10 +391,10 @@ Zed's search skips git-ignored paths. If results look thin, use `grep -rn`.
 
 ## Setup Check
 
-This skill was written before setup (SW-5860). Until then, there's no `stable/`, `experimental/`, `AGENTS.md`, or PR checks. New code waits for setup. Fixes don't.
+This skill was written before setup (SW-5860). Until then, there's no `stable/`, `experimental/`, `AGENTS.md`, or pull request checks. New code waits for setup. Fixes don't.
 
 Once `stable/` exists:
 
 1. Tell Hursh that setup has landed.
-2. Offer an edit: replace Checks and Paths with a pointer to the repo's `AGENTS.md`.
+2. Offer an edit: replace Checks and Paths with a pointer to the repository's `AGENTS.md`.
 3. In the same edit, delete this section and the Start Here line that points here.

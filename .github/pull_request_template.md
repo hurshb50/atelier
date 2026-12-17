@@ -10,4 +10,4 @@
 
 ## Validation
 
-<!-- List test changes and extra checks not already covered by CI. Do not repeat CI status. Write None when unchanged. -->
+<!-- List test changes and extra checks not already covered by continuous integration. Do not repeat continuous integration status. Write None when unchanged. -->

@@ -9,7 +9,7 @@ You can't read Notion. If the plan changes, Hursh pastes the new text, and this 
 - Keep critical code reliable, safe, and tested.
 - Let experiments move fast on top of it.
 - Keep everyone on `main`, not long-lived branches.
-- Make the repo approachable.
+- Make the repository approachable.
 - Improve testing infrastructure and coverage.
 
 ## Areas
@@ -38,15 +38,15 @@ Most work starts in `experimental/`. It moves to `stable/` once it proves useful
 
 - When code moves to stable, Hursh updates what used it, then removes the old version.
 - Hursh may edit files or move them into `experimental/`. He tells affected people first.
-- Docs are removed along with their code. General learning material stays.
-- A note on the docs home page explains the change.
+- Documentation is removed along with its code. General learning material stays.
+- A note on the documentation home page explains the change.
 
 ## Planned Layout
 
 ```
 hw_testsuite/
-├── .github/       CI checks
-├── docs/          Learning material and repo specifics
+├── .github/       Continuous integration checks
+├── docs/          Learning material and repository specifics
 ├── experimental/  Anything unreviewed
 ├── stable/        Reviewed files people rely on
 ├── AGENTS.md      Guidance for coding agents
@@ -56,7 +56,7 @@ hw_testsuite/
 ## Reminders for Users
 
 - **`AGENTS.md`:** agents put new scripts in `experimental/`. "Stabilize" means add tests and run stable's checks.
-- **PR checks:** flag `stable/` edits, dependency changes, and stable code importing non-stable code. Each tells the user what to do next.
+- **Pull request checks:** flag `stable/` edits, dependency changes, and stable code importing non-stable code. Each tells the user what to do next.
 
 ## Workflows
 
@@ -74,7 +74,7 @@ Each runs on its own. A simple runner chains them for a standard motor test. Exp
 
 | Level | Runs on | Proves |
 | --- | --- | --- |
-| Unit | Any machine, CI | Logic works |
+| Unit | Any machine, continuous integration | Logic works |
 | Integration | Roadkill bench | Drives electronics |
 | End-to-end | Dyno | Physical results correct |
 
@@ -86,10 +86,10 @@ Each team has its own dynos and roadkills.
 
 ## Steps
 
-1. **Set up areas:** `stable/`, `experimental/`, and CI checks.
+1. **Set up areas:** `stable/`, `experimental/`, and continuous integration checks.
 2. **Map usage:** what the code does, what uses it, who runs it.
 3. **Review:** keep, refactor, replace, or remove it.
-4. **Stabilize:** move it to `stable/`, with its own tests and docs.
+4. **Stabilize:** move it to `stable/`, with its own tests and documentation.
 
 Steps 2 to 4 repeat for each part of the existing code.
 
@@ -104,7 +104,7 @@ From Nick's cleanup proposal:
 
 - Nothing changes until the new folders are announced.
 - Existing code keeps working. Users hear before anything they use changes.
-- Hursh updates their code, and tags them on the PR.
+- Hursh updates their code, and tags them on the pull request.
 - Changes that affect them are announced.
 
 ## Example: Fixing Calibration
@@ -125,4 +125,4 @@ One problem, from report to removal. `hw calibrate` is a made-up name.
 3. **Pull request:** links the ticket and records the hand test. Checks: existing tests, stable tests, import check, Ruff. Stable tests cover at least 80% of stable code. One approval required.
 4. **Both run together:** `hw test calibrate` is old, `hw calibrate` is new. A Slack post tags people who calibrate.
 5. **Users move:** the operator tries it, and confirms on the ticket.
-6. **Removal:** once the new version does everything, one PR points the old command at it, deletes the old script, and updates docs. A Slack post announces it.
+6. **Removal:** once the new version does everything, one pull request points the old command at it, deletes the old script, and updates documentation. A Slack post announces it.

@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { readArgs, wantsHelp } from "../../modules/args.ts";
+import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
 import { runCommand } from "../../modules/command.ts";
 import { isSocket, pathExists } from "../../modules/files.ts";
 import { checkBootstrap, checkDotfiles, type CheckResult } from "../../modules/mise.ts";
@@ -13,7 +13,7 @@ import { writeError, writeInfo, writeStatus, writeUsage } from "../../modules/te
 
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
-const REPO_ROOT = resolve(import.meta.dir, "../../..");
+const REPOSITORY_ROOT = resolve(import.meta.dir, "../../..");
 const PROFILES: Array<string> = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
 const COMMANDS = ["docker", "git", "mise", "op"];
 const DESKTOP_PROFILES = new Set<string>(["personal-desktop", "work-desktop"]);
@@ -142,7 +142,7 @@ function checkCommand(command: string): CheckResult {
  */
 async function checkDockerGroup(): Promise<CheckResult> {
     const result = await runCommand({
-        args: ["id", "-nG"],
+        commandArguments: ["id", "-nG"],
     });
 
     const groups = result.stdout.trim().split(" ");
@@ -244,7 +244,7 @@ async function checkGnome(): Promise<CheckResult> {
     }
 
     const result = await runCommand({
-        args: ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+        commandArguments: ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
     });
 
     const value = result.stdout.trim();
@@ -364,15 +364,15 @@ function fontsFor(context: ProfileContext): Array<string> {
  * await main();
  */
 async function main(): Promise<void> {
-    const args = readArgs();
-    const help = wantsHelp(args);
+    const commandArguments = readCommandArguments();
+    const help = wantsHelp(commandArguments);
 
     if (help) {
         writeUsage(USAGE);
         return;
     }
 
-    const profile = readProfile(args);
+    const profile = readProfile(commandArguments);
 
     const context = {
         home: homedir(),
@@ -381,7 +381,7 @@ async function main(): Promise<void> {
 
     const options = {
         profile,
-        repoRoot: REPO_ROOT,
+        repositoryRoot: REPOSITORY_ROOT,
     };
 
     const isDesktop = DESKTOP_PROFILES.has(profile);
@@ -460,15 +460,15 @@ async function readPrefix(path: string): Promise<string> {
 /**
  * Reads and validates the profile argument.
  *
- * @param args - Command-line arguments.
+ * @param commandArguments - Command-line arguments.
  *
  * @returns Valid profile name.
  *
  * @example
  * const profile = readProfile(["work-server"]);
  */
-function readProfile(args: Array<string>): string {
-    const [profile = ""] = args;
+function readProfile(commandArguments: Array<string>): string {
+    const [profile = ""] = commandArguments;
     const valid = PROFILES.includes(profile);
     const invalid = !valid;
 

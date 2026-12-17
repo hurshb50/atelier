@@ -5,7 +5,7 @@ import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { readArgs } from "../../modules/args.ts";
+import { readCommandArguments } from "../../modules/arguments.ts";
 import { runCommand } from "../../modules/command.ts";
 import { pathExists } from "../../modules/files.ts";
 import { writeError } from "../../modules/terminal.ts";
@@ -24,8 +24,8 @@ const FILE_MODE = 0o644;
  * const path = await findMiseZed("work-desktop");
  */
 async function findMiseZed(profile: string): Promise<string> {
-    const miseBin = process.env.MISE_BIN ?? "mise";
-    const hasMise = Bun.which(miseBin) !== null;
+    const miseBinary = process.env.MISE_BIN ?? "mise";
+    const hasMise = Bun.which(miseBinary) !== null;
     const miseMissing = !hasMise;
 
     if (miseMissing) {
@@ -33,8 +33,8 @@ async function findMiseZed(profile: string): Promise<string> {
     }
 
     const hasProfile = profile !== "";
-    const args = hasProfile ? [miseBin, "-E", profile, "which", "zed"] : [miseBin, "which", "zed"];
-    const result = await runCommand({ args });
+    const commandArguments = hasProfile ? [miseBinary, "-E", profile, "which", "zed"] : [miseBinary, "which", "zed"];
+    const result = await runCommand({ commandArguments });
 
     return result.stdout.trim();
 }
@@ -47,9 +47,9 @@ async function findMiseZed(profile: string): Promise<string> {
  * @returns Absolute binary path, or an empty string.
  *
  * @example
- * const zedBin = await findZedBin("work-desktop");
+ * const zedBinary = await findZedBinary("work-desktop");
  */
-async function findZedBin(profile: string): Promise<string> {
+async function findZedBinary(profile: string): Promise<string> {
     const misePath = await findMiseZed(profile);
     const hasMisePath = misePath !== "";
 
@@ -87,26 +87,26 @@ async function isExecutable(path: string): Promise<boolean> {
  * await main();
  */
 async function main(): Promise<void> {
-    const args = readArgs();
-    const [profile = ""] = args;
-    const zedBin = await findZedBin(profile);
-    const missing = zedBin === "";
+    const commandArguments = readCommandArguments();
+    const [profile = ""] = commandArguments;
+    const zedBinary = await findZedBinary(profile);
+    const missing = zedBinary === "";
 
     if (missing) {
         return;
     }
 
-    const executable = await isExecutable(zedBin);
+    const executable = await isExecutable(zedBinary);
     const notExecutable = !executable;
 
     if (notExecutable) {
-        writeError(`Zed binary is not executable: ${zedBin}`);
+        writeError(`Zed binary is not executable: ${zedBinary}`);
         process.exit(EXIT_FAILURE);
     }
 
-    const binDir = dirname(zedBin);
-    const appDir = dirname(binDir);
-    const desktopSource = join(appDir, "share/applications/dev.zed.Zed.desktop");
+    const binaryDirectory = dirname(zedBinary);
+    const applicationDirectory = dirname(binaryDirectory);
+    const desktopSource = join(applicationDirectory, "share/applications/dev.zed.Zed.desktop");
     const sourceExists = await pathExists(desktopSource);
     const sourceMissing = !sourceExists;
 
@@ -115,16 +115,16 @@ async function main(): Promise<void> {
         process.exit(EXIT_FAILURE);
     }
 
-    const iconSource = await resolveIcon(appDir);
+    const iconSource = await resolveIcon(applicationDirectory);
     const home = homedir();
-    const applicationsDir = join(home, ".local/share/applications");
-    const destination = join(applicationsDir, "dev.zed.Zed.desktop");
-    await mkdir(applicationsDir, { recursive: true });
+    const applicationsDirectory = join(home, ".local/share/applications");
+    const destination = join(applicationsDirectory, "dev.zed.Zed.desktop");
+    await mkdir(applicationsDirectory, { recursive: true });
     const source = await readFile(desktopSource, "utf8");
 
     const rewritten = rewriteDesktop(source, {
         iconSource,
-        zedBin,
+        zedBinary,
     });
 
     await writeFile(destination, rewritten);
@@ -134,22 +134,22 @@ async function main(): Promise<void> {
 /**
  * Resolves the Zed icon path.
  *
- * @param appDir - Zed application directory.
+ * @param applicationDirectory - Zed application directory.
  *
  * @returns Icon path, preferring 512x512.
  *
  * @example
  * const icon = await resolveIcon("/home/user/.local/zed.app");
  */
-async function resolveIcon(appDir: string): Promise<string> {
-    const primary = join(appDir, "share/icons/hicolor/512x512/apps/zed.png");
+async function resolveIcon(applicationDirectory: string): Promise<string> {
+    const primary = join(applicationDirectory, "share/icons/hicolor/512x512/apps/zed.png");
     const exists = await pathExists(primary);
 
     if (exists) {
         return primary;
     }
 
-    return join(appDir, "share/icons/hicolor/1024x1024/apps/zed.png");
+    return join(applicationDirectory, "share/icons/hicolor/1024x1024/apps/zed.png");
 }
 
 /**
@@ -187,13 +187,13 @@ function rewriteLine(line: string, options: DesktopOptions): string {
     const isIcon = line.startsWith("Icon=");
 
     if (isTryExec) {
-        return `TryExec=${options.zedBin}`;
+        return `TryExec=${options.zedBinary}`;
     }
 
     if (isExec) {
         const suffix = line.slice("Exec=zed".length);
 
-        return `Exec=${options.zedBin}${suffix}`;
+        return `Exec=${options.zedBinary}${suffix}`;
     }
 
     if (isIcon) {
@@ -207,7 +207,7 @@ interface DesktopOptions {
     /** Icon path to write. */
     iconSource: string;
     /** Zed binary path to write. */
-    zedBin: string;
+    zedBinary: string;
 }
 
 await main();

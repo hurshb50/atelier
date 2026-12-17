@@ -1,6 +1,6 @@
 ---
 name: review-comments
-description: Walk me through PR review comments one at a time, and draft the replies.
+description: Walk me through pull request review comments one at a time, and draft the replies.
 ---
 
 # Review Comments
@@ -9,12 +9,12 @@ Explain each open review comment, judge it, and draft its reply.
 
 ## Relevant commands
 
-- `gh pr view`: PR details and merge state.
+- `gh pr view`: Pull request details and merge state.
 - `gh pr checks`: Check status.
 - `gh api graphql`: `reviewThreads` with `isResolved`, `isOutdated`, `line`.
 - `gh api repos/{owner}/{repo}/pulls/<n>/reviews`: Review bodies.
 - `git range-diff`: Compare rewritten branches.
-- `git show <sha>:<path>`: Code at the PR head.
+- `git show <sha>:<path>`: Code at the pull request head.
 
 ## Rules
 
@@ -27,7 +27,7 @@ Explain each open review comment, judge it, and draft its reply.
 
 1. Fetch branches. Report state and others' pushes.
 2. Collect unresolved threads, bots included. Group duplicates.
-3. Orient me on the PR if I don't know it.
+3. Orient me on the pull request if I don't know it.
 4. Walk through each comment.
 5. End with numbered decisions. Wait for me.
 6. After fixes, finalize replies. Post when I approve.
@@ -64,7 +64,7 @@ Explain each open review comment, judge it, and draft its reply.
 ## Presentation
 
 - Same section order every time
-- Assume I know nothing about the PR
+- Assume I know nothing about the pull request
 - Assume I know nothing about the libraries
 - Define every name before use
 - Include classes, parameters, flags and methods

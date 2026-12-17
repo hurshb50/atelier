@@ -5,7 +5,7 @@ import { runCommand } from "../../modules/command.ts";
 describe("runCommand", () => {
     it("captures stdout and stderr", async () => {
         const result = await runCommand({
-            args: ["sh", "-c", "printf out; printf err >&2"],
+            commandArguments: ["sh", "-c", "printf out; printf err >&2"],
         });
 
         expect(result).toEqual({
@@ -17,7 +17,7 @@ describe("runCommand", () => {
 
     it("passes standard input", async () => {
         const result = await runCommand({
-            args: ["cat"],
+            commandArguments: ["cat"],
             stdin: "hello",
         });
 
@@ -26,7 +26,7 @@ describe("runCommand", () => {
 
     it("returns failure for a missing command", async () => {
         const result = await runCommand({
-            args: ["atelier-command-that-does-not-exist"],
+            commandArguments: ["atelier-command-that-does-not-exist"],
         });
 
         expect(result.exitCode).not.toBe(0);
@@ -35,7 +35,7 @@ describe("runCommand", () => {
 
     it("returns the exit code in interactive mode", async () => {
         const result = await runCommand({
-            args: ["sh", "-c", "exit 7"],
+            commandArguments: ["sh", "-c", "exit 7"],
             interactive: true,
         });
 
@@ -44,8 +44,8 @@ describe("runCommand", () => {
 
     it("passes environment overrides", async () => {
         const result = await runCommand({
-            args: ["sh", "-c", 'printf %s "$ATELIER_TEST"'],
-            env: {
+            commandArguments: ["sh", "-c", 'printf %s "$ATELIER_TEST"'],
+            environment: {
                 ...process.env,
                 ATELIER_TEST: "value",
             },

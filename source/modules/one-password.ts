@@ -6,16 +6,16 @@ const EXIT_FAILURE = 1;
 /**
  * Reads a secret from 1Password and exits on failure.
  *
- * @param ref - 1Password secret reference.
+ * @param reference - 1Password secret reference.
  *
  * @returns Trimmed secret value.
  *
  * @example
  * const token = await readSecret("op://Work/GitHub/token");
  */
-async function readSecret(ref: string): Promise<string> {
+async function readSecret(reference: string): Promise<string> {
     const result = await runCommand({
-        args: ["op", "read", ref],
+        commandArguments: ["op", "read", reference],
     });
 
     const failed = result.exitCode !== 0;

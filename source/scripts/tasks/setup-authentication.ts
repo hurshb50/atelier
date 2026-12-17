@@ -2,28 +2,28 @@
 
 import { homedir } from "node:os";
 
-import { readArgs, wantsHelp } from "../../modules/args.ts";
+import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
 import { requireCommands, runOrExit } from "../../modules/command.ts";
 import { isSocket } from "../../modules/files.ts";
-import { readSecret } from "../../modules/op.ts";
+import { readSecret } from "../../modules/one-password.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["gh", "op"];
 
-const USAGE = `Usage: setup-auth [REF]
+const USAGE = `Usage: setup-authentication [REFERENCE]
 
 Sign in to GitHub using a token from 1Password.
 
 Arguments:
-  REF         1Password token reference; GITHUB_TOKEN_REF overrides it.
+  REFERENCE   1Password token reference; GITHUB_TOKEN_REFERENCE overrides it.
 
 Options:
   -h, --help  Show this help.`;
 
 const DESKTOP_STEPS = [
     "1. Sign in to 1Password.",
-    "2. Enable CLI integration.",
+    "2. Enable command-line interface integration.",
     "3. Enable SSH agent.",
     "4. Enable system authentication.",
     "5. Keep 1Password in the system tray.",
@@ -49,22 +49,22 @@ const SERVER_STEPS = [
  * await main();
  */
 async function main(): Promise<void> {
-    const args = readArgs();
-    const help = wantsHelp(args);
+    const commandArguments = readCommandArguments();
+    const help = wantsHelp(commandArguments);
 
     if (help) {
         writeUsage(USAGE);
         return;
     }
 
-    const defaultRef = readDefaultRef(args);
+    const defaultReference = readDefaultReference(commandArguments);
     const profile = process.env.MISE_ENV ?? "";
     const isServer = profile.endsWith("-server");
     const isDesktop = !isServer;
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("GitHub authentication");
-    const ref = resolveRef(defaultRef);
-    await signIn(ref);
+    const reference = resolveReference(defaultReference);
+    await signIn(reference);
     writeSuccess("GitHub authentication complete.");
 
     if (isDesktop) {
@@ -75,19 +75,19 @@ async function main(): Promise<void> {
 }
 
 /**
- * Reads the profile default reference from positional arguments.
+ * Reads the default reference from positional arguments.
  *
- * @param args - Command-line arguments.
+ * @param commandArguments - Command-line arguments.
  *
  * @returns Default reference, or an empty string when missing.
  *
  * @example
- * const ref = readDefaultRef(["op://Work/GitHub/token"]);
+ * const reference = readDefaultReference(["op://Work/GitHub/token"]);
  */
-function readDefaultRef(args: Array<string>): string {
-    const [ref = ""] = args;
+function readDefaultReference(commandArguments: Array<string>): string {
+    const [reference = ""] = commandArguments;
 
-    return ref;
+    return reference;
 }
 
 /**
@@ -113,53 +113,53 @@ async function reportAgentSocket(): Promise<void> {
 /**
  * Resolves the GitHub token reference.
  *
- * @param defaultRef - Profile default reference.
+ * @param defaultReference - Profile default reference.
  *
  * @returns Reference to read from 1Password.
  *
  * @example
- * const ref = resolveRef("op://Work/GitHub/token");
+ * const reference = resolveReference("op://Work/GitHub/token");
  */
-function resolveRef(defaultRef: string): string {
-    const configured = process.env.GITHUB_TOKEN_REF ?? "";
+function resolveReference(defaultReference: string): string {
+    const configured = process.env.GITHUB_TOKEN_REFERENCE ?? "";
     const hasOverride = configured !== "";
-    const ref = hasOverride ? configured : defaultRef;
-    const missing = ref === "";
+    const reference = hasOverride ? configured : defaultReference;
+    const missing = reference === "";
 
     if (missing) {
         writeError("Missing default GitHub token reference.");
-        writeError("Run setup-auth --help for usage.");
+        writeError("Run setup-authentication --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
-    const invalid = !ref.startsWith("op://");
+    const invalid = !reference.startsWith("op://");
 
     if (invalid) {
         writeError("GitHub token reference must start with op://.");
         process.exit(EXIT_FAILURE);
     }
 
-    return ref;
+    return reference;
 }
 
 /**
  * Signs in to GitHub with a 1Password token.
  *
- * @param ref - Token reference.
+ * @param reference - Token reference.
  *
  * @example
  * await signIn("op://Work/GitHub/token");
  */
-async function signIn(ref: string): Promise<void> {
+async function signIn(reference: string): Promise<void> {
     writeInfo("Reading GitHub token from 1Password...");
-    const token = await readSecret(ref);
+    const token = await readSecret(reference);
 
     await runOrExit({
-        args: ["gh", "auth", "login", "--with-token"],
+        commandArguments: ["gh", "auth", "login", "--with-token"],
         stdin: `${token}\n`,
     });
 
-    await runOrExit({ args: ["gh", "auth", "setup-git"] });
+    await runOrExit({ commandArguments: ["gh", "auth", "setup-git"] });
 }
 
 /**

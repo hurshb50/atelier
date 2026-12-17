@@ -14,7 +14,7 @@ const UNKNOWN_ACTION = "unknown";
  * @returns Check results for declared resources.
  *
  * @example
- * const results = await checkBootstrap({ profile: "work-server", repoRoot: "/repo" });
+ * const results = await checkBootstrap({ profile: "work-server", repositoryRoot: "/repository" });
  */
 async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>> {
     const result = await runMise(options, ["bootstrap", "status", "--json"]);
@@ -62,7 +62,7 @@ async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>>
  * @returns Check result.
  *
  * @example
- * const result = await checkDotfiles({ profile: "work-desktop", repoRoot: "/repo" });
+ * const result = await checkDotfiles({ profile: "work-desktop", repositoryRoot: "/repository" });
  */
 async function checkDotfiles(options: MiseOptions): Promise<CheckResult> {
     const result = await runMise(options, ["dot", "status", "--json"]);
@@ -599,27 +599,27 @@ function recordsFrom(value: unknown): Array<Record<string, unknown>> {
  * Runs a mise command for the active profile.
  *
  * @param options - Active profile and repository root.
- * @param args - mise arguments after the profile.
+ * @param commandArguments - mise arguments after the profile.
  *
  * @returns Command result.
  *
  * @example
  * const result = await runMise(options, ["dot", "status"]);
  */
-async function runMise(options: MiseOptions, args: Array<string>): Promise<CommandResult> {
-    const miseBin = process.env.MISE_BIN ?? "mise";
+async function runMise(options: MiseOptions, commandArguments: Array<string>): Promise<CommandResult> {
+    const miseBinary = process.env.MISE_BIN ?? "mise";
     const trusted = process.env.MISE_TRUSTED_CONFIG_PATHS ?? "";
     const hasTrusted = trusted !== "";
-    const paths = hasTrusted ? `${trusted}:${options.repoRoot}` : options.repoRoot;
+    const paths = hasTrusted ? `${trusted}:${options.repositoryRoot}` : options.repositoryRoot;
 
-    const env = {
+    const environment = {
         ...process.env,
         MISE_TRUSTED_CONFIG_PATHS: paths,
     };
 
     return runCommand({
-        args: [miseBin, "-C", options.repoRoot, "-E", options.profile, ...args],
-        env,
+        commandArguments: [miseBinary, "-C", options.repositoryRoot, "-E", options.profile, ...commandArguments],
+        environment,
     });
 }
 
@@ -684,7 +684,7 @@ interface MiseOptions {
     /** Active profile. */
     profile: string;
     /** Repository root directory. */
-    repoRoot: string;
+    repositoryRoot: string;
 }
 
 type CheckStatus = "fail" | "pass" | "warn";
