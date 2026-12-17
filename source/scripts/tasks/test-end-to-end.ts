@@ -1,61 +1,176 @@
 #!/usr/bin/env bun
 
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
 import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
 import { runCommand } from "../../modules/command.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../modules/terminal.ts";
+import {
+    buildDesktopDomainConfiguration,
+    checklistFor,
+    isDesktopProfile,
+    parseVirtualMachineAddress,
+    PROFILES,
+} from "../../modules/end-to-end.ts";
+import { pathExists } from "../../modules/files.ts";
+import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../../modules/terminal.ts";
 
-const DEFAULT_REFERENCE = "main";
 const EXIT_FAILURE = 1;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
+const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
+const MULTIPASS_IMAGE = "26.04";
+const VIRTUAL_MACHINE_PREFIX = "atelier-e2e-";
+const LIBVIRT_CONNECTION = "qemu:///system";
+const DESKTOP_SSH_USER = "tester";
+const HOME_DIRECTORY = homedir();
+const BASE_IMAGE_PATH = join(HOME_DIRECTORY, ".local/share/atelier/virtual-machines/ubuntu-26.04-desktop.qcow2");
+const SSH_KEY_PATH = join(HOME_DIRECTORY, ".config/atelier/virtual-machines/test-key");
+const BRANCH_PATTERN = /^[A-Za-z0-9._/-]+$/u;
+const WHITESPACE_PATTERN = /\s+/u;
+const STARTUP_ATTEMPTS = 90;
+const REBOOT_ATTEMPTS = 90;
+const VIRTUAL_MACHINE_DELAY_MS = 2000;
+const BOOT_ID_COMMAND = "cat /proc/sys/kernel/random/boot_id";
 
 const IDEMPOTENCE_MARKERS = [
     "already installed",
     "already converged",
-    "already current",
     "all files are applied",
     "all tools are installed",
 ];
 
-const REFERENCE_PATTERN = /^[A-Za-z0-9._/-]+$/u;
-const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
+const SSH_OPTIONS = [
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=5",
+    "-o",
+    "StrictHostKeyChecking=no",
+    "-o",
+    "UserKnownHostsFile=/dev/null",
+];
 
-const USAGE = `Usage: test-end-to-end [REFERENCE]
+const REMOVE_OPTIONS = {
+    force: true,
+    recursive: true,
+};
 
-Run a fresh Multipass server end-to-end check.
+const USAGE = `Usage: test-end-to-end <profile>
+
+Run a manual end-to-end check using a pushed branch.
 
 Arguments:
-  REFERENCE  Git reference to bootstrap from origin (default: ${DEFAULT_REFERENCE})
+  profile  One of: ${PROFILES.join(", ")}
 
 Options:
   -h, --help  Show this help.`;
 
-const VIRTUAL_MACHINE_IMAGE = "26.04";
-const VIRTUAL_MACHINE_NAME = "atelier-e2e-server";
+let activeDesktopDomainName: null | string = null;
+let activeVirtualMachineName: null | string = null;
+let temporaryDirectory: null | string = null;
 
 /**
- * Runs the bootstrap command inside the virtual machine.
+ * Reads one line from the checklist input.
  *
- * @param reference - Git reference to bootstrap.
+ * @param reader - Checklist input reader.
+ * @param prompt - Prompt text.
+ *
+ * @returns Answer text.
+ *
+ * @example
+ * const answer = await askQuestion(reader, "Continue? ");
+ */
+async function askQuestion(reader: ChecklistReader, prompt: string): Promise<string> {
+    // eslint-disable-next-line promise/avoid-new
+    return new Promise((resolve) => {
+        reader.question(prompt, resolve);
+    });
+}
+
+/**
+ * Bootstraps the desktop virtual machine from the pushed branch.
+ *
+ * @param address - Virtual machine SSH address.
+ * @param profile - Active profile.
+ * @param branch - Pushed branch name.
  *
  * @returns Combined command output.
  *
+ * @throws {Error} When bootstrap fails.
+ *
  * @example
- * const output = await bootstrapRepository("main");
+ * const output = await bootstrapDesktop("192.168.122.10", "work-desktop", "main");
  */
-async function bootstrapRepository(reference: string): Promise<string> {
-    const from = `${REPOSITORY_URL}?ref=${reference}`;
-    const command = `export PATH="$HOME/.local/bin:$PATH" && mise -E work-server bootstrap --from '${from}' --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
-    const result = await executeVirtualMachine(command);
+async function bootstrapDesktop(address: string, profile: string, branch: string): Promise<string> {
+    const source = buildBootstrapSource(branch);
+    const command = buildBootstrapCommand(profile, source);
+    const result = await executeDesktopSsh(address, command);
     ensureSuccess(result, "bootstrap");
 
     return `${result.stdout}\n${result.stderr}`;
 }
 
 /**
+ * Bootstraps the server virtual machine from the pushed branch.
+ *
+ * @param name - Virtual machine name.
+ * @param profile - Active profile.
+ * @param branch - Pushed branch name.
+ *
+ * @returns Combined command output.
+ *
+ * @throws {Error} When bootstrap fails.
+ *
+ * @example
+ * const output = await bootstrapServer("atelier-e2e-work-server", "work-server", "main");
+ */
+async function bootstrapServer(name: string, profile: string, branch: string): Promise<string> {
+    const source = buildBootstrapSource(branch);
+    const command = buildBootstrapCommand(profile, source);
+    const result = await executeMultipass(name, command);
+    ensureSuccess(result, "bootstrap");
+
+    return `${result.stdout}\n${result.stderr}`;
+}
+
+/**
+ * Builds the bootstrap shell command.
+ *
+ * @param profile - Active profile.
+ * @param source - Repository source.
+ *
+ * @returns Shell command.
+ *
+ * @example
+ * const command = buildBootstrapCommand("work-server", "https://example.com/repo.git?ref=main");
+ */
+function buildBootstrapCommand(profile: string, source: string): string {
+    return `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "${source}" --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
+}
+
+/**
+ * Builds the repository source for a pushed branch.
+ *
+ * @param branch - Pushed branch name.
+ *
+ * @returns Repository source.
+ *
+ * @example
+ * const source = buildBootstrapSource("main");
+ */
+function buildBootstrapSource(branch: string): string {
+    return `${REPOSITORY_URL}?ref=${branch}`;
+}
+
+/**
  * Checks that the bootstrap rerun reports converged state.
  *
  * @param output - Rerun output.
+ *
+ * @throws {Error} When the rerun is not idempotent.
  *
  * @example
  * checkIdempotence(output);
@@ -66,35 +181,212 @@ function checkIdempotence(output: string): void {
 
     if (hasMissing) {
         const names = missing.join(", ");
-        writeError(`Bootstrap rerun was not idempotent: missing ${names}`);
         writeInfo(output);
-        process.exit(EXIT_FAILURE);
+        throw new Error(`Bootstrap rerun was not idempotent: missing ${names}`);
     }
 }
 
 /**
- * Deletes the test virtual machine.
+ * Removes a desktop libvirt domain.
+ *
+ * @param name - Domain name.
  *
  * @example
- * await deleteVirtualMachine();
+ * await cleanupDesktopDomain("atelier-e2e-work-desktop");
  */
-async function deleteVirtualMachine(): Promise<void> {
-    const exists = await virtualMachineExists();
+async function cleanupDesktopDomain(name: string): Promise<void> {
+    const exists = await desktopDomainExists(name);
     const missing = !exists;
 
     if (missing) {
         return;
     }
 
-    writeInfo(`Removing ${VIRTUAL_MACHINE_NAME}...`);
-    await runMultipass(["delete", "--purge", VIRTUAL_MACHINE_NAME]);
+    writeInfo(`Removing ${name}...`);
+    await runVirsh(["destroy", name]);
+    await runVirsh(["undefine", name]);
 }
 
 /**
- * Exits when a command fails.
+ * Deletes a Multipass virtual machine.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @example
+ * await cleanupMultipassVirtualMachine("atelier-e2e-work-server");
+ */
+async function cleanupMultipassVirtualMachine(name: string): Promise<void> {
+    const exists = await virtualMachineExists(name);
+    const missing = !exists;
+
+    if (missing) {
+        return;
+    }
+
+    writeInfo(`Removing ${name}...`);
+    await runMultipass(["delete", "--purge", name]);
+}
+
+/**
+ * Cleans up active virtual machines, domains, and temporary files.
+ *
+ * @example
+ * await cleanupResources();
+ */
+async function cleanupResources(): Promise<void> {
+    const domainName = activeDesktopDomainName;
+    activeDesktopDomainName = null;
+    const hasDomain = domainName !== null;
+
+    if (hasDomain) {
+        await cleanupDesktopDomain(domainName);
+    }
+
+    const virtualMachineName = activeVirtualMachineName;
+    activeVirtualMachineName = null;
+    const hasVirtualMachine = virtualMachineName !== null;
+
+    if (hasVirtualMachine) {
+        await cleanupMultipassVirtualMachine(virtualMachineName);
+    }
+
+    await removeTemporaryArtifacts();
+}
+
+/**
+ * Creates a copy-on-write overlay from the base desktop image.
+ *
+ * @param overlayPath - Overlay disk path.
+ *
+ * @throws {Error} When creating the overlay fails.
+ *
+ * @example
+ * await createDesktopOverlay("/tmp/overlay.qcow2");
+ */
+async function createDesktopOverlay(overlayPath: string): Promise<void> {
+    const result = await runCommand({
+        commandArguments: ["qemu-img", "create", "-f", "qcow2", "-F", "qcow2", "-b", BASE_IMAGE_PATH, overlayPath],
+    });
+
+    ensureSuccess(result, "overlay");
+}
+
+/**
+ * Checks whether a libvirt domain exists.
+ *
+ * @param name - Domain name.
+ *
+ * @returns Whether the domain exists.
+ *
+ * @example
+ * const exists = await desktopDomainExists("atelier-e2e-work-desktop");
+ */
+async function desktopDomainExists(name: string): Promise<boolean> {
+    const result = await runVirsh(["dominfo", name]);
+    const exists = result.exitCode === 0;
+
+    return exists;
+}
+
+/**
+ * Checks that the desktop domain name is unused.
+ *
+ * @param name - Domain name.
+ *
+ * @example
+ * await ensureDesktopDomainAbsent("atelier-e2e-work-desktop");
+ */
+async function ensureDesktopDomainAbsent(name: string): Promise<void> {
+    const exists = await desktopDomainExists(name);
+
+    if (exists) {
+        writeError(`Libvirt domain already exists: ${name}`);
+        writeError(`Delete it with: virsh --connect ${LIBVIRT_CONNECTION} undefine ${name}`);
+        process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Checks the desktop base image and SSH key.
+ *
+ * @example
+ * await ensureDesktopHostArtifacts();
+ */
+async function ensureDesktopHostArtifacts(): Promise<void> {
+    const baseExists = await pathExists(BASE_IMAGE_PATH);
+    const baseMissing = !baseExists;
+
+    if (baseMissing) {
+        writeError(`Desktop base image is missing: ${BASE_IMAGE_PATH}`);
+        writeError("See documentation/development.md for base virtual machine setup.");
+        process.exit(EXIT_FAILURE);
+    }
+
+    const keyExists = await pathExists(SSH_KEY_PATH);
+    const keyMissing = !keyExists;
+
+    if (keyMissing) {
+        writeError(`Desktop SSH key is missing: ${SSH_KEY_PATH}`);
+        writeError("See documentation/development.md for base virtual machine setup.");
+        process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Checks host tools and desktop base artifacts.
+ *
+ * @param profile - Active profile.
+ *
+ * @example
+ * await ensureHostTools("work-desktop");
+ */
+async function ensureHostTools(profile: string): Promise<void> {
+    const desktop = isDesktopProfile(profile);
+    const required = desktop ? ["git", "qemu-img", "ssh", "virsh"] : ["git", "multipass"];
+    const missing = required.filter((command) => Bun.which(command) === null);
+    const hasMissing = missing.length > 0;
+
+    if (hasMissing) {
+        const names = missing.join(", ");
+        writeError(`Missing required commands: ${names}`);
+
+        const packages =
+            desktop ? "git libvirt-daemon-system qemu-kvm qemu-utils openssh-client virt-viewer" : "git multipass";
+
+        writeError(`Install them with: sudo apt install ${packages}`);
+        process.exit(EXIT_FAILURE);
+    }
+
+    if (desktop) {
+        await ensureDesktopHostArtifacts();
+    }
+}
+
+/**
+ * Checks that the Multipass virtual machine name is unused.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @example
+ * await ensureMultipassVirtualMachineAbsent("atelier-e2e-work-server");
+ */
+async function ensureMultipassVirtualMachineAbsent(name: string): Promise<void> {
+    const exists = await virtualMachineExists(name);
+
+    if (exists) {
+        writeError(`Multipass virtual machine already exists: ${name}`);
+        writeError(`Delete it with: multipass delete --purge ${name}`);
+        process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Throws when a command fails.
  *
  * @param result - Command result.
  * @param label - Step name.
+ *
+ * @throws {Error} When the command failed.
  *
  * @example
  * ensureSuccess(result, "bootstrap");
@@ -103,42 +395,98 @@ function ensureSuccess(result: CommandResult, label: string): void {
     const failed = result.exitCode !== 0;
 
     if (failed) {
-        const stderr = result.stderr.trim();
-        const hasStderr = stderr !== "";
-        const output = hasStderr ? stderr : result.stdout.trim();
-        writeError(`${label} failed: ${output}`);
-        process.exit(EXIT_FAILURE);
+        const message = failedMessage(result, label);
+        throw new Error(message);
     }
 }
 
 /**
- * Checks that the test virtual machine name is unused.
+ * Runs a command inside the desktop virtual machine over SSH.
  *
- * @example
- * await ensureVirtualMachineAbsent();
- */
-async function ensureVirtualMachineAbsent(): Promise<void> {
-    const exists = await virtualMachineExists();
-
-    if (exists) {
-        writeError(`Multipass virtual machine already exists: ${VIRTUAL_MACHINE_NAME}`);
-        writeError(`Delete it with: multipass delete --purge ${VIRTUAL_MACHINE_NAME}`);
-        process.exit(EXIT_FAILURE);
-    }
-}
-
-/**
- * Runs a command inside the virtual machine.
- *
+ * @param address - Virtual machine SSH address.
  * @param command - Shell command to run.
  *
  * @returns Command result.
  *
  * @example
- * const result = await executeVirtualMachine("mise --version");
+ * const result = await executeDesktopSsh("192.168.122.10", "mise --version");
  */
-async function executeVirtualMachine(command: string): Promise<CommandResult> {
-    return runMultipass(["exec", VIRTUAL_MACHINE_NAME, "--", "bash", "-lc", command]);
+async function executeDesktopSsh(address: string, command: string): Promise<CommandResult> {
+    return runCommand({
+        commandArguments: ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, `${DESKTOP_SSH_USER}@${address}`, command],
+    });
+}
+
+/**
+ * Runs a command inside the server virtual machine.
+ *
+ * @param name - Virtual machine name.
+ * @param command - Shell command to run.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await executeMultipass("atelier-e2e-work-server", "mise --version");
+ */
+async function executeMultipass(name: string, command: string): Promise<CommandResult> {
+    return runMultipass(["exec", name, "--", "bash", "-lc", command]);
+}
+
+/**
+ * Builds the failure message for a command result.
+ *
+ * @param result - Command result.
+ * @param label - Step name.
+ *
+ * @returns Failure message.
+ *
+ * @example
+ * const message = failedMessage(result, "bootstrap");
+ */
+function failedMessage(result: CommandResult, label: string): string {
+    const stderr = result.stderr.trim();
+    const hasStderr = stderr !== "";
+    const output = hasStderr ? stderr : result.stdout.trim();
+
+    return `${label} failed: ${output}`;
+}
+
+/**
+ * Reads the desktop virtual machine boot identifier.
+ *
+ * @param address - Virtual machine SSH address.
+ *
+ * @returns Boot identifier.
+ *
+ * @throws {Error} When reading the boot identifier fails.
+ *
+ * @example
+ * const bootId = await getDesktopBootId("192.168.122.10");
+ */
+async function getDesktopBootId(address: string): Promise<string> {
+    const result = await executeDesktopSsh(address, BOOT_ID_COMMAND);
+    ensureSuccess(result, "boot identifier");
+
+    return result.stdout.trim();
+}
+
+/**
+ * Reads the server virtual machine boot identifier.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @returns Boot identifier.
+ *
+ * @throws {Error} When reading the boot identifier fails.
+ *
+ * @example
+ * const bootId = await getServerBootId("atelier-e2e-work-server");
+ */
+async function getServerBootId(name: string): Promise<string> {
+    const result = await executeMultipass(name, BOOT_ID_COMMAND);
+    ensureSuccess(result, "boot identifier");
+
+    return result.stdout.trim();
 }
 
 /**
@@ -148,7 +496,7 @@ async function executeVirtualMachine(command: string): Promise<CommandResult> {
  * handleInterrupt();
  */
 function handleInterrupt(): void {
-    void stopVirtualMachine("SIGINT");
+    void stopAfterSignal("SIGINT");
 }
 
 /**
@@ -158,23 +506,27 @@ function handleInterrupt(): void {
  * handleTerminate();
  */
 function handleTerminate(): void {
-    void stopVirtualMachine("SIGTERM");
+    void stopAfterSignal("SIGTERM");
 }
 
 /**
- * Launches the test virtual machine.
+ * Launches the server virtual machine.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @throws {Error} When launch fails.
  *
  * @example
- * await launchVirtualMachine();
+ * await launchMultipassVirtualMachine("atelier-e2e-work-server");
  */
-async function launchVirtualMachine(): Promise<void> {
-    writeInfo(`Launching ${VIRTUAL_MACHINE_NAME}...`);
+async function launchMultipassVirtualMachine(name: string): Promise<void> {
+    writeInfo(`Launching ${name}...`);
 
     const commandArguments = [
         "launch",
-        VIRTUAL_MACHINE_IMAGE,
+        MULTIPASS_IMAGE,
         "--name",
-        VIRTUAL_MACHINE_NAME,
+        name,
         "--cpus",
         "2",
         "--memory",
@@ -188,7 +540,37 @@ async function launchVirtualMachine(): Promise<void> {
 }
 
 /**
- * Runs the end-to-end check.
+ * Opens the graphical viewer or prints a fallback command.
+ *
+ * @param name - Domain name.
+ *
+ * @example
+ * launchViewer("atelier-e2e-work-desktop");
+ */
+function launchViewer(name: string): void {
+    const command = `virt-viewer --connect ${LIBVIRT_CONNECTION} ${name}`;
+    const hasViewer = Bun.which("virt-viewer") !== null;
+    const missing = !hasViewer;
+
+    if (missing) {
+        writeWarning("virt-viewer is not installed; connect manually.");
+        writeInfo(command);
+        return;
+    }
+
+    writeInfo("Opening virtual machine viewer...");
+
+    const viewer = Bun.spawn(["virt-viewer", "--connect", LIBVIRT_CONNECTION, name], {
+        stderr: "ignore",
+        stdin: "ignore",
+        stdout: "ignore",
+    });
+
+    viewer.unref();
+}
+
+/**
+ * Runs the end-to-end command-line interface.
  *
  * @example
  * await main();
@@ -202,107 +584,401 @@ async function main(): Promise<void> {
         return;
     }
 
-    const [reference = DEFAULT_REFERENCE, ...extraArguments] = commandArguments;
-    const hasExtra = extraArguments.length > 0;
+    const profile = readProfile(commandArguments);
 
-    if (hasExtra) {
-        const unexpected = extraArguments.join(" ");
+    try {
+        await ensureHostTools(profile);
+        const branch = await verifyRepositoryState();
+        const desktop = isDesktopProfile(profile);
+        const passed = desktop ? await runDesktopCheck(profile, branch) : await runServerCheck(profile, branch);
+        const exitCode = passed ? 0 : EXIT_FAILURE;
+        process.exit(exitCode);
+    } catch (error) {
+        const isError = error instanceof Error;
+        const message = isError ? error.message : String(error);
+        writeError(message);
+        process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Creates and starts the disposable desktop virtual machine.
+ *
+ * @param name - Domain name.
+ *
+ * @returns Virtual machine SSH address.
+ *
+ * @throws {Error} When preparation fails.
+ *
+ * @example
+ * const address = await prepareDesktopVirtualMachine("atelier-e2e-work-desktop");
+ */
+async function prepareDesktopVirtualMachine(name: string): Promise<string> {
+    writeInfo("Preparing desktop virtual machine...");
+    const temporaryParent = tmpdir();
+    const temporaryPrefix = join(temporaryParent, "atelier-e2e-");
+    const directory = await mkdtemp(temporaryPrefix);
+    temporaryDirectory = directory;
+    const overlayPath = join(directory, "overlay.qcow2");
+    const domainPath = join(directory, "domain.xml");
+    await createDesktopOverlay(overlayPath);
+
+    const domainOptions = {
+        name,
+        overlayPath,
+    };
+
+    const configuration = buildDesktopDomainConfiguration(domainOptions);
+    await writeFile(domainPath, configuration);
+    const defineResult = await runVirsh(["define", domainPath]);
+    ensureSuccess(defineResult, "define");
+    const startResult = await runVirsh(["start", name]);
+    ensureSuccess(startResult, "start");
+
+    return waitForDesktopSsh(name);
+}
+
+/**
+ * Presents the manual checklist.
+ *
+ * @param profile - Active profile.
+ *
+ * @returns Whether every answered item passed.
+ *
+ * @example
+ * const passed = await presentChecklist("work-server");
+ */
+async function presentChecklist(profile: string): Promise<boolean> {
+    const items = checklistFor(profile);
+
+    const reader = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+    });
+
+    writeHeading("Manual checklist");
+    writeInfo("Answer y for pass, n for fail, or s to skip.");
+    const results = await readChecklistAnswers(reader, items);
+    reader.close();
+    const passedCount = results.filter((answer) => answer === "pass").length;
+    const failedCount = results.filter((answer) => answer === "fail").length;
+    const skippedCount = results.filter((answer) => answer === "skip").length;
+    writeInfo(`Checklist summary: ${passedCount} pass, ${failedCount} fail, ${skippedCount} skip`);
+    const failed = failedCount > 0;
+
+    if (failed) {
+        writeError("Manual checklist failed.");
+        return false;
+    }
+
+    writeSuccess("Manual checklist passed.");
+
+    return true;
+}
+
+/**
+ * Installs prerequisites and mise inside the desktop virtual machine.
+ *
+ * @param address - Virtual machine SSH address.
+ *
+ * @throws {Error} When provisioning fails.
+ *
+ * @example
+ * await provisionDesktop("192.168.122.10");
+ */
+async function provisionDesktop(address: string): Promise<void> {
+    writeInfo("Installing prerequisites and mise...");
+
+    const command =
+        "sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates curl git tar && curl -fsSL https://mise.run | sh";
+
+    const result = await executeDesktopSsh(address, command);
+    ensureSuccess(result, "provision");
+}
+
+/**
+ * Installs prerequisites and mise inside the server virtual machine.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @throws {Error} When provisioning fails.
+ *
+ * @example
+ * await provisionServer("atelier-e2e-work-server");
+ */
+async function provisionServer(name: string): Promise<void> {
+    writeInfo("Installing prerequisites and mise...");
+
+    const command =
+        "sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates curl git tar && curl -fsSL https://mise.run | sh";
+
+    const result = await executeMultipass(name, command);
+    ensureSuccess(result, "provision");
+}
+
+/**
+ * Reads one checklist answer.
+ *
+ * @param reader - Checklist input reader.
+ * @param item - Checklist item.
+ *
+ * @returns Checklist answer.
+ *
+ * @example
+ * const answer = await readChecklistAnswer(reader, "Shell works.");
+ */
+async function readChecklistAnswer(reader: ChecklistReader, item: string): Promise<ChecklistAnswer> {
+    const answerText = await askQuestion(reader, `${item} [y/n/s]: `);
+    const trimmed = answerText.trim();
+    const normalized = trimmed.toLowerCase();
+    const isPass = normalized === "y";
+
+    if (isPass) {
+        return "pass";
+    }
+
+    const isFail = normalized === "n";
+
+    if (isFail) {
+        return "fail";
+    }
+
+    const isSkip = normalized === "s";
+
+    if (isSkip) {
+        return "skip";
+    }
+
+    writeInfo("Answer y, n, or s.");
+
+    return readChecklistAnswer(reader, item);
+}
+
+/**
+ * Reads all checklist answers.
+ *
+ * @param reader - Checklist input reader.
+ * @param items - Remaining checklist items.
+ *
+ * @returns Checklist answers.
+ *
+ * @example
+ * const answers = await readChecklistAnswers(reader, items);
+ */
+async function readChecklistAnswers(reader: ChecklistReader, items: Array<string>): Promise<Array<ChecklistAnswer>> {
+    const [item, ...remaining] = items;
+    const missing = item === undefined;
+
+    if (missing) {
+        return [];
+    }
+
+    const answer = await readChecklistAnswer(reader, item);
+    const rest = await readChecklistAnswers(reader, remaining);
+
+    return [answer, ...rest];
+}
+
+/**
+ * Reads and validates the profile argument.
+ *
+ * @param commandArguments - Command-line arguments.
+ *
+ * @returns Valid profile name.
+ *
+ * @example
+ * const profile = readProfile(["work-server"]);
+ */
+function readProfile(commandArguments: Array<string>): string {
+    const [profile = "", ...remaining] = commandArguments;
+    const hasRemaining = remaining.length > 0;
+
+    if (hasRemaining) {
+        const unexpected = remaining.join(" ");
         writeError(`Unexpected arguments: ${unexpected}`);
         writeError("Run test-end-to-end --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
-    const invalidReference = !REFERENCE_PATTERN.test(reference);
+    const missingProfile = profile === "";
 
-    if (invalidReference) {
-        writeError(`Invalid Git reference: ${reference}`);
+    if (missingProfile) {
+        writeError("Missing profile.");
+        writeError("Run test-end-to-end --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
-    const hasMultipass = Bun.which("multipass") !== null;
-    const missingMultipass = !hasMultipass;
+    const valid = PROFILES.includes(profile);
+    const invalid = !valid;
 
-    if (missingMultipass) {
-        writeError("multipass is required.");
+    if (invalid) {
+        const expected = PROFILES.join(", ");
+        writeError(`Unknown profile: ${profile}`);
+        writeError(`Expected one of: ${expected}`);
+        writeError("Run test-end-to-end --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
-    await ensureVirtualMachineAbsent();
-    writeHeading("Server end-to-end check");
-    await runCheck(reference);
+    return profile;
 }
 
 /**
- * Installs prerequisites and mise inside the virtual machine.
+ * Checks whether the desktop virtual machine is ready over SSH.
+ *
+ * @param address - Virtual machine SSH address, or null.
+ *
+ * @returns Ready SSH address, or null.
  *
  * @example
- * await provisionVirtualMachine();
+ * const readyAddress = await readyDesktopAddress("192.168.122.10");
  */
-async function provisionVirtualMachine(): Promise<void> {
-    writeInfo("Installing prerequisites and mise...");
+async function readyDesktopAddress(address: null | string): Promise<null | string> {
+    const missing = address === null;
 
-    const command =
-        "sudo apt-get update && sudo apt-get install -y --no-install-recommends git curl ca-certificates && curl -fsSL https://mise.run | sh";
+    if (missing) {
+        return null;
+    }
 
-    const result = await executeVirtualMachine(command);
-    ensureSuccess(result, "provision");
+    const result = await executeDesktopSsh(address, "true");
+    const ready = result.exitCode === 0;
+    const readyAddress = ready ? address : null;
+
+    return readyAddress;
 }
 
 /**
- * Runs the full end-to-end check and cleans up.
+ * Reboots the desktop virtual machine and waits for it to return.
  *
- * @param reference - Git reference to bootstrap.
+ * @param address - Virtual machine SSH address.
+ *
+ * @throws {Error} When reboot confirmation times out.
  *
  * @example
- * await runCheck("main");
+ * await rebootDesktop("192.168.122.10");
  */
-async function runCheck(reference: string): Promise<void> {
+async function rebootDesktop(address: string): Promise<void> {
+    writeInfo("Rebooting desktop virtual machine...");
+    const previousBootId = await getDesktopBootId(address);
+    await executeDesktopSsh(address, "sudo reboot");
+    await waitForDesktopBootChange(address, previousBootId);
+}
+
+/**
+ * Reboots the server virtual machine and waits for it to return.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @throws {Error} When reboot confirmation times out.
+ *
+ * @example
+ * await rebootServer("atelier-e2e-work-server");
+ */
+async function rebootServer(name: string): Promise<void> {
+    writeInfo("Rebooting server virtual machine...");
+    const previousBootId = await getServerBootId(name);
+    const result = await runMultipass(["restart", name]);
+    ensureSuccess(result, "reboot");
+    await waitForServerBootChange(name, previousBootId);
+}
+
+/**
+ * Removes local temporary artifacts.
+ *
+ * @example
+ * await removeTemporaryArtifacts();
+ */
+async function removeTemporaryArtifacts(): Promise<void> {
+    const directory = temporaryDirectory;
+    temporaryDirectory = null;
+    const missing = directory === null;
+
+    if (missing) {
+        return;
+    }
+
+    await rm(directory, REMOVE_OPTIONS);
+}
+
+/**
+ * Prints how to connect to the end-to-end virtual machine.
+ *
+ * @param profile - Active profile.
+ * @param target - SSH address or virtual machine name.
+ *
+ * @example
+ * reportConnection("work-server", "atelier-e2e-work-server");
+ */
+function reportConnection(profile: string, target: string): void {
+    const desktop = isDesktopProfile(profile);
+
+    if (desktop) {
+        writeInfo(`Viewer command: virt-viewer --connect ${LIBVIRT_CONNECTION} ${target}`);
+        writeInfo(`SSH command: ssh -i ${SSH_KEY_PATH} ${DESKTOP_SSH_USER}@${target}`);
+        return;
+    }
+
+    writeInfo(`Connect with: multipass shell ${target}`);
+}
+
+/**
+ * Runs the desktop end-to-end check.
+ *
+ * @param profile - Active profile.
+ * @param branch - Pushed branch name.
+ *
+ * @returns Whether the checklist passed.
+ *
+ * @example
+ * const passed = await runDesktopCheck("work-desktop", "main");
+ */
+async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
+    const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    await ensureDesktopDomainAbsent(name);
+    activeDesktopDomainName = name;
     process.once("SIGINT", handleInterrupt);
     process.once("SIGTERM", handleTerminate);
 
     try {
-        await launchVirtualMachine();
-        await provisionVirtualMachine();
+        writeHeading(`${profile} end-to-end check`);
+        const address = await prepareDesktopVirtualMachine(name);
+        await provisionDesktop(address);
         writeInfo("Running bootstrap...");
-        await bootstrapRepository(reference);
-        await runDoctor();
+        await bootstrapDesktop(address, profile, branch);
+        await runDesktopDoctor(address, profile);
         writeInfo("Rerunning bootstrap...");
-        const output = await bootstrapRepository(reference);
+        const output = await bootstrapDesktop(address, profile, branch);
         checkIdempotence(output);
-        await runDoctor();
-        writeSuccess("End-to-end server check passed.");
+        await runDesktopDoctor(address, profile);
+        await rebootDesktop(address);
+        await runDesktopDoctor(address, profile);
+        launchViewer(name);
+        reportConnection(profile, address);
+        return await presentChecklist(profile);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
-        await deleteVirtualMachine();
+        await cleanupResources();
     }
 }
 
 /**
- * Runs doctor inside the virtual machine.
+ * Runs doctor inside the desktop virtual machine.
+ *
+ * @param address - Virtual machine SSH address.
+ * @param profile - Active profile.
+ *
+ * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runDoctor();
+ * await runDesktopDoctor("192.168.122.10", "work-desktop");
  */
-async function runDoctor(): Promise<void> {
+async function runDesktopDoctor(address: string, profile: string): Promise<void> {
     writeInfo("Running doctor...");
-
-    const command =
-        'export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV=work-server mise run doctor';
-
-    const result = await executeVirtualMachine(command);
+    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV="${profile}" mise run doctor`;
+    const result = await executeDesktopSsh(address, command);
     ensureSuccess(result, "doctor");
     const output = `${result.stdout}\n${result.stderr}`;
-    const hasSummary = output.includes("Doctor summary:");
-    const clean = output.includes("0 fail");
-    const valid = hasSummary && clean;
-    const invalid = !valid;
-
-    if (invalid) {
-        writeError("Doctor did not report a clean result.");
-        writeInfo(output);
-        process.exit(EXIT_FAILURE);
-    }
+    validateDoctorOutput(output);
 }
 
 /**
@@ -322,33 +998,346 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
 }
 
 /**
- * Deletes the virtual machine before exiting after a signal.
+ * Runs the server end-to-end check.
+ *
+ * @param profile - Active profile.
+ * @param branch - Pushed branch name.
+ *
+ * @returns Whether the checklist passed.
+ *
+ * @example
+ * const passed = await runServerCheck("work-server", "main");
+ */
+async function runServerCheck(profile: string, branch: string): Promise<boolean> {
+    const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    await ensureMultipassVirtualMachineAbsent(name);
+    activeVirtualMachineName = name;
+    process.once("SIGINT", handleInterrupt);
+    process.once("SIGTERM", handleTerminate);
+
+    try {
+        writeHeading(`${profile} end-to-end check`);
+        await launchMultipassVirtualMachine(name);
+        await provisionServer(name);
+        writeInfo("Running bootstrap...");
+        await bootstrapServer(name, profile, branch);
+        await runServerDoctor(name, profile);
+        writeInfo("Rerunning bootstrap...");
+        const output = await bootstrapServer(name, profile, branch);
+        checkIdempotence(output);
+        await runServerDoctor(name, profile);
+        await rebootServer(name);
+        await runServerDoctor(name, profile);
+        reportConnection(profile, name);
+        return await presentChecklist(profile);
+    } finally {
+        process.off("SIGINT", handleInterrupt);
+        process.off("SIGTERM", handleTerminate);
+        await cleanupResources();
+    }
+}
+
+/**
+ * Runs doctor inside the server virtual machine.
+ *
+ * @param name - Virtual machine name.
+ * @param profile - Active profile.
+ *
+ * @throws {Error} When doctor fails or reports a failure.
+ *
+ * @example
+ * await runServerDoctor("atelier-e2e-work-server", "work-server");
+ */
+async function runServerDoctor(name: string, profile: string): Promise<void> {
+    writeInfo("Running doctor...");
+    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV="${profile}" mise run doctor`;
+    const result = await executeMultipass(name, command);
+    ensureSuccess(result, "doctor");
+    const output = `${result.stdout}\n${result.stderr}`;
+    validateDoctorOutput(output);
+}
+
+/**
+ * Runs the libvirt command-line interface.
+ *
+ * @param commandArguments - Arguments for virsh.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await runVirsh(["list"]);
+ */
+async function runVirsh(commandArguments: Array<string>): Promise<CommandResult> {
+    return runCommand({
+        commandArguments: ["virsh", "--connect", LIBVIRT_CONNECTION, ...commandArguments],
+    });
+}
+
+/**
+ * Cleans up artifacts and exits after a signal.
  *
  * @param signal - Received signal.
  *
  * @example
- * await stopVirtualMachine("SIGINT");
+ * await stopAfterSignal("SIGINT");
  */
-async function stopVirtualMachine(signal: NodeJS.Signals): Promise<void> {
-    await deleteVirtualMachine();
+async function stopAfterSignal(signal: NodeJS.Signals): Promise<void> {
+    await cleanupResources();
     const isInterrupt = signal === "SIGINT";
     const exitCode = isInterrupt ? EXIT_INTERRUPT : EXIT_TERMINATE;
     process.exit(exitCode);
 }
 
 /**
- * Checks whether the test virtual machine exists.
+ * Checks whether a command result reports a clean doctor run.
+ *
+ * @param output - Doctor output.
+ *
+ * @throws {Error} When doctor reports a failure.
+ *
+ * @example
+ * validateDoctorOutput(output);
+ */
+function validateDoctorOutput(output: string): void {
+    const hasSummary = output.includes("Doctor summary:");
+    const clean = output.includes("0 fail");
+    const valid = hasSummary && clean;
+    const invalid = !valid;
+
+    if (invalid) {
+        writeInfo(output);
+        throw new Error("Doctor did not report a clean result.");
+    }
+}
+
+/**
+ * Verifies the working tree and pushed branch state.
+ *
+ * @returns Current branch name.
+ *
+ * @throws {Error} When the tree or branch state is not ready.
+ *
+ * @example
+ * const branch = await verifyRepositoryState();
+ */
+async function verifyRepositoryState(): Promise<string> {
+    const statusResult = await runCommand({
+        commandArguments: ["git", "status", "--porcelain"],
+    });
+
+    const statusFailed = statusResult.exitCode !== 0;
+
+    if (statusFailed) {
+        const message = failedMessage(statusResult, "git status");
+        throw new Error(message);
+    }
+
+    const dirty = statusResult.stdout.trim() !== "";
+
+    if (dirty) {
+        throw new Error("Working tree is not clean. Commit or stash changes, then rerun.");
+    }
+
+    const branchResult = await runCommand({
+        commandArguments: ["git", "symbolic-ref", "--short", "HEAD"],
+    });
+
+    const branchFailed = branchResult.exitCode !== 0;
+
+    if (branchFailed) {
+        throw new Error("HEAD is detached. Check out a branch and push it.");
+    }
+
+    const branch = branchResult.stdout.trim();
+    const validBranch = BRANCH_PATTERN.test(branch);
+    const invalidBranch = !validBranch;
+
+    if (invalidBranch) {
+        throw new Error(`Branch name is not supported: ${branch}`);
+    }
+
+    const remoteResult = await runCommand({
+        commandArguments: ["git", "ls-remote", "--heads", "origin", branch],
+    });
+
+    const remoteFailed = remoteResult.exitCode !== 0;
+
+    if (remoteFailed) {
+        const message = failedMessage(remoteResult, "git ls-remote");
+        throw new Error(message);
+    }
+
+    const remoteLine = remoteResult.stdout.trim();
+    const remoteMissing = remoteLine === "";
+
+    if (remoteMissing) {
+        throw new Error(`Branch ${branch} is not on origin. Push it with: git push -u origin ${branch}`);
+    }
+
+    const remoteCommit = remoteLine.split(WHITESPACE_PATTERN)[0] ?? "";
+
+    const headResult = await runCommand({
+        commandArguments: ["git", "rev-parse", "HEAD"],
+    });
+
+    const headFailed = headResult.exitCode !== 0;
+
+    if (headFailed) {
+        const message = failedMessage(headResult, "git rev-parse");
+        throw new Error(message);
+    }
+
+    const localCommit = headResult.stdout.trim();
+    const mismatch = localCommit !== remoteCommit;
+
+    if (mismatch) {
+        throw new Error(`Local commit does not match origin/${branch}. Push or pull first.`);
+    }
+
+    return branch;
+}
+
+/**
+ * Finds the desktop virtual machine IPv4 address.
+ *
+ * @param name - Domain name.
+ *
+ * @returns IPv4 address, or null when not available.
+ *
+ * @example
+ * const address = await virtualMachineAddress("atelier-e2e-work-desktop");
+ */
+async function virtualMachineAddress(name: string): Promise<null | string> {
+    const result = await runVirsh(["domifaddr", name, "--source", "lease"]);
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        return null;
+    }
+
+    return parseVirtualMachineAddress(result.stdout);
+}
+
+/**
+ * Checks whether a Multipass virtual machine exists.
+ *
+ * @param name - Virtual machine name.
  *
  * @returns Whether the virtual machine exists.
  *
  * @example
- * const exists = await virtualMachineExists();
+ * const exists = await virtualMachineExists("atelier-e2e-work-server");
  */
-async function virtualMachineExists(): Promise<boolean> {
-    const result = await runMultipass(["info", VIRTUAL_MACHINE_NAME]);
+async function virtualMachineExists(name: string): Promise<boolean> {
+    const result = await runMultipass(["info", name]);
     const exists = result.exitCode === 0;
 
     return exists;
+}
+
+/**
+ * Waits for the desktop virtual machine to boot with a new identifier.
+ *
+ * @param address - Virtual machine SSH address.
+ * @param previousBootId - Boot identifier before reboot.
+ * @param attempt - Current attempt number.
+ *
+ * @throws {Error} When reboot confirmation times out.
+ *
+ * @example
+ * await waitForDesktopBootChange("192.168.122.10", "boot-id");
+ */
+async function waitForDesktopBootChange(address: string, previousBootId: string, attempt = 0): Promise<void> {
+    const result = await executeDesktopSsh(address, BOOT_ID_COMMAND);
+    const succeeded = result.exitCode === 0;
+    const currentBootId = result.stdout.trim();
+    const changed = currentBootId !== previousBootId;
+    const nonEmpty = currentBootId !== "";
+    const ready = succeeded && changed && nonEmpty;
+
+    if (ready) {
+        return;
+    }
+
+    const exhausted = attempt + 1 >= REBOOT_ATTEMPTS;
+
+    if (exhausted) {
+        throw new Error("Timed out waiting for the desktop virtual machine to reboot.");
+    }
+
+    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
+    await waitForDesktopBootChange(address, previousBootId, attempt + 1);
+}
+
+/**
+ * Waits for SSH access to the desktop virtual machine.
+ *
+ * @param name - Domain name.
+ * @param attempt - Current attempt number.
+ *
+ * @returns Virtual machine SSH address.
+ *
+ * @throws {Error} When SSH access times out.
+ *
+ * @example
+ * const address = await waitForDesktopSsh("atelier-e2e-work-desktop");
+ */
+async function waitForDesktopSsh(name: string, attempt = 0): Promise<string> {
+    const address = await virtualMachineAddress(name);
+    const readyAddress = await readyDesktopAddress(address);
+    const ready = readyAddress !== null;
+
+    if (ready) {
+        return readyAddress;
+    }
+
+    const exhausted = attempt + 1 >= STARTUP_ATTEMPTS;
+
+    if (exhausted) {
+        throw new Error("Timed out waiting for the desktop virtual machine SSH server.");
+    }
+
+    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
+    return waitForDesktopSsh(name, attempt + 1);
+}
+
+/**
+ * Waits for the server virtual machine to boot with a new identifier.
+ *
+ * @param name - Virtual machine name.
+ * @param previousBootId - Boot identifier before reboot.
+ * @param attempt - Current attempt number.
+ *
+ * @throws {Error} When reboot confirmation times out.
+ *
+ * @example
+ * await waitForServerBootChange("atelier-e2e-work-server", "boot-id");
+ */
+async function waitForServerBootChange(name: string, previousBootId: string, attempt = 0): Promise<void> {
+    const result = await executeMultipass(name, BOOT_ID_COMMAND);
+    const succeeded = result.exitCode === 0;
+    const currentBootId = result.stdout.trim();
+    const changed = currentBootId !== previousBootId;
+    const nonEmpty = currentBootId !== "";
+    const ready = succeeded && changed && nonEmpty;
+
+    if (ready) {
+        return;
+    }
+
+    const exhausted = attempt + 1 >= REBOOT_ATTEMPTS;
+
+    if (exhausted) {
+        throw new Error("Timed out waiting for the server virtual machine to reboot.");
+    }
+
+    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
+    await waitForServerBootChange(name, previousBootId, attempt + 1);
+}
+
+interface ChecklistReader {
+    /** Prompts for input and calls the callback with the answer. */
+    question: (prompt: string, callback: (answer: string) => void) => void;
 }
 
 interface CommandResult {
@@ -359,6 +1348,8 @@ interface CommandResult {
     /** Standard output. */
     stdout: string;
 }
+
+type ChecklistAnswer = "fail" | "pass" | "skip";
 
 const isMain = Bun.main === import.meta.path;
 

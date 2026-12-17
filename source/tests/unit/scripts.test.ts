@@ -8,10 +8,12 @@ const SETUP_AUTHENTICATION_URL = new URL("../../scripts/tasks/setup-authenticati
 const SETUP_JIRA_URL = new URL("../../scripts/tasks/setup-jira.ts", import.meta.url);
 const DOCTOR_URL = new URL("../../scripts/tasks/doctor.ts", import.meta.url);
 const TEST_INTEGRATION_URL = new URL("../../scripts/tasks/test-integration.ts", import.meta.url);
+const TEST_END_TO_END_URL = new URL("../../scripts/tasks/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
 const SETUP_JIRA = fileURLToPath(SETUP_JIRA_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);
 const TEST_INTEGRATION = fileURLToPath(TEST_INTEGRATION_URL);
+const TEST_END_TO_END = fileURLToPath(TEST_END_TO_END_URL);
 const TEMPORARY_DIRECTORY = tmpdir();
 const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-auth-");
 
@@ -199,6 +201,33 @@ describe("test-integration", () => {
         const result = await runScript(TEST_INTEGRATION, ["virtual-machine", "unknown"]);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Unknown profile: unknown");
+    });
+});
+
+describe("test-end-to-end", () => {
+    it("prints help", async () => {
+        const result = await runScript(TEST_END_TO_END, ["--help"]);
+        expect(result.exitCode).toBe(0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toContain("Usage: test-end-to-end");
+    });
+
+    it("rejects a missing profile", async () => {
+        const result = await runScript(TEST_END_TO_END, []);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Missing profile.");
+    });
+
+    it("rejects an unknown profile", async () => {
+        const result = await runScript(TEST_END_TO_END, ["unknown"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unknown profile: unknown");
+    });
+
+    it("rejects extra arguments", async () => {
+        const result = await runScript(TEST_END_TO_END, ["work-server", "extra"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unexpected arguments: extra");
     });
 });
 

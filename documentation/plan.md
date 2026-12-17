@@ -232,8 +232,9 @@ Testing expectations:
   - Command-line interface with `container` and `virtual-machine` subcommands.
   - Runs fresh bootstrap, doctor, and idempotent rerun.
 - `source/scripts/tasks/test-end-to-end.ts`
-  - Automated Multipass server check today.
-  - Stage 5 replaces it with the manual full-profile workflow.
+  - Manual full-profile workflow.
+  - Desktop profiles use libvirt overlays; server profiles use Multipass.
+  - Runs bootstrap, doctor, idempotent rerun, reboot, and interactive checklist.
 
 ### Hooks
 
@@ -259,6 +260,7 @@ Do not reintroduce these without a new decision.
 
 - `arguments.ts`: reads command-line arguments and detects help flags
 - `command.ts`: supports captured and interactive commands; drains streams; catches failures
+- `end-to-end.ts`: end-to-end checklist and desktop domain helpers
 - `files.ts`
 - `log.ts`
 - `mise.ts`: checks mise bootstrap and dotfile state
