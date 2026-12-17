@@ -132,10 +132,8 @@ Change them only with a deliberate plan update.
 - Do not bring Python or Rust into this repository without a new decision.
 - Keep the strict lint configuration in `development/bunfig.toml`.
   - It exists for deterministic agent output.
-  - It will be reused with the combined repository later.
   - Do not trim it just to reduce line count.
 - Bun currently uses canary because `bun lint` is unavailable in stable 1.4.5.
-- Pin Bun to stable when `bun lint` ships there.
 - Do not install Bun development dependencies during bootstrap.
 - Development dependencies live in `development/package.json`.
 - Run `bun install` in `development/`.
@@ -190,7 +188,7 @@ Layers under `provisioning/dotfiles/`:
 Rules:
 
 - Create a folder only when multiple profiles genuinely share files.
-- Create a tool group only for an independently swappable tool, such as Zed versus Neovim.
+- Create a tool group only for an independently swappable tool.
 - Do not create `server/` until shared server files exist.
 - Profile dotfile groups are compositions.
 
@@ -290,7 +288,6 @@ Testing expectations:
 - `provisioning/source/scripts/zed-desktop-entry.ts`
   - Desktop hook.
   - Writes the Zed desktop entry.
-  - Temporary until Neovim migration.
 
 ### Removed In Stage 1
 
@@ -669,25 +666,6 @@ Track details in `documentation/ideas.md` until work starts:
   - Install host tools and create the local test SSH key.
   - Enable libvirt and create the desktop base virtual machine.
   - Rebuild base only with `--force`.
-- Neovim migration
-  - Do not add Neovim configuration now.
-  - Add later as `provisioning/dotfiles/.../.config/nvim`.
-  - Install Neovim through mise with a pinned version.
-  - Run plugin sync as a task, not bootstrap.
-  - Remove Zed hook and configuration after parity.
-- Codelia font experiment
-  - Keep Comic Code for code.
-  - Test Codelia for prose in Zed agent and markdown preview.
-  - Both fonts are paid retail fonts; verify license coverage and repository privacy.
-  - Neovim terminal interface inherits terminal font; graphical Neovim uses one family.
-  - Deduplicate fonts before adding more.
-- Machine drift tracking
-  - Optional read-only task.
-  - Use mise status and dot status.
-  - Optionally save a local baseline of manual apt packages, snaps, flatpaks, and mise tools.
-  - Track names, not versions.
-  - Never refresh baseline automatically.
-- Shared lint configuration with the combined repository.
 - Provision `gcloud` for work desktop Secure Shell hosts.
 
 ## Fresh Agent Checklist
