@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,6 +28,10 @@ async function buildImage(): Promise<void> {
     }
 }
 
+async function removeImage(): Promise<void> {
+    await runDocker(["image", "rm", "--force", IMAGE]);
+}
+
 async function runContainer(command: string): Promise<CommandResult> {
     return runDocker(["run", "--rm", IMAGE, "bash", "-lc", command]);
 }
@@ -45,6 +49,10 @@ describe("server profile integration", () => {
         },
         { timeout: BUILD_TIMEOUT },
     );
+
+    afterAll(async () => {
+        await removeImage();
+    });
 
     it(
         "passes doctor after bootstrap",
