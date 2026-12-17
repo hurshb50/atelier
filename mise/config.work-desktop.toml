@@ -4,7 +4,7 @@ include = ["./desktop.toml"]
 dotfile_groups = ["desktop", "work", "work-desktop"]
 
 [bootstrap.files."/etc/brave/policies/managed/mise-extensions.json"]
-source = "../policies/work-desktop/brave/extensions.json"
+source = "../assets/policies/work-desktop/brave/extensions.json"
 owner = "root"
 group = "root"
 mode = "0644"

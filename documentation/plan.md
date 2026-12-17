@@ -27,28 +27,39 @@ There is no application code.
 
 ## Current State
 
-Stage 1 is complete and merged.
+Stages 1 through 4 are complete and merged.
 
-Stage 2 is next.
+Stage 5 is current.
 
 Repository layout today:
 
 ```text
-.mise/
+mise/
   config.toml
   desktop.toml
   config.<profile>.toml
 
 assets/
-  common/dotfiles
-  common/policies
-  <profile>/dotfiles
-  <profile>/policies
+  dotfiles/
+    common/
+    desktop/
+    work/
+    personal/
+    work-desktop/
+    personal-desktop/
+  policies/
+    common/
+    work-desktop/
+    personal-desktop/
 
 source/
   scripts/
+    tasks/
+    hooks/
   modules/
-  unit/
+  tests/
+    integration/
+    unit/
 
 documentation/
   usage.md
@@ -99,6 +110,7 @@ Change them only with a deliberate plan update.
 - Keep the repo simple and obvious without an agent.
 - Use `modules`, not `lib`.
 - Put scripts and tests under `source/`.
+- Group dotfiles and policies under `assets/`.
 - Use one clear home for each file.
 - Keep documentation short and minimal.
 - Track future ideas in `documentation/ideas.md`.
@@ -266,18 +278,18 @@ mise/
   desktop.toml
   config.<profile>.toml
 
-dotfiles/
-  common/
-  desktop/
-  work/
-  personal/
-  work-desktop/
-  personal-desktop/
-
-policies/
-  common/
-  work-desktop/
-  personal-desktop/
+assets/
+  dotfiles/
+    common/
+    desktop/
+    work/
+    personal/
+    work-desktop/
+    personal-desktop/
+  policies/
+    common/
+    work-desktop/
+    personal-desktop/
 
 source/
   scripts/
@@ -291,10 +303,10 @@ source/
 Tasks:
 
 - Move `.mise/` to `mise/`.
-- Replace `assets/` with `dotfiles/` and `policies/`.
-- Move shared desktop assets into `dotfiles/desktop/`.
-- Move shared work assets into `dotfiles/work/`.
-- Move shared personal assets into `dotfiles/personal/`.
+- Group dotfiles and policies under `assets/`.
+- Move shared desktop assets into `assets/dotfiles/desktop/`.
+- Move shared work assets into `assets/dotfiles/work/`.
+- Move shared personal assets into `assets/dotfiles/personal/`.
 - Keep profile folders for differences only.
 - Remove duplicate fonts and wallpapers.
 - Keep policies split by shared versus desktop profile.
@@ -345,7 +357,7 @@ Track details in `documentation/ideas.md` until work starts:
 
 - Neovim migration
   - Do not add Neovim config now.
-  - Add later as `dotfiles/.../.config/nvim`.
+  - Add later as `assets/dotfiles/.../.config/nvim`.
   - Install Neovim through mise with a pinned version.
   - Run plugin sync as a task, not bootstrap.
   - Remove Zed hook and config after parity.

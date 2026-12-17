@@ -152,10 +152,10 @@ describe("profile isolation", () => {
         expect(text).toContain(`dotfile_groups = [${expectedGroups}]`);
         const rootConfig = await readText("mise/config.toml");
         const definitions = groups.map((group) => rootConfig.includes(`[dotfile_groups.${group}]`));
-        const roots = groups.map((group) => rootConfig.includes(`root = "dotfiles/${group}"`));
+        const roots = groups.map((group) => rootConfig.includes(`root = "assets/dotfiles/${group}"`));
 
         const checks = groups.map(async (group) => {
-            const exists = await fileExists(`dotfiles/${group}`);
+            const exists = await fileExists(`assets/dotfiles/${group}`);
 
             return exists;
         });
@@ -167,7 +167,7 @@ describe("profile isolation", () => {
     });
 
     it.each(SERVER_PROFILES)("has no profile dotfile folder for %s", async (profile) => {
-        const exists = await fileExists(`dotfiles/${profile}`);
+        const exists = await fileExists(`assets/dotfiles/${profile}`);
         expect(exists).toBe(false);
     });
 
@@ -178,10 +178,10 @@ describe("profile isolation", () => {
 
     it("keeps shared desktop files in desktop layer", async () => {
         const paths = [
-            "dotfiles/desktop/.config/zed/AGENTS.md",
-            "dotfiles/desktop/.config/zed/keymap.json",
-            "dotfiles/desktop/.local/share/backgrounds/horizontal-wallpaper.jpeg",
-            "dotfiles/desktop/.local/share/fonts/nerd-fonts-symbols/symbols-nerd-font-regular.otf",
+            "assets/dotfiles/desktop/.config/zed/AGENTS.md",
+            "assets/dotfiles/desktop/.config/zed/keymap.json",
+            "assets/dotfiles/desktop/.local/share/backgrounds/horizontal-wallpaper.jpeg",
+            "assets/dotfiles/desktop/.local/share/fonts/nerd-fonts-symbols/symbols-nerd-font-regular.otf",
         ];
 
         const checks = paths.map(async (path) => {
@@ -195,18 +195,26 @@ describe("profile isolation", () => {
     });
 
     it.each(DESKTOP_PROFILES)("keeps desktop files on %s", async (profile) => {
-        const zed = await fileExists(`dotfiles/${profile}/.config/zed/settings.json`);
-        const wallpaper = await fileExists("dotfiles/desktop/.local/share/backgrounds/horizontal-wallpaper.jpeg");
-        const extensions = await fileExists(`policies/${profile}/brave/extensions.json`);
+        const zed = await fileExists(`assets/dotfiles/${profile}/.config/zed/settings.json`);
+
+        const wallpaper = await fileExists(
+            "assets/dotfiles/desktop/.local/share/backgrounds/horizontal-wallpaper.jpeg",
+        );
+
+        const extensions = await fileExists(`assets/policies/${profile}/brave/extensions.json`);
         expect(zed).toBe(true);
         expect(wallpaper).toBe(true);
         expect(extensions).toBe(true);
     });
 
     it.each(SERVER_PROFILES)("keeps desktop files off %s", async (profile) => {
-        const zed = await fileExists(`dotfiles/${profile}/.config/zed/settings.json`);
-        const wallpaper = await fileExists(`dotfiles/${profile}/.local/share/backgrounds/horizontal-wallpaper.jpeg`);
-        const extensions = await fileExists(`policies/${profile}/brave/extensions.json`);
+        const zed = await fileExists(`assets/dotfiles/${profile}/.config/zed/settings.json`);
+
+        const wallpaper = await fileExists(
+            `assets/dotfiles/${profile}/.local/share/backgrounds/horizontal-wallpaper.jpeg`,
+        );
+
+        const extensions = await fileExists(`assets/policies/${profile}/brave/extensions.json`);
         expect(zed).toBe(false);
         expect(wallpaper).toBe(false);
         expect(extensions).toBe(false);
@@ -226,47 +234,47 @@ describe("profile isolation", () => {
 
     it.each(WORK_PROFILES)("keeps Jira on %s", async (profile) => {
         const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("dotfiles/work/.config/mise/config.toml");
+        const globalConfig = await readText("assets/dotfiles/work/.config/mise/config.toml");
         expect(profileConfig).toContain("[tasks.setup-jira]");
         expect(globalConfig).toContain("jira-cli");
     });
 
     it.each(PERSONAL_PROFILES)("keeps Jira off %s", async (profile) => {
         const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("dotfiles/personal/.config/mise/config.toml");
+        const globalConfig = await readText("assets/dotfiles/personal/.config/mise/config.toml");
         expect(profileConfig).not.toContain("[tasks.setup-jira]");
         expect(globalConfig).not.toContain("jira-cli");
     });
 
     it.each(WORK_PROFILES)("keeps personal secrets off %s", async (profile) => {
         const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("dotfiles/work/.config/mise/config.toml");
+        const globalConfig = await readText("assets/dotfiles/work/.config/mise/config.toml");
         expect(profileConfig).not.toContain("op://Personal");
         expect(globalConfig).not.toContain("op://Personal");
     });
 
     it.each(PERSONAL_PROFILES)("keeps work secrets off %s", async (profile) => {
         const profileConfig = await readText(`mise/config.${profile}.toml`);
-        const globalConfig = await readText("dotfiles/personal/.config/mise/config.toml");
+        const globalConfig = await readText("assets/dotfiles/personal/.config/mise/config.toml");
         expect(profileConfig).toContain("op://Personal");
         expect(profileConfig).not.toContain("op://Work");
         expect(globalConfig).not.toContain("op://Work");
     });
 
     it("keeps GCP SSH hosts on work desktop only", async () => {
-        const workDesktopSsh = await readText("dotfiles/work-desktop/.ssh/config");
-        const personalDesktopSsh = await readText("dotfiles/personal-desktop/.ssh/config");
+        const workDesktopSsh = await readText("assets/dotfiles/work-desktop/.ssh/config");
+        const personalDesktopSsh = await readText("assets/dotfiles/personal-desktop/.ssh/config");
         expect(workDesktopSsh).toContain("hpatel-dynamometer");
         expect(personalDesktopSsh).not.toContain("hpatel-dynamometer");
     });
 
     it.each(DESKTOP_PROFILES)("keeps the 1Password SSH agent on %s", async (profile) => {
-        const sshConfig = await readText(`dotfiles/${profile}/.ssh/config`);
+        const sshConfig = await readText(`assets/dotfiles/${profile}/.ssh/config`);
         expect(sshConfig).toContain("IdentityAgent");
     });
 
     it.each(SERVER_PROFILES)("has no desktop SSH config on %s", async (profile) => {
-        const exists = await fileExists(`dotfiles/${profile}/.ssh/config`);
+        const exists = await fileExists(`assets/dotfiles/${profile}/.ssh/config`);
         expect(exists).toBe(false);
     });
 });
@@ -291,7 +299,7 @@ describe("repository configuration", () => {
     });
 
     it("has existing dotfile group roots", async () => {
-        const exists = await fileExists("dotfiles/common");
+        const exists = await fileExists("assets/dotfiles/common");
         expect(exists).toBe(true);
     });
 
