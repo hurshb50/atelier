@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { readArgs } from "../../modules/args.ts";
 import { runCommand } from "../../modules/command.ts";
 import { pathExists } from "../../modules/files.ts";
-import { writeStderr, writeStdout } from "../../modules/log.ts";
+import { writeError } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const FILE_MODE = 0o644;
@@ -93,7 +93,6 @@ async function main(): Promise<void> {
     const missing = zedBin === "";
 
     if (missing) {
-        writeStdout("Zed is not installed; skipping desktop entry.");
         return;
     }
 
@@ -101,7 +100,7 @@ async function main(): Promise<void> {
     const notExecutable = !executable;
 
     if (notExecutable) {
-        writeStderr(`Zed binary is not executable: ${zedBin}`);
+        writeError(`Zed binary is not executable: ${zedBin}`);
         process.exit(EXIT_FAILURE);
     }
 
@@ -112,7 +111,7 @@ async function main(): Promise<void> {
     const sourceMissing = !sourceExists;
 
     if (sourceMissing) {
-        writeStderr(`Zed desktop file not found: ${desktopSource}`);
+        writeError(`Zed desktop file not found: ${desktopSource}`);
         process.exit(EXIT_FAILURE);
     }
 

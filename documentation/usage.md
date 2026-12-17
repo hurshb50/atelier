@@ -52,6 +52,8 @@ MISE_ENV=work-desktop mise run setup-jira
 
 `setup-jira` is work-only.
 
+Show task help with `mise run <task> -- --help`.
+
 ## Checks
 
 ```bash

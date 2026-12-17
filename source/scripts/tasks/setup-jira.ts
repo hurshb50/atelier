@@ -1,12 +1,23 @@
 #!/usr/bin/env bun
 
-import { readArgs } from "../../modules/args.ts";
+import { readArgs, wantsHelp } from "../../modules/args.ts";
 import { requireCommands, runOrExit } from "../../modules/command.ts";
-import { writeStderr } from "../../modules/log.ts";
 import { readSecret } from "../../modules/op.ts";
+import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["jira", "op"];
+
+const USAGE = `Usage: setup-jira [REF] [EXTRA_ARGS...]
+
+Initialize Jira CLI using a token from 1Password.
+
+Arguments:
+  REF         1Password token reference; JIRA_TOKEN_REF overrides it.
+  EXTRA_ARGS  Arguments forwarded to jira init.
+
+Options:
+  -h, --help  Show this help.`;
 
 /**
  * Runs the Jira initialization setup.
@@ -16,14 +27,24 @@ const REQUIRED_COMMANDS = ["jira", "op"];
  */
 async function main(): Promise<void> {
     const args = readArgs();
+    const help = wantsHelp(args);
+
+    if (help) {
+        writeUsage(USAGE);
+        return;
+    }
+
     const [defaultRef = "", ...extraArgs] = args;
     requireCommands(REQUIRED_COMMANDS);
+    writeHeading("Jira setup");
     const ref = resolveRef(defaultRef);
 
     await runJira({
         extraArgs,
         ref,
     });
+
+    writeSuccess("Jira setup complete.");
 }
 
 /**
@@ -43,15 +64,15 @@ function resolveRef(defaultRef: string): string {
     const missing = ref === "";
 
     if (missing) {
-        writeStderr("JIRA_TOKEN_REF is required.");
-        writeStderr("Run with a work profile.");
+        writeError("Missing Jira token reference.");
+        writeError("Pass REF or set JIRA_TOKEN_REF.");
         process.exit(EXIT_FAILURE);
     }
 
     const invalid = !ref.startsWith("op://");
 
     if (invalid) {
-        writeStderr("JIRA_TOKEN_REF must start with op://.");
+        writeError("Jira token reference must start with op://.");
         process.exit(EXIT_FAILURE);
     }
 
@@ -67,6 +88,7 @@ function resolveRef(defaultRef: string): string {
  * await runJira({ extraArgs: [], ref: "op://Work/Jira/token" });
  */
 async function runJira(options: JiraOptions): Promise<void> {
+    writeInfo("Reading Jira token from 1Password...");
     const token = await readSecret(options.ref);
 
     const env = {

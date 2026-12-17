@@ -83,20 +83,26 @@ version = "canary"
 url = "https://github.com/oven-sh/bun/releases/download/canary/bun-linux-x64.zip"
 
 [tasks.format-fix]
+description = "Format source files"
 run = "bun fmt source"
 
 [tasks.format-check]
+description = "Check source formatting"
 run = "bun fmt --check source"
 
 [tasks.lint-fix]
+description = "Fix lint issues"
 run = "bun lint --fix source"
 
 [tasks.lint-check]
+description = "Check lint issues"
 run = "bun lint source"
 
 [tasks.type-check]
+description = "Check types"
 run = "bun check"
 
 [tasks.test-unit]
+description = "Run unit tests"
 run = "bun test source/tests/unit"
 
