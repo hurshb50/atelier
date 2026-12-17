@@ -357,10 +357,12 @@ async function ensureHostTools(profile: string): Promise<void> {
         const names = missing.join(", ");
         writeError(`Missing required commands: ${names}`);
 
-        const packages =
-            desktop ? "git libvirt-daemon-system qemu-kvm qemu-utils openssh-client virt-viewer" : "git multipass";
+        const instruction =
+            desktop ?
+                "Install them with: sudo apt install git libvirt-daemon-system qemu-system-x86 qemu-utils openssh-client virt-viewer"
+            :   "Install git with sudo apt install git and Multipass with sudo snap install multipass";
 
-        writeError(`Install them with: sudo apt install ${packages}`);
+        writeError(instruction);
         process.exit(EXIT_FAILURE);
     }
 

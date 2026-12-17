@@ -16,10 +16,10 @@ const DEVELOPMENT_HOST_PACKAGES = [
     "git",
     "libvirt-clients",
     "libvirt-daemon-system",
-    "multipass",
     "openssh-client",
-    "qemu-kvm",
+    "qemu-system-x86",
     "qemu-utils",
+    "snapd",
     "virt-viewer",
     "virtinst",
 ];

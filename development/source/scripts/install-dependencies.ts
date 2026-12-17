@@ -318,6 +318,32 @@ async function ensureLibvirtNetwork(): Promise<void> {
 }
 
 /**
+ * Installs Multipass from the snap store when missing.
+ *
+ * @example
+ * await ensureMultipass();
+ */
+async function ensureMultipass(): Promise<void> {
+    const multipassInstalled = Bun.which("multipass") !== null;
+
+    if (multipassInstalled) {
+        writeInfo("Multipass is already installed.");
+
+        return;
+    }
+
+    const snapInstalled = Bun.which("snap") !== null;
+    const snapMissing = !snapInstalled;
+
+    if (snapMissing) {
+        throw new Error("snap is required to install Multipass.");
+    }
+
+    const installArguments = ["snap", "install", "multipass"];
+    await runPrivilegedOrExit(installArguments, true);
+}
+
+/**
  * Ensures the test SSH key exists and returns its public key.
  *
  * @returns SSH public key text.
@@ -545,6 +571,7 @@ async function runSetup(): Promise<void> {
     writeHeading("Installing host packages");
     await validatePrivileges();
     await installHostPackages();
+    await ensureMultipass();
     writeSuccess("Host packages ready.");
     writeHeading("Preparing test SSH key");
     const publicKey = await ensureSshKey();
