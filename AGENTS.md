@@ -6,6 +6,8 @@ Provisioning repo; no application code.
 
 Unit tests live in `source/tests/unit`.
 
+Integration tests live in `source/tests/integration`.
+
 Current plan and status: `documentation/plan.md`.
 
 ## Layout
@@ -20,6 +22,7 @@ dotfiles/<profile>/            Profile dotfile differences
 policies/common/               Shared policies
 policies/<profile>/            Profile policies
 source/tests/unit/             Unit tests
+source/tests/integration/      Docker integration tests
 source/scripts/tasks/          User tasks
 source/scripts/hooks/          Internal hooks
 source/modules/                Shared helpers
@@ -38,7 +41,8 @@ Dockerfile                     Local container
 - Tasks: `source/scripts/tasks`.
 - Hooks: `source/scripts/hooks`.
 - Helpers: `source/modules`.
-- Tests: `source/tests/unit`.
+- Unit tests: `source/tests/unit`.
+- Integration tests: `source/tests/integration`.
 - Shared desktop config: `mise/desktop.toml`.
 - Profile config: `mise/config.<profile>.toml`.
 - Repo paths: use `{{ config_root }}`.
@@ -66,3 +70,12 @@ MISE_ENV=personal-server mise config ls
 ```bash
 docker build -t atelier .
 ```
+
+Heavy checks run on demand:
+
+```bash
+mise run test-integration
+mise run test-end-to-end
+```
+
+Keep desktop VM checks selective and manual.

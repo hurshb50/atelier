@@ -1,0 +1,82 @@
+import { beforeAll, describe, expect, it } from "bun:test";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { runCommand } from "../../modules/command.ts";
+
+const ROOT_URL = new URL("../../../", import.meta.url);
+const ROOT = fileURLToPath(ROOT_URL);
+const IMAGE = "atelier-integration-server";
+const PROFILE = "work-server";
+const BUILD_TIMEOUT = 900_000;
+const RUN_TIMEOUT = 300_000;
+const DOCTOR_COMMAND = "cd ~/.dotfiles && MISE_ENV=work-server mise run doctor";
+
+const RERUN_COMMAND =
+    "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E work-server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=work-server mise run doctor";
+
+async function buildImage(): Promise<void> {
+    const dockerfile = join(ROOT, "Dockerfile");
+    const result = await runDocker(["build", "-f", dockerfile, "--build-arg", `PROFILE=${PROFILE}`, "-t", IMAGE, ROOT]);
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        const stderr = result.stderr.trim();
+        const hasStderr = stderr !== "";
+        const output = hasStderr ? stderr : result.stdout.trim();
+        throw new Error(`Docker build failed: ${output}`);
+    }
+}
+
+async function runContainer(command: string): Promise<CommandResult> {
+    return runDocker(["run", "--rm", IMAGE, "bash", "-lc", command]);
+}
+
+async function runDocker(args: Array<string>): Promise<CommandResult> {
+    return runCommand({
+        args: ["docker", ...args],
+    });
+}
+
+describe("server profile integration", () => {
+    beforeAll(
+        async () => {
+            await buildImage();
+        },
+        { timeout: BUILD_TIMEOUT },
+    );
+
+    it(
+        "passes doctor after bootstrap",
+        async () => {
+            const result = await runContainer(DOCTOR_COMMAND);
+            const output = `${result.stdout}\n${result.stderr}`;
+            expect(result.exitCode).toBe(0);
+            expect(output).toContain("Doctor summary:");
+            expect(output).toContain("0 fail");
+        },
+        { timeout: RUN_TIMEOUT },
+    );
+
+    it(
+        "reruns bootstrap idempotently",
+        async () => {
+            const result = await runContainer(RERUN_COMMAND);
+            const output = `${result.stdout}\n${result.stderr}`;
+            expect(result.exitCode).toBe(0);
+            expect(output).toContain("already installed");
+            expect(output).toContain("already converged");
+            expect(output).toContain("all files are applied");
+            expect(output).toContain("all tools are installed");
+            expect(output).toContain("Doctor summary:");
+            expect(output).toContain("0 fail");
+        },
+        { timeout: RUN_TIMEOUT },
+    );
+});
+
+interface CommandResult {
+    exitCode: number;
+    stderr: string;
+    stdout: string;
+}
