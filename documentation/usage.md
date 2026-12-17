@@ -5,17 +5,13 @@ Use exactly one profile per machine.
 ## Bootstrap
 
 ```bash
-mise -E desktop bootstrap \
-  --from https://github.com/hurshb50/atelier.git \
-  --from-dir ~/.dotfiles \
-  --force-dotfiles \
-  --save-env \
-  --yes
+curl -fsSL https://raw.githubusercontent.com/hurshb50/atelier/main/bootstrap.sh | bash -s -- desktop
 ```
 
-Replace `desktop` with your profile.
+Replace `desktop` with `server` for a server.
 
-`--save-env` stores the profile in `~/.config/mise/miserc.local.toml`.
+The script installs prerequisites and mise, then runs bootstrap.
+It uses `--save-env` to store the profile in `~/.config/mise/miserc.local.toml`.
 Later commands select it without `MISE_ENV` or `-E`.
 An explicit `-E` still overrides it.
 

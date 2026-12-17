@@ -34,6 +34,7 @@ Stage 9 has no pending features.
 Repository layout today:
 
 ```text
+bootstrap.sh
 mise/
   config.toml
   desktop.toml
@@ -85,6 +86,7 @@ Change them only with a deliberate plan update.
 
 ### Provisioning
 
+- Provide `bootstrap.sh` for fresh machines.
 - Keep mise bootstrap and mise dotfiles.
 - Do not add Ansible, Nix, or Chezmoi.
 - Keep one profile per machine:
