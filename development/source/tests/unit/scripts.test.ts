@@ -149,8 +149,7 @@ describe("setup-authentication", () => {
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toBe("");
             expect(result.stdout).toContain("1Password sign-in required.");
-            expect(result.stdout).toContain("op account add");
-            expect(result.stdout).toContain("eval $(op signin)");
+            expect(result.stdout).toContain("eval $(op account add --signin)");
         });
     });
 

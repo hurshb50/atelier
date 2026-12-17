@@ -8,7 +8,7 @@ const DESKTOP_INSTRUCTIONS = [
     "Enable system authentication and keep 1Password in the system tray.",
 ];
 
-const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `op account add`, `eval $(op signin)`, `op vault list`."];
+const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `eval $(op account add --signin)`, then `op vault list`."];
 
 const DESKTOP_CHECKLIST = [
     "GNOME settings persisted after reboot: dark theme, accent color, dock, and keyboard options.",
@@ -30,7 +30,8 @@ const SERVER_CHECKLIST = [
 const DESKTOP_SECURE_SHELL_ITEM =
     "After `mise run setup-authentication`, Secure Shell works through 1Password: `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -L >> ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.";
 
-const SERVER_SECURE_SHELL_ITEM = "Secure Shell works with local keys.";
+const SERVER_SECURE_SHELL_ITEM =
+    'Secure Shell works with local keys: `mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.';
 
 /**
  * Builds a libvirt domain configuration for a disposable overlay.
@@ -40,7 +41,7 @@ const SERVER_SECURE_SHELL_ITEM = "Secure Shell works with local keys.";
  * @returns Libvirt domain XML.
  *
  * @example
- * const configuration = buildDesktopDomainConfiguration({ name: "atelier-e2e", overlayPath: "/tmp/overlay.qcow2" });
+ * const configuration = buildDesktopDomainConfiguration({ name: "atelier-end-to-end", overlayPath: "/tmp/overlay.qcow2" });
  */
 function buildDesktopDomainConfiguration(options: DesktopDomainOptions): string {
     const name = escapeXml(options.name);
