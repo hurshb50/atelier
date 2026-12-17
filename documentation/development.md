@@ -1,45 +1,55 @@
 # Development
 
+Provisioning lives in `mise/` and `provisioning/`.
+
+Development tooling lives in `source/`.
+
 ## Checks
 
+Run development commands from `source/`:
+
 ```bash
+cd source
+bun install
 mise run format-check
 mise run lint-check
 mise run type-check
 mise run test-unit
 ```
 
-After changing `package.json`, run `bun install`.
+After changing `package.json`, run `bun install` in `source/`.
 
 Fix issues:
 
 ```bash
+cd source
 mise run format-fix
 mise run lint-fix
 ```
 
 ## Docker
 
-Build and run a local container:
+Build and run a local container from the repository root:
 
 ```bash
-docker build -t atelier .
+docker build -f source/Dockerfile -t atelier .
 docker run --rm -it atelier
 ```
 
 Choose a profile:
 
 ```bash
-docker build -t atelier --build-arg PROFILE=work-server .
+docker build -f source/Dockerfile -t atelier --build-arg PROFILE=work-server .
 ```
 
 The container has no systemd, D-Bus, or 1Password session.
 
 ## Integration
 
-Run integration checks:
+Run integration checks from `source/`:
 
 ```bash
+cd source
 mise run test-integration -- container
 mise run test-integration -- virtual-machine <profile>
 ```
@@ -53,9 +63,10 @@ Run these on demand because they build a container image or virtual machine.
 
 ## End-to-end
 
-Run a manual end-to-end check:
+Run a manual end-to-end check from `source/`:
 
 ```bash
+cd source
 mise run test-end-to-end -- <profile>
 ```
 

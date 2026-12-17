@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SETUP_AUTHENTICATION_URL = new URL("../../scripts/tasks/setup-authentication.ts", import.meta.url);
-const SETUP_JIRA_URL = new URL("../../scripts/tasks/setup-jira.ts", import.meta.url);
-const DOCTOR_URL = new URL("../../scripts/tasks/doctor.ts", import.meta.url);
-const TEST_INTEGRATION_URL = new URL("../../scripts/tasks/test-integration.ts", import.meta.url);
-const TEST_END_TO_END_URL = new URL("../../scripts/tasks/test-end-to-end.ts", import.meta.url);
+const SETUP_AUTHENTICATION_URL = new URL("../../../provisioning/scripts/setup-authentication.ts", import.meta.url);
+const SETUP_JIRA_URL = new URL("../../../provisioning/scripts/setup-jira.ts", import.meta.url);
+const DOCTOR_URL = new URL("../../../provisioning/scripts/doctor.ts", import.meta.url);
+const TEST_INTEGRATION_URL = new URL("../../scripts/test-integration.ts", import.meta.url);
+const TEST_END_TO_END_URL = new URL("../../scripts/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
 const SETUP_JIRA = fileURLToPath(SETUP_JIRA_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);

@@ -4,16 +4,16 @@ import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
-import { runCommand } from "../../modules/command.ts";
-import { isSocket, pathExists } from "../../modules/files.ts";
-import { checkBootstrap, checkDotfiles, type CheckResult } from "../../modules/mise.ts";
-import { hasSession } from "../../modules/session.ts";
-import { writeError, writeInfo, writeStatus, writeUsage } from "../../modules/terminal.ts";
+import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
+import { runCommand } from "../modules/command.ts";
+import { isSocket, pathExists } from "../modules/files.ts";
+import { checkBootstrap, checkDotfiles, type CheckResult } from "../modules/mise.ts";
+import { hasSession } from "../modules/session.ts";
+import { writeError, writeInfo, writeStatus, writeUsage } from "../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
-const REPOSITORY_ROOT = resolve(import.meta.dir, "../../..");
+const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 const PROFILES: Array<string> = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
 const COMMANDS = ["docker", "git", "mise", "op"];
 const DESKTOP_PROFILES = new Set<string>(["personal-desktop", "work-desktop"]);

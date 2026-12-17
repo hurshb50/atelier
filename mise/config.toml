@@ -49,31 +49,31 @@ state = "running"
 
 [dotfile_groups.desktop]
 mode = "symlink-each"
-root = "assets/dotfiles/desktop"
+root = "provisioning/dotfiles/desktop"
 target = "~"
 
 [dotfile_groups.work]
 mode = "symlink-each"
-root = "assets/dotfiles/work"
+root = "provisioning/dotfiles/work"
 target = "~"
 
 [dotfile_groups.personal]
 mode = "symlink-each"
-root = "assets/dotfiles/personal"
+root = "provisioning/dotfiles/personal"
 target = "~"
 
 [dotfile_groups.work-desktop]
 mode = "symlink-each"
-root = "assets/dotfiles/work-desktop"
+root = "provisioning/dotfiles/work-desktop"
 target = "~"
 
 [dotfile_groups.personal-desktop]
 mode = "symlink-each"
-root = "assets/dotfiles/personal-desktop"
+root = "provisioning/dotfiles/personal-desktop"
 target = "~"
 
 [dotfiles]
-"~" = { mode = "symlink-each", source = "../assets/dotfiles/common" }
+"~" = { mode = "symlink-each", source = "../provisioning/dotfiles/common" }
 
 [settings]
 dotfiles.root = ".."
@@ -81,36 +81,4 @@ dotfiles.root = ".."
 [tools."http:bun"]
 version = "canary"
 url = "https://github.com/oven-sh/bun/releases/download/canary/bun-linux-x64.zip"
-
-[tasks.format-fix]
-description = "Format source files"
-run = "bun fmt source"
-
-[tasks.format-check]
-description = "Check source formatting"
-run = "bun fmt --check source"
-
-[tasks.lint-fix]
-description = "Fix lint issues"
-run = "bun lint --fix source"
-
-[tasks.lint-check]
-description = "Check lint issues"
-run = "bun lint source"
-
-[tasks.type-check]
-description = "Check types"
-run = "bun check"
-
-[tasks.test-unit]
-description = "Run unit tests"
-run = "bun test source/tests/unit"
-
-[tasks.test-integration]
-description = "Run integration checks"
-run = "bun {{ config_root | quote }}/source/scripts/tasks/test-integration.ts"
-
-[tasks.test-end-to-end]
-description = "Run Multipass server end-to-end check"
-run = "bun source/scripts/tasks/test-end-to-end.ts"
 

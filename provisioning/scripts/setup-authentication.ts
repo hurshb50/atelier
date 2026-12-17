@@ -2,11 +2,11 @@
 
 import { homedir } from "node:os";
 
-import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
-import { requireCommands, runOrExit } from "../../modules/command.ts";
-import { isSocket } from "../../modules/files.ts";
-import { readSecret } from "../../modules/one-password.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../../modules/terminal.ts";
+import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
+import { requireCommands, runOrExit } from "../modules/command.ts";
+import { isSocket } from "../modules/files.ts";
+import { readSecret } from "../modules/one-password.ts";
+import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["gh", "op"];

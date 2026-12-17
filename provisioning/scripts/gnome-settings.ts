@@ -2,9 +2,9 @@
 
 import { homedir } from "node:os";
 
-import { runCommand } from "../../modules/command.ts";
-import { pathExists } from "../../modules/files.ts";
-import { hasSession } from "../../modules/session.ts";
+import { runCommand } from "../modules/command.ts";
+import { pathExists } from "../modules/files.ts";
+import { hasSession } from "../modules/session.ts";
 
 const HOME = homedir();
 const WALLPAPER = `file://${HOME}/.local/share/backgrounds/horizontal-wallpaper.jpeg`;
