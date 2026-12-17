@@ -7,9 +7,11 @@ import { fileURLToPath } from "node:url";
 const SETUP_AUTHENTICATION_URL = new URL("../../scripts/tasks/setup-authentication.ts", import.meta.url);
 const SETUP_JIRA_URL = new URL("../../scripts/tasks/setup-jira.ts", import.meta.url);
 const DOCTOR_URL = new URL("../../scripts/tasks/doctor.ts", import.meta.url);
+const TEST_INTEGRATION_URL = new URL("../../scripts/tasks/test-integration.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
 const SETUP_JIRA = fileURLToPath(SETUP_JIRA_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);
+const TEST_INTEGRATION = fileURLToPath(TEST_INTEGRATION_URL);
 const TEMPORARY_DIRECTORY = tmpdir();
 const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-auth-");
 
@@ -158,6 +160,45 @@ describe("doctor", () => {
         const result = await runScript(DOCTOR, []);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Missing profile.");
+    });
+});
+
+describe("test-integration", () => {
+    it("prints help", async () => {
+        const result = await runScript(TEST_INTEGRATION, ["--help"]);
+        expect(result.exitCode).toBe(0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toContain("Usage: test-integration");
+    });
+
+    it("rejects a missing command", async () => {
+        const result = await runScript(TEST_INTEGRATION, []);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Missing command.");
+    });
+
+    it("rejects an unknown command", async () => {
+        const result = await runScript(TEST_INTEGRATION, ["unknown"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unknown command: unknown");
+    });
+
+    it("rejects extra container arguments", async () => {
+        const result = await runScript(TEST_INTEGRATION, ["container", "work-server"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unexpected arguments: work-server");
+    });
+
+    it("rejects a missing virtual machine profile", async () => {
+        const result = await runScript(TEST_INTEGRATION, ["virtual-machine"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Missing profile.");
+    });
+
+    it("rejects an unknown virtual machine profile", async () => {
+        const result = await runScript(TEST_INTEGRATION, ["virtual-machine", "unknown"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unknown profile: unknown");
     });
 });
 
