@@ -59,17 +59,21 @@ function mergeBravePreferences(current: null | Record<string, unknown>): Prefere
     let changed = current === null;
     const brave = readSection(settings, "brave");
     const tabs = readSection(brave, "tabs");
+    const tabSearch = readSection(settings, "tab_search");
     const verticalTabs = readSection(settings, "vertical_tabs");
     const enabledChanged = applyPreference(tabs, "vertical_tabs_enabled", true);
     const toggleChanged = applyPreference(tabs, "vertical_tabs_show_toggle_button", false);
     const collapsedChanged = applyPreference(verticalTabs, "collapsed_state", false);
     const widthChanged = applyPreference(verticalTabs, "uncollapsed_width", UNCOLLAPSED_WIDTH);
     const addressBarChanged = applyPreference(brave, "location_bar_is_wide", true);
-    const tabChanges = [enabledChanged, toggleChanged, collapsedChanged, widthChanged];
+    const sidePanelChanged = applyPreference(brave, "show_side_panel_button", false);
+    const tabSearchChanged = applyPreference(tabSearch, "pinned_to_tabstrip", false);
+    const tabChanges = [enabledChanged, toggleChanged, collapsedChanged, widthChanged, sidePanelChanged];
     const hasTabChanges = tabChanges.some(Boolean);
-    changed ||= hasTabChanges || addressBarChanged;
+    changed ||= hasTabChanges || addressBarChanged || tabSearchChanged;
     brave.tabs = tabs;
     settings.brave = brave;
+    settings.tab_search = tabSearch;
     settings.vertical_tabs = verticalTabs;
 
     return {
