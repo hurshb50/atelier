@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -25,6 +25,7 @@ import {
 } from "../modules/end-to-end.ts";
 
 const EXIT_FAILURE = 1;
+const TEMPORARY_DIRECTORY_PERMISSIONS = 0o755;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
 const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
@@ -628,6 +629,7 @@ async function prepareDesktopVirtualMachine(name: string): Promise<string> {
     const temporaryPrefix = join(temporaryParent, "atelier-e2e-");
     const directory = await mkdtemp(temporaryPrefix);
     temporaryDirectory = directory;
+    await chmod(directory, TEMPORARY_DIRECTORY_PERMISSIONS);
     const overlayPath = join(directory, "overlay.qcow2");
     const domainPath = join(directory, "domain.xml");
     await createDesktopOverlay(overlayPath);
