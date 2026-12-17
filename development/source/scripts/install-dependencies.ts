@@ -62,6 +62,35 @@ const SSH_OPTIONS = [
     "UserKnownHostsFile=/dev/null",
 ];
 
+const KEYRING_CONFIGURATION_SCRIPT = `import dbus
+import os
+import sys
+
+runtime = "/run/user/{}".format(os.getuid())
+os.environ.setdefault("XDG_RUNTIME_DIR", runtime)
+os.environ.setdefault("DBUS_SESSION_BUS_ADDRESS", "unix:path={}/bus".format(runtime))
+bus = dbus.SessionBus()
+service = bus.get_object("org.freedesktop.secrets", "/org/freedesktop/secrets")
+secret_service = dbus.Interface(service, "org.freedesktop.Secret.Service")
+alias = secret_service.ReadAlias("default")
+
+if str(alias) != "/":
+    sys.exit(0)
+
+_, session = secret_service.OpenSession("plain", dbus.String(""))
+guilt = dbus.Interface(service, "org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface")
+secret = dbus.Struct(
+    (dbus.ObjectPath(session), dbus.ByteArray(b""), dbus.ByteArray(b""), "text/plain"),
+    signature="oayays",
+)
+properties = dbus.Dictionary(
+    {"org.freedesktop.Secret.Collection.Label": dbus.String("Default")},
+    signature="sv",
+)
+collection = guilt.CreateWithMasterPassword(properties, secret)
+secret_service.SetAlias("default", collection)
+`;
+
 const USAGE = `Usage: install-dependencies [--force]
 
 Install development dependencies and host tools.
@@ -187,6 +216,27 @@ async function cleanupBuilderDomain(): Promise<void> {
 }
 
 /**
+ * Configures the base virtual machine desktop session.
+ *
+ * @param address - Virtual machine SSH address.
+ *
+ * @example
+ * await configureBaseVirtualMachine("192.168.122.10");
+ */
+async function configureBaseVirtualMachine(address: string): Promise<void> {
+    const destination = `${TEST_USER_NAME}@${address}`;
+    const command = "python3 -";
+    const sshArguments = ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, destination, command];
+
+    const result = await runCommand({
+        commandArguments: sshArguments,
+        stdin: KEYRING_CONFIGURATION_SCRIPT,
+    });
+
+    ensureCommandSuccess(result, "keyring configuration");
+}
+
+/**
  * Ensures the base image is owned by the current user and readable by the hypervisor.
  *
  * @example
@@ -287,6 +337,8 @@ async function ensureBaseVirtualMachineStopped(): Promise<void> {
 
     writeInfo("Waiting for the installed desktop system...");
     const address = await waitForBaseSsh();
+    writeInfo("Configuring the desktop session...");
+    await configureBaseVirtualMachine(address);
     writeInfo("Shutting down the installed desktop system...");
     const destination = `${TEST_USER_NAME}@${address}`;
     const shutdownArguments = ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, destination, "sudo", "poweroff"];
