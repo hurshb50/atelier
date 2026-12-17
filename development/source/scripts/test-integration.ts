@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -100,6 +100,8 @@ function checkIdempotence(output: string): void {
 /**
  * Copies the local working tree into the virtual machine.
  *
+ * Multipass snap cannot access /tmp or hidden home directories.
+ *
  * @param name - Virtual machine name.
  *
  * @throws {Error} When archiving, transferring, or extracting fails.
@@ -109,7 +111,7 @@ function checkIdempotence(output: string): void {
  */
 async function copyWorkingTree(name: string): Promise<void> {
     writeInfo("Copying the working tree...");
-    const temporaryParent = tmpdir();
+    const temporaryParent = homedir();
     const temporaryPrefix = join(temporaryParent, "atelier-integration-");
     const directory = await mkdtemp(temporaryPrefix);
     temporaryDirectory = directory;
@@ -521,6 +523,7 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
     activeVirtualMachineName = name;
     process.once("SIGINT", handleInterrupt);
     process.once("SIGTERM", handleTerminate);
+    let failed = false;
 
     try {
         writeHeading(`${profile} virtual machine integration check`);
@@ -539,13 +542,17 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         const isError = error instanceof Error;
         const message = isError ? error.message : String(error);
         writeError(message);
-        process.exit(EXIT_FAILURE);
+        failed = true;
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
         await removeTemporaryArtifacts();
         await deleteVirtualMachine(name);
         activeVirtualMachineName = null;
+    }
+
+    if (failed) {
+        process.exit(EXIT_FAILURE);
     }
 }
 
