@@ -6,6 +6,8 @@ import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from ".
 
 const DEFAULT_REF = "main";
 const EXIT_FAILURE = 1;
+const EXIT_INTERRUPT = 130;
+const EXIT_TERMINATE = 143;
 
 const IDEMPOTENCE_MARKERS = [
     "already installed",
@@ -77,6 +79,13 @@ function checkIdempotence(output: string): void {
  * await deleteVm();
  */
 async function deleteVm(): Promise<void> {
+    const exists = await vmExists();
+    const missing = !exists;
+
+    if (missing) {
+        return;
+    }
+
     writeInfo(`Removing ${VM_NAME}...`);
     await runMultipass(["delete", "--purge", VM_NAME]);
 }
@@ -109,8 +118,7 @@ function ensureSuccess(result: CommandResult, label: string): void {
  * await ensureVmAbsent();
  */
 async function ensureVmAbsent(): Promise<void> {
-    const result = await runMultipass(["info", VM_NAME]);
-    const exists = result.exitCode === 0;
+    const exists = await vmExists();
 
     if (exists) {
         writeError(`Multipass VM already exists: ${VM_NAME}`);
@@ -131,6 +139,26 @@ async function ensureVmAbsent(): Promise<void> {
  */
 async function execVm(command: string): Promise<CommandResult> {
     return runMultipass(["exec", VM_NAME, "--", "bash", "-lc", command]);
+}
+
+/**
+ * Handles interrupt signals.
+ *
+ * @example
+ * handleInterrupt();
+ */
+function handleInterrupt(): void {
+    void stopVm("SIGINT");
+}
+
+/**
+ * Handles termination signals.
+ *
+ * @example
+ * handleTerminate();
+ */
+function handleTerminate(): void {
+    void stopVm("SIGTERM");
 }
 
 /**
@@ -216,9 +244,11 @@ async function provisionVm(): Promise<void> {
  * await runCheck("main");
  */
 async function runCheck(ref: string): Promise<void> {
-    await launchVm();
+    process.once("SIGINT", handleInterrupt);
+    process.once("SIGTERM", handleTerminate);
 
     try {
+        await launchVm();
         await provisionVm();
         writeInfo("Running bootstrap...");
         await bootstrapRepository(ref);
@@ -229,6 +259,8 @@ async function runCheck(ref: string): Promise<void> {
         await runDoctor();
         writeSuccess("End-to-end server check passed.");
     } finally {
+        process.off("SIGINT", handleInterrupt);
+        process.off("SIGTERM", handleTerminate);
         await deleteVm();
     }
 }
@@ -274,6 +306,36 @@ async function runMultipass(args: Array<string>): Promise<CommandResult> {
     return runCommand({
         args: ["multipass", ...args],
     });
+}
+
+/**
+ * Deletes the VM before exiting after a signal.
+ *
+ * @param signal - Received signal.
+ *
+ * @example
+ * await stopVm("SIGINT");
+ */
+async function stopVm(signal: NodeJS.Signals): Promise<void> {
+    await deleteVm();
+    const isInterrupt = signal === "SIGINT";
+    const exitCode = isInterrupt ? EXIT_INTERRUPT : EXIT_TERMINATE;
+    process.exit(exitCode);
+}
+
+/**
+ * Checks whether the test VM exists.
+ *
+ * @returns Whether the VM exists.
+ *
+ * @example
+ * const exists = await vmExists();
+ */
+async function vmExists(): Promise<boolean> {
+    const result = await runMultipass(["info", VM_NAME]);
+    const exists = result.exitCode === 0;
+
+    return exists;
 }
 
 interface CommandResult {
