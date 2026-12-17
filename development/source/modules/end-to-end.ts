@@ -28,7 +28,7 @@ const SERVER_CHECKLIST = [
 ];
 
 const DESKTOP_SECURE_SHELL_ITEM =
-    "Secure Shell works through 1Password: `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -L >> ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.";
+    "After `mise run setup-authentication`, Secure Shell works through 1Password: `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -L >> ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.";
 
 const SERVER_SECURE_SHELL_ITEM = "Secure Shell works with local keys.";
 

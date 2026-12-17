@@ -35,6 +35,7 @@ function buildEnvironment(binaryDirectory: string, home: string): Record<string,
         HOME: home,
         MISE_ENV: "server",
         OP_ITEM_GET_EXIT: "1",
+        OP_WHOAMI_EXIT: "0",
         PATH: `${binaryDirectory}:${path}`,
         SSH_KEY_VAULT: "",
     };
@@ -51,7 +52,7 @@ async function createStubs(root: string): Promise<void> {
 
     await writeFile(
         opPath,
-        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; exit 0; fi\nif [ "$1" = "item" ] && [ "$2" = "get" ]; then exit "$OP_ITEM_GET_EXIT"; fi\n',
+        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; exit 0; fi\nif [ "$1" = "whoami" ]; then exit "$OP_WHOAMI_EXIT"; fi\nif [ "$1" = "item" ] && [ "$2" = "get" ]; then exit "$OP_ITEM_GET_EXIT"; fi\n',
     );
 
     await writeFile(ghPath, "#!/bin/sh\nexit 0\n");
@@ -118,6 +119,39 @@ describe("setup-authentication", () => {
         expect(result.exitCode).toBe(0);
         expect(result.stderr).toBe("");
         expect(result.stdout).toContain("Usage: setup-authentication");
+    });
+
+    it("prints simple sign-in steps on desktop", async () => {
+        await withStubs(async (environment) => {
+            const signedOut = {
+                ...environment,
+                MISE_ENV: "desktop",
+                OP_WHOAMI_EXIT: "1",
+            };
+
+            const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], signedOut);
+            expect(result.exitCode).toBe(1);
+            expect(result.stderr).toBe("");
+            expect(result.stdout).toContain("1Password sign-in required.");
+            expect(result.stdout).toContain("Open 1Password and sign in.");
+            expect(result.stdout).toContain("enable CLI integration and SSH agent");
+        });
+    });
+
+    it("prints simple sign-in steps on server", async () => {
+        await withStubs(async (environment) => {
+            const signedOut = {
+                ...environment,
+                OP_WHOAMI_EXIT: "1",
+            };
+
+            const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], signedOut);
+            expect(result.exitCode).toBe(1);
+            expect(result.stderr).toBe("");
+            expect(result.stdout).toContain("1Password sign-in required.");
+            expect(result.stdout).toContain("op account add");
+            expect(result.stdout).toContain("eval $(op signin)");
+        });
     });
 
     it("prints only verification guidance for server profiles", async () => {
