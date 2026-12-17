@@ -1,27 +1,19 @@
 ## What changed
 
-- 
+<!-- Summarize behavior or structure changes. -->
 
 ## Why
 
-- 
+<!-- Explain the problem or motivation. -->
 
-## Validation
+## Test changes
 
-- [ ] `mise run format-check`
-- [ ] `mise run lint-check`
-- [ ] `mise run type-check`
-- [ ] `mise run test-unit`
-- [ ] All four profile checks pass
-- [ ] Docker build passes, when affected
-- [ ] Container doctor passes, when affected
+<!-- Added, changed, or removed tests. Write None when unchanged. -->
 
-## Regression checks
+## Additional validation
 
-- [ ] Unrelated profiles remain isolated
-- [ ] Unrelated tasks still work
-- [ ] No stale file or script references remain
+<!-- Checks beyond CI, such as Docker builds, container doctor, or manual fresh-machine checks. Write None when unchanged. -->
 
 ## Notes
 
-- 
+<!-- Risks, skipped checks, or follow-ups. -->
