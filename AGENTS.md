@@ -6,6 +6,8 @@ Provisioning repo; no application code.
 
 Unit tests live in `source/unit`.
 
+Current plan and status: `documentation/plan.md`.
+
 ## Layout
 
 ```text
