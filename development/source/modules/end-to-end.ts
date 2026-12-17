@@ -2,6 +2,14 @@ const PROFILES = ["desktop", "server"];
 const DESKTOP_PROFILES = new Set(["desktop"]);
 const ADDRESS_PATTERN = /ipv4\s+(\d{1,3}(?:\.\d{1,3}){3})\//u;
 
+const DESKTOP_INSTRUCTIONS = [
+    "Sign in to the 1Password app.",
+    "Enable Settings -> Developer -> command-line interface integration and SSH agent.",
+    "Enable system authentication and keep 1Password in the system tray.",
+];
+
+const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `op account add`, `eval $(op signin)`, `op vault list`."];
+
 const DESKTOP_CHECKLIST = [
     "GNOME settings persisted after reboot: dark theme, accent color, dock, and keyboard options.",
     "Fonts render correctly: Comic Code and Nerd Font symbols.",
@@ -10,19 +18,19 @@ const DESKTOP_CHECKLIST = [
     "Brave launches with expected policies and extensions.",
     "Shell opens with expected prompt, completion, and aliases.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows desktop.",
-    "1Password app is signed in with command-line interface and SSH agent enabled.",
     "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
-    "SSH key works: `cd ~/.dotfiles && mise run setup-ssh-key`, then `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists `atelier-personal`.",
+    "SSH key exists: `cd ~/.dotfiles && mise run setup-ssh-key`.",
 ];
 
 const SERVER_CHECKLIST = [
     "Shell opens with expected prompt, completion, and aliases after reboot.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows server.",
-    "1Password command-line interface works: `op account add`, `eval $(op signin)`, `op vault list`.",
     "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
 ];
 
-const DESKTOP_SECURE_SHELL_ITEM = "Secure Shell uses the 1Password agent.";
+const DESKTOP_SECURE_SHELL_ITEM =
+    "Secure Shell works through 1Password: `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -L >> ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.";
+
 const SERVER_SECURE_SHELL_ITEM = "Secure Shell works with local keys.";
 
 /**
@@ -120,6 +128,23 @@ function escapeXml(value: string): string {
 }
 
 /**
+ * Lists manual setup instructions for a profile.
+ *
+ * @param profile - Active profile.
+ *
+ * @returns Profile-specific setup instructions.
+ *
+ * @example
+ * const instructions = instructionsFor("desktop");
+ */
+function instructionsFor(profile: string): Array<string> {
+    const isDesktop = DESKTOP_PROFILES.has(profile);
+    const instructions = isDesktop ? DESKTOP_INSTRUCTIONS : SERVER_INSTRUCTIONS;
+
+    return instructions;
+}
+
+/**
  * Checks whether a profile is a desktop profile.
  *
  * @param profile - Active profile.
@@ -157,4 +182,11 @@ interface DesktopDomainOptions {
     overlayPath: string;
 }
 
-export { buildDesktopDomainConfiguration, checklistFor, isDesktopProfile, parseVirtualMachineAddress, PROFILES };
+export {
+    buildDesktopDomainConfiguration,
+    checklistFor,
+    instructionsFor,
+    isDesktopProfile,
+    parseVirtualMachineAddress,
+    PROFILES,
+};

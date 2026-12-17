@@ -3,7 +3,7 @@
 import { homedir } from "node:os";
 
 import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
-import { requireCommands, runOrExit } from "../modules/command.ts";
+import { requireCommands, runCommand, runOrExit } from "../modules/command.ts";
 import { isSocket } from "../modules/files.ts";
 import { readSecret } from "../modules/one-password.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../modules/terminal.ts";
@@ -71,6 +71,71 @@ function readDefaultReference(commandArguments: Array<string>): string {
 }
 
 /**
+ * Prints the keys reported by `ssh-add -l`.
+ *
+ * @param output - Command output.
+ *
+ * @example
+ * reportAgentKeyList("256 SHA256:test key (ED25519)");
+ */
+function reportAgentKeyList(output: string): void {
+    const lines = output.trim().split("\n");
+    writeSuccess("1Password SSH agent keys:");
+
+    for (const line of lines) {
+        writeInfo(`  ${line}`);
+    }
+}
+
+/**
+ * Lists keys available through the 1Password SSH agent.
+ *
+ * @param socket - 1Password SSH agent socket.
+ *
+ * @example
+ * await reportAgentKeys("/home/me/.1password/agent.sock");
+ */
+async function reportAgentKeys(socket: string): Promise<void> {
+    const sshAdd = Bun.which("ssh-add");
+    const missing = sshAdd === null;
+
+    if (missing) {
+        writeWarning("ssh-add is missing.");
+        return;
+    }
+
+    const environment = {
+        ...process.env,
+        SSH_AUTH_SOCK: socket,
+    };
+
+    const result = await runCommand({
+        commandArguments: ["ssh-add", "-l"],
+        environment,
+    });
+
+    const found = result.exitCode === 0;
+
+    if (found) {
+        reportAgentKeyList(result.stdout);
+        return;
+    }
+
+    const noKeys = result.exitCode === 1;
+
+    if (noKeys) {
+        writeWarning("No SSH keys found in the 1Password agent.");
+        writeInfo("Run `mise run setup-ssh-key` to create one.");
+        return;
+    }
+
+    const message = result.stderr.trim();
+    const hasMessage = message !== "";
+    const detail = hasMessage ? message : "ssh-add failed";
+    writeWarning(`SSH agent check failed: ${detail}`);
+}
+
+/**
  * Reports whether the 1Password SSH agent socket exists.
  *
  * @example
@@ -83,6 +148,7 @@ async function reportAgentSocket(): Promise<void> {
 
     if (present) {
         writeSuccess("1Password SSH agent socket found.");
+        await reportAgentKeys(socket);
         return;
     }
 
