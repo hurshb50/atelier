@@ -96,12 +96,15 @@ async function baseImageAccessValid(): Promise<boolean> {
         return false;
     }
 
+    const user = userInfo();
+    const username = user.username;
     const aclArguments = ["getfacl", "-c", BASE_IMAGE_PATH];
     const result = await runCommand({ commandArguments: aclArguments });
     const succeeded = result.exitCode === 0;
+    const hasUserAccess = result.stdout.includes(`user:${username}:rw-`);
     const hasHypervisorAccess = result.stdout.includes(`user:${HYPERVISOR_USER}:rw-`);
     const hasMask = result.stdout.includes("mask::rw");
-    const valid = succeeded && hasHypervisorAccess && hasMask;
+    const valid = succeeded && hasUserAccess && hasHypervisorAccess && hasMask;
 
     return valid;
 }
@@ -204,6 +207,9 @@ async function ensureBaseImageAccess(): Promise<void> {
     const chownArguments = ["chown", ownership, BASE_IMAGE_PATH];
     await runPrivilegedOrExit(chownArguments);
     await grantHypervisorAccess(BASE_IMAGE_PATH, "rw-", null);
+    const userSpecification = `u:${username}:rw-`;
+    const userAclArguments = ["setfacl", "-m", userSpecification, BASE_IMAGE_PATH];
+    await runPrivilegedOrExit(userAclArguments);
 }
 
 /**
