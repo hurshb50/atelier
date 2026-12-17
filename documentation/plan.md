@@ -254,7 +254,7 @@ Delivered:
 - Documentation prerequisites and updates
 - Structured PR template
 
-## Stage 2: Improve Repo Shape — Current
+## Stage 2: Improve Repo Shape — Done
 
 Goal: change structure without changing behavior.
 
@@ -317,7 +317,7 @@ Validation:
 - Server Docker build
 - Desktop and server container doctor checks
 
-## Stage 3: Polish Scripts — Pending
+## Stage 3: Polish Scripts — Current
 
 - Add `source/modules/terminal.ts`.
 - Keep presentation minimal and dependency-free.

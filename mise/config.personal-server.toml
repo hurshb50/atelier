@@ -1,0 +1,8 @@
+[bootstrap]
+dotfile_groups = ["personal"]
+
+[tasks.setup-auth]
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-auth.ts op://Personal/GitHub/token"
+
+[tasks.doctor]
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/doctor.ts personal-server"

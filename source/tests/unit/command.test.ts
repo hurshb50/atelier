@@ -1,0 +1,44 @@
+import { describe, expect, it } from "bun:test";
+
+import { runCommand } from "../../modules/command.ts";
+
+describe("runCommand", () => {
+    it("captures stdout and stderr", async () => {
+        const result = await runCommand({
+            args: ["sh", "-c", "printf out; printf err >&2"],
+        });
+
+        expect(result).toEqual({
+            exitCode: 0,
+            stderr: "err",
+            stdout: "out",
+        });
+    });
+
+    it("passes standard input", async () => {
+        const result = await runCommand({
+            args: ["cat"],
+            stdin: "hello",
+        });
+
+        expect(result.stdout).toBe("hello");
+    });
+
+    it("returns failure for a missing command", async () => {
+        const result = await runCommand({
+            args: ["atelier-command-that-does-not-exist"],
+        });
+
+        expect(result.exitCode).not.toBe(0);
+        expect(result.stderr).not.toBe("");
+    });
+
+    it("returns the exit code in interactive mode", async () => {
+        const result = await runCommand({
+            args: ["sh", "-c", "exit 7"],
+            interactive: true,
+        });
+
+        expect(result.exitCode).toBe(7);
+    });
+});
