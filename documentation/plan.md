@@ -330,7 +330,7 @@ Validation:
 - Cache GNOME schema lookups.
 - Keep tests focused on module logic.
 
-## Stage 4: Build Test Confidence — Current
+## Stage 4: Build Test Confidence — Done
 
 - Expand unit tests for modules and scripts.
 - Add Docker integration test for the server profile.
@@ -339,7 +339,7 @@ Validation:
 - Keep desktop VM checks selective.
 - Keep heavier checks manual or on demand.
 
-## Stage 5: Future Features — Pending
+## Stage 5: Future Features — Current
 
 Track details in `documentation/ideas.md` until work starts:
 

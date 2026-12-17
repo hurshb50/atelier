@@ -41,4 +41,16 @@ describe("runCommand", () => {
 
         expect(result.exitCode).toBe(7);
     });
+
+    it("passes environment overrides", async () => {
+        const result = await runCommand({
+            args: ["sh", "-c", 'printf %s "$ATELIER_TEST"'],
+            env: {
+                ...process.env,
+                ATELIER_TEST: "value",
+            },
+        });
+
+        expect(result.stdout).toBe("value");
+    });
 });

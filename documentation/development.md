@@ -35,6 +35,32 @@ docker build -t atelier --build-arg PROFILE=work-server .
 
 The container has no systemd, D-Bus, or 1Password session.
 
+## Integration
+
+Run the server Docker integration checks:
+
+```bash
+mise run test-integration
+```
+
+Covers fresh bootstrap, doctor, and idempotent bootstrap rerun.
+Run this on demand because it builds a container image.
+
+## End-to-end
+
+Run a fresh Multipass server VM check:
+
+```bash
+mise run test-end-to-end
+mise run test-end-to-end -- <ref>
+```
+
+The script launches `atelier-e2e-server`, provisions the VM, runs bootstrap, doctor, and an idempotent rerun, then removes the VM.
+It requires `multipass` and network access.
+
+Desktop VM checks stay selective and manual.
+Containers and automated VM checks cannot cover systemd, D-Bus, GNOME, interactive 1Password, or reboot behavior.
+
 ## Continuous integration
 
 Runs on pull requests and pushes to `main`.
