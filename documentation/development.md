@@ -72,7 +72,7 @@ mise run test-end-to-end -- <profile>
 
 The working tree must be clean, and the current branch must match `origin`.
 Desktop profiles use libvirt and `virt-viewer`; server profiles use Multipass.
-The script runs bootstrap, doctor, an idempotent rerun, and a reboot automatically.
+The script runs `bootstrap.sh`, doctor, an idempotent rerun, and a reboot automatically.
 It then presents a profile-specific checklist and deletes the overlay and virtual machine afterward.
 Answer `y` for pass, `n` for fail, or `s` to skip.
 

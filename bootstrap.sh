@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-REPOSITORY_URL="https://github.com/hurshb50/atelier.git"
+REPOSITORY_URL="${ATELIER_REPOSITORY_URL:-https://github.com/hurshb50/atelier.git}"
 DOTFILES_DIRECTORY="${HOME}/.dotfiles"
 
 function usage() {
@@ -31,7 +31,7 @@ function install_prerequisites() {
     fi
 
     sudo apt-get update
-    sudo apt-get install -y --no-install-recommends ca-certificates curl git
+    sudo apt-get install -y --no-install-recommends ca-certificates curl git tar
 }
 
 function install_mise() {
