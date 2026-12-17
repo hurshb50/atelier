@@ -82,6 +82,24 @@ async function ensureSshKey(): Promise<void> {
 }
 
 /**
+ * Checks whether 1Password is signed in.
+ *
+ * @returns Whether 1Password is signed in.
+ *
+ * @example
+ * const signedIn = await isOnePasswordSignedIn();
+ */
+async function isOnePasswordSignedIn(): Promise<boolean> {
+    const result = await runCommand({
+        commandArguments: ["op", "whoami"],
+    });
+
+    const signedIn = result.exitCode === 0;
+
+    return signedIn;
+}
+
+/**
  * Checks whether the SSH key item already exists.
  *
  * @param options - Item title and vault.
@@ -121,6 +139,14 @@ async function main(): Promise<void> {
     const isDesktop = profile !== "server";
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("Authentication setup");
+    const signedIn = await isOnePasswordSignedIn();
+    const signedOut = !signedIn;
+
+    if (signedOut) {
+        printSignInInstructions(isDesktop);
+        process.exit(EXIT_FAILURE);
+    }
+
     const reference = resolveReference(defaultReference);
 
     if (isDesktop) {
@@ -135,6 +161,33 @@ async function main(): Promise<void> {
     }
 
     writeManualSteps();
+}
+
+/**
+ * Prints simple 1Password sign-in instructions.
+ *
+ * @param isDesktop - Whether the active profile is desktop.
+ *
+ * @example
+ * printSignInInstructions(true);
+ */
+function printSignInInstructions(isDesktop: boolean): void {
+    writeWarning("1Password sign-in required.");
+    writeInfo("");
+
+    if (isDesktop) {
+        writeInfo("1. Open 1Password and sign in.");
+        writeInfo("2. In Settings -> Developer, enable CLI integration and SSH agent.");
+        writeInfo("3. Rerun:");
+        writeInfo("   mise run setup-authentication");
+        return;
+    }
+
+    writeInfo("1. Sign in with the 1Password CLI:");
+    writeInfo("   op account add");
+    writeInfo("   eval $(op signin)");
+    writeInfo("2. Rerun:");
+    writeInfo("   mise run setup-authentication");
 }
 
 /**
