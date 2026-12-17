@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,6 +70,41 @@ Options:
   -h, --help  Show this help.`;
 
 /**
+ * Checks whether the base image has the expected ownership and ACL.
+ *
+ * @returns Whether base image access is valid.
+ *
+ * @example
+ * const valid = await baseImageAccessValid();
+ */
+async function baseImageAccessValid(): Promise<boolean> {
+    const exists = await pathExists(BASE_IMAGE_PATH);
+    const missing = !exists;
+
+    if (missing) {
+        return false;
+    }
+
+    const statistics = await stat(BASE_IMAGE_PATH);
+    const currentUserId = process.getuid?.();
+    const ownerMatches = statistics.uid === currentUserId;
+    const ownerMismatch = !ownerMatches;
+
+    if (ownerMismatch) {
+        return false;
+    }
+
+    const aclArguments = ["getfacl", "-c", BASE_IMAGE_PATH];
+    const result = await runCommand({ commandArguments: aclArguments });
+    const succeeded = result.exitCode === 0;
+    const hasHypervisorAccess = result.stdout.includes(`user:${HYPERVISOR_USER}:rw-`);
+    const hasMask = result.stdout.includes("mask::rw-");
+    const valid = succeeded && hasHypervisorAccess && hasMask;
+
+    return valid;
+}
+
+/**
  * Builds the desktop base virtual machine with autoinstall.
  *
  * @param temporaryDirectory - Directory for cloud-init seed files.
@@ -112,8 +147,9 @@ async function buildBaseVirtualMachine(temporaryDirectory: string, publicKey: st
     }
 
     await ensureBaseVirtualMachineStopped();
-    const undefineArguments = ["virsh", "undefine", BASE_BUILDER_NAME];
-    const undefineResult = await runPrivileged(undefineArguments);
+    await ensureBaseImageAccess();
+    const undefineArguments = ["undefine", BASE_BUILDER_NAME];
+    const undefineResult = await runVirsh(undefineArguments);
     ensureCommandSuccess(undefineResult, "virsh undefine");
     const imageExists = await pathExists(BASE_IMAGE_PATH);
     const imageMissing = !imageExists;
@@ -130,9 +166,8 @@ async function buildBaseVirtualMachine(temporaryDirectory: string, publicKey: st
  * await cleanupBuilderDomain();
  */
 async function cleanupBuilderDomain(): Promise<void> {
-    await validatePrivileges();
-    const domainArguments = ["virsh", "dominfo", BASE_BUILDER_NAME];
-    const info = await runPrivileged(domainArguments);
+    const domainArguments = ["dominfo", BASE_BUILDER_NAME];
+    const info = await runVirsh(domainArguments);
     const exists = info.exitCode === 0;
     const missing = !exists;
 
@@ -140,10 +175,33 @@ async function cleanupBuilderDomain(): Promise<void> {
         return;
     }
 
-    const destroyArguments = ["virsh", "destroy", BASE_BUILDER_NAME];
-    await runPrivileged(destroyArguments);
-    const undefineArguments = ["virsh", "undefine", BASE_BUILDER_NAME];
-    await runPrivileged(undefineArguments);
+    const destroyArguments = ["destroy", BASE_BUILDER_NAME];
+    await runVirsh(destroyArguments);
+    const undefineArguments = ["undefine", BASE_BUILDER_NAME];
+    await runVirsh(undefineArguments);
+}
+
+/**
+ * Ensures the base image is owned by the current user and readable by the hypervisor.
+ *
+ * @example
+ * await ensureBaseImageAccess();
+ */
+async function ensureBaseImageAccess(): Promise<void> {
+    const valid = await baseImageAccessValid();
+
+    if (valid) {
+        return;
+    }
+
+    writeInfo("Updating base image permissions...");
+    await validatePrivileges();
+    const user = userInfo();
+    const username = user.username;
+    const ownership = `${username}:${username}`;
+    const chownArguments = ["chown", ownership, BASE_IMAGE_PATH];
+    await runPrivilegedOrExit(chownArguments);
+    await grantHypervisorAccess(BASE_IMAGE_PATH, "rw-", null);
 }
 
 /**
@@ -160,12 +218,14 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
     const keepExisting = baseExists && !force;
 
     if (keepExisting) {
+        await ensureBaseImageAccess();
         writeInfo(`Using existing desktop base image: ${BASE_IMAGE_PATH}`);
 
         return;
     }
 
     await cleanupBuilderDomain();
+    await validatePrivileges();
     await prepareHypervisorAccess();
     await ensureDesktopImage();
     const shouldRemove = force && baseExists;
@@ -202,7 +262,6 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
  * await ensureBaseVirtualMachineStopped();
  */
 async function ensureBaseVirtualMachineStopped(): Promise<void> {
-    await validatePrivileges();
     const state = await readBaseDomainState();
     const stopped = state === "shut off";
 
@@ -645,8 +704,8 @@ function privilegedArguments(commandArguments: Array<string>): Array<string> {
  * const state = await readBaseDomainState();
  */
 async function readBaseDomainState(): Promise<string> {
-    const stateArguments = ["virsh", "domstate", BASE_BUILDER_NAME];
-    const stateResult = await runPrivileged(stateArguments);
+    const stateArguments = ["domstate", BASE_BUILDER_NAME];
+    const stateResult = await runVirsh(stateArguments);
     ensureCommandSuccess(stateResult, "virsh domstate");
     const state = stateResult.stdout.trim();
 
@@ -740,6 +799,43 @@ async function runSetup(): Promise<void> {
 }
 
 /**
+ * Runs a virsh command, falling back to sudo when needed.
+ *
+ * @param commandArguments - Arguments for virsh.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await runVirsh(["domstate", "atelier-base-builder"]);
+ */
+async function runVirsh(commandArguments: Array<string>): Promise<CommandResult> {
+    const argumentsList = ["virsh", ...commandArguments];
+    const directResult = await runCommand({ commandArguments: argumentsList });
+    const succeeded = directResult.exitCode === 0;
+
+    if (succeeded) {
+        return directResult;
+    }
+
+    const errorOutput = `${directResult.stderr}\n${directResult.stdout}`;
+
+    const permissionError =
+        errorOutput.includes("Permission denied") ||
+        errorOutput.includes("Failed to connect") ||
+        errorOutput.includes("authentication unavailable");
+
+    const directOnly = !permissionError;
+
+    if (directOnly) {
+        return directResult;
+    }
+
+    writeInfo("Administrator access is required for libvirt.");
+    await validatePrivileges();
+    return runPrivileged(argumentsList);
+}
+
+/**
  * Prompts for and caches sudo credentials.
  *
  * @example
@@ -767,8 +863,8 @@ async function validatePrivileges(): Promise<void> {
  * const address = await virtualMachineAddress();
  */
 async function virtualMachineAddress(): Promise<null | string> {
-    const addressArguments = ["virsh", "domifaddr", BASE_BUILDER_NAME, "--source", "lease"];
-    const result = await runPrivileged(addressArguments);
+    const addressArguments = ["domifaddr", BASE_BUILDER_NAME, "--source", "lease"];
+    const result = await runVirsh(addressArguments);
     const failed = result.exitCode !== 0;
 
     if (failed) {
