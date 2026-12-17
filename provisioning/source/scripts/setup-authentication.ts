@@ -184,8 +184,7 @@ function printSignInInstructions(isDesktop: boolean): void {
     }
 
     writeInfo("1. Sign in with the 1Password CLI:");
-    writeInfo("   op account add");
-    writeInfo("   eval $(op signin)");
+    writeInfo("   eval $(op account add --signin)");
     writeInfo("2. Rerun:");
     writeInfo("   mise run setup-authentication");
 }

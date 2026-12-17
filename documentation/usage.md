@@ -26,15 +26,18 @@ Enable system authentication and keep 1Password in the system tray.
 
 ### Server
 
-Sign in with the command-line interface:
+First-time sign-in:
 
 ```bash
-op account add --address my.1password.com --email you@example.com
-eval $(op signin)
+eval $(op account add --signin)
 op vault list
 ```
 
-Use your account's sign-in address.
+Later sign-ins:
+
+```bash
+eval $(op signin)
+```
 
 For non-interactive use, set `OP_SERVICE_ACCOUNT_TOKEN`.
 

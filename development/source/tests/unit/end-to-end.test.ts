@@ -47,6 +47,8 @@ describe("end-to-end helpers", () => {
         expect(combined).toContain("Profile is saved");
         expect(combined).toContain("setup-authentication");
         expect(combined).toContain("local keys");
+        expect(combined).toContain("ssh-keygen");
+        expect(combined).toContain("localhost echo ok");
         expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
@@ -57,7 +59,7 @@ describe("end-to-end helpers", () => {
         const server = instructionsFor("server").join("\n");
         expect(desktop).toContain("Sign in to the 1Password app");
         expect(desktop).toContain("SSH agent");
-        expect(server).toContain("op account add");
+        expect(server).toContain("op account add --signin");
         expect(server).toContain("op vault list");
     });
 
@@ -77,11 +79,11 @@ describe("end-to-end helpers", () => {
         const overlayPath = join("virtual-machines", "overlay&test.qcow2");
 
         const configuration = buildDesktopDomainConfiguration({
-            name: "atelier-e2e-desktop",
+            name: "atelier-end-to-end-desktop",
             overlayPath,
         });
 
-        expect(configuration).toContain("<name>atelier-e2e-desktop</name>");
+        expect(configuration).toContain("<name>atelier-end-to-end-desktop</name>");
         expect(configuration).toContain('<source file="virtual-machines/overlay&amp;test.qcow2"/>');
         expect(configuration).toContain('<source network="default"/>');
         expect(configuration).toContain('<graphics type="spice"');

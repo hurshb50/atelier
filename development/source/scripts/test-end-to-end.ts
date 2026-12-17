@@ -31,7 +31,7 @@ const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
 const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
 const MULTIPASS_IMAGE = "26.04";
-const VIRTUAL_MACHINE_PREFIX = "atelier-e2e-";
+const VIRTUAL_MACHINE_PREFIX = "atelier-end-to-end-";
 const LIBVIRT_CONNECTION = "qemu:///system";
 const DESKTOP_SSH_USER = "tester";
 const HOME_DIRECTORY = homedir();
@@ -134,7 +134,7 @@ async function bootstrapDesktop(address: string, profile: string, branch: string
  * @throws {Error} When bootstrap fails.
  *
  * @example
- * const output = await bootstrapServer("atelier-e2e-server", "server", "main");
+ * const output = await bootstrapServer("atelier-end-to-end-server", "server", "main");
  */
 async function bootstrapServer(name: string, profile: string, branch: string): Promise<string> {
     const source = buildBootstrapSource(branch);
@@ -201,7 +201,7 @@ function checkIdempotence(output: string): void {
  * @param name - Domain name.
  *
  * @example
- * await cleanupDesktopDomain("atelier-e2e-desktop");
+ * await cleanupDesktopDomain("atelier-end-to-end-desktop");
  */
 async function cleanupDesktopDomain(name: string): Promise<void> {
     const exists = await desktopDomainExists(name);
@@ -222,7 +222,7 @@ async function cleanupDesktopDomain(name: string): Promise<void> {
  * @param name - Virtual machine name.
  *
  * @example
- * await cleanupMultipassVirtualMachine("atelier-e2e-server");
+ * await cleanupMultipassVirtualMachine("atelier-end-to-end-server");
  */
 async function cleanupMultipassVirtualMachine(name: string): Promise<void> {
     const exists = await virtualMachineExists(name);
@@ -288,7 +288,7 @@ async function createDesktopOverlay(overlayPath: string): Promise<void> {
  * @returns Whether the domain exists.
  *
  * @example
- * const exists = await desktopDomainExists("atelier-e2e-desktop");
+ * const exists = await desktopDomainExists("atelier-end-to-end-desktop");
  */
 async function desktopDomainExists(name: string): Promise<boolean> {
     const result = await runVirsh(["dominfo", name]);
@@ -303,7 +303,7 @@ async function desktopDomainExists(name: string): Promise<boolean> {
  * @param name - Domain name.
  *
  * @example
- * await ensureDesktopDomainAbsent("atelier-e2e-desktop");
+ * await ensureDesktopDomainAbsent("atelier-end-to-end-desktop");
  */
 async function ensureDesktopDomainAbsent(name: string): Promise<void> {
     const exists = await desktopDomainExists(name);
@@ -378,7 +378,7 @@ async function ensureHostTools(profile: string): Promise<void> {
  * @param name - Virtual machine name.
  *
  * @example
- * await ensureMultipassVirtualMachineAbsent("atelier-e2e-server");
+ * await ensureMultipassVirtualMachineAbsent("atelier-end-to-end-server");
  */
 async function ensureMultipassVirtualMachineAbsent(name: string): Promise<void> {
     const exists = await virtualMachineExists(name);
@@ -436,7 +436,7 @@ async function executeDesktopSsh(address: string, command: string): Promise<Comm
  * @returns Command result.
  *
  * @example
- * const result = await executeMultipass("atelier-e2e-server", "mise --version");
+ * const result = await executeMultipass("atelier-end-to-end-server", "mise --version");
  */
 async function executeMultipass(name: string, command: string): Promise<CommandResult> {
     return runMultipass(["exec", name, "--", "bash", "-lc", command]);
@@ -490,7 +490,7 @@ async function getDesktopBootId(address: string): Promise<string> {
  * @throws {Error} When reading the boot identifier fails.
  *
  * @example
- * const bootId = await getServerBootId("atelier-e2e-server");
+ * const bootId = await getServerBootId("atelier-end-to-end-server");
  */
 async function getServerBootId(name: string): Promise<string> {
     const result = await executeMultipass(name, BOOT_ID_COMMAND);
@@ -527,7 +527,7 @@ function handleTerminate(): void {
  * @throws {Error} When launch fails.
  *
  * @example
- * await launchMultipassVirtualMachine("atelier-e2e-server");
+ * await launchMultipassVirtualMachine("atelier-end-to-end-server");
  */
 async function launchMultipassVirtualMachine(name: string): Promise<void> {
     writeInfo(`Launching ${name}...`);
@@ -555,7 +555,7 @@ async function launchMultipassVirtualMachine(name: string): Promise<void> {
  * @param name - Domain name.
  *
  * @example
- * launchViewer("atelier-e2e-desktop");
+ * launchViewer("atelier-end-to-end-desktop");
  */
 function launchViewer(name: string): void {
     const command = `virt-viewer --connect ${LIBVIRT_CONNECTION} ${name}`;
@@ -621,12 +621,12 @@ async function main(): Promise<void> {
  * @throws {Error} When preparation fails.
  *
  * @example
- * const address = await prepareDesktopVirtualMachine("atelier-e2e-desktop");
+ * const address = await prepareDesktopVirtualMachine("atelier-end-to-end-desktop");
  */
 async function prepareDesktopVirtualMachine(name: string): Promise<string> {
     writeInfo("Preparing desktop virtual machine...");
     const temporaryParent = tmpdir();
-    const temporaryPrefix = join(temporaryParent, "atelier-e2e-");
+    const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
     const directory = await mkdtemp(temporaryPrefix);
     temporaryDirectory = directory;
     await chmod(directory, TEMPORARY_DIRECTORY_PERMISSIONS);
@@ -725,7 +725,7 @@ async function provisionDesktop(address: string): Promise<void> {
  * @throws {Error} When provisioning fails.
  *
  * @example
- * await provisionServer("atelier-e2e-server");
+ * await provisionServer("atelier-end-to-end-server");
  */
 async function provisionServer(name: string): Promise<void> {
     writeInfo("Installing prerequisites and mise...");
@@ -892,7 +892,7 @@ async function rebootDesktop(address: string): Promise<void> {
  * @throws {Error} When reboot confirmation times out.
  *
  * @example
- * await rebootServer("atelier-e2e-server");
+ * await rebootServer("atelier-end-to-end-server");
  */
 async function rebootServer(name: string): Promise<void> {
     writeInfo("Rebooting server virtual machine...");
@@ -927,7 +927,7 @@ async function removeTemporaryArtifacts(): Promise<void> {
  * @param target - SSH address or virtual machine name.
  *
  * @example
- * reportConnection("server", "atelier-e2e-server");
+ * reportConnection("server", "atelier-end-to-end-server");
  */
 function reportConnection(profile: string, target: string): void {
     const desktop = isDesktopProfile(profile);
@@ -1065,7 +1065,7 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
  * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runServerDoctor("atelier-e2e-server");
+ * await runServerDoctor("atelier-end-to-end-server");
  */
 async function runServerDoctor(name: string): Promise<void> {
     writeInfo("Running doctor...");
@@ -1224,7 +1224,7 @@ async function verifyRepositoryState(): Promise<string> {
  * @returns IPv4 address, or null when not available.
  *
  * @example
- * const address = await virtualMachineAddress("atelier-e2e-desktop");
+ * const address = await virtualMachineAddress("atelier-end-to-end-desktop");
  */
 async function virtualMachineAddress(name: string): Promise<null | string> {
     const result = await runVirsh(["domifaddr", name, "--source", "lease"]);
@@ -1245,7 +1245,7 @@ async function virtualMachineAddress(name: string): Promise<null | string> {
  * @returns Whether the virtual machine exists.
  *
  * @example
- * const exists = await virtualMachineExists("atelier-e2e-server");
+ * const exists = await virtualMachineExists("atelier-end-to-end-server");
  */
 async function virtualMachineExists(name: string): Promise<boolean> {
     const result = await runMultipass(["info", name]);
@@ -1299,7 +1299,7 @@ async function waitForDesktopBootChange(address: string, previousBootId: string,
  * @throws {Error} When SSH access times out.
  *
  * @example
- * const address = await waitForDesktopSsh("atelier-e2e-desktop");
+ * const address = await waitForDesktopSsh("atelier-end-to-end-desktop");
  */
 async function waitForDesktopSsh(name: string, attempt = 0): Promise<string> {
     const address = await virtualMachineAddress(name);
@@ -1330,7 +1330,7 @@ async function waitForDesktopSsh(name: string, attempt = 0): Promise<string> {
  * @throws {Error} When reboot confirmation times out.
  *
  * @example
- * await waitForServerBootChange("atelier-e2e-server", "boot-id");
+ * await waitForServerBootChange("atelier-end-to-end-server", "boot-id");
  */
 async function waitForServerBootChange(name: string, previousBootId: string, attempt = 0): Promise<void> {
     const result = await executeMultipass(name, BOOT_ID_COMMAND);
