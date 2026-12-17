@@ -31,8 +31,10 @@ const SEED_PERMISSIONS = 0o644;
 const DEVELOPMENT_URL = new URL("../../", import.meta.url);
 const DEVELOPMENT_DIRECTORY = fileURLToPath(DEVELOPMENT_URL);
 const HOME_DIRECTORY = homedir();
-const VIRTUAL_MACHINE_DIRECTORY = join(HOME_DIRECTORY, ".local/share/atelier/virtual-machines");
+const VIRTUAL_MACHINE_DIRECTORY = "/var/lib/libvirt/images/atelier";
 const BASE_IMAGE_PATH = join(VIRTUAL_MACHINE_DIRECTORY, "ubuntu-26.04-desktop.qcow2");
+const LEGACY_VIRTUAL_MACHINE_DIRECTORY = join(HOME_DIRECTORY, ".local/share/atelier/virtual-machines");
+const LEGACY_BASE_IMAGE_PATH = join(LEGACY_VIRTUAL_MACHINE_DIRECTORY, "ubuntu-26.04-desktop.qcow2");
 const SSH_KEY_DIRECTORY = join(HOME_DIRECTORY, ".config/atelier/virtual-machines");
 const SSH_KEY_PATH = join(SSH_KEY_DIRECTORY, "test-key");
 const SSH_PUBLIC_KEY_PATH = `${SSH_KEY_PATH}.pub`;
@@ -214,6 +216,7 @@ async function ensureBaseImageAccess(): Promise<void> {
  * await ensureBaseVirtualMachine("ssh-ed25519 AAAA", false);
  */
 async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Promise<void> {
+    await migrateLegacyBaseImage();
     const baseExists = await pathExists(BASE_IMAGE_PATH);
     const keepExisting = baseExists && !force;
 
@@ -483,6 +486,30 @@ async function ensureSshKey(): Promise<string> {
 }
 
 /**
+ * Ensures the libvirt image directory exists and is owned by the current user.
+ *
+ * @example
+ * await ensureVirtualMachineDirectory();
+ */
+async function ensureVirtualMachineDirectory(): Promise<void> {
+    const ready = await virtualMachineDirectoryReady();
+
+    if (ready) {
+        return;
+    }
+
+    writeInfo("Preparing libvirt image directory...");
+    await validatePrivileges();
+    const user = userInfo();
+    const username = user.username;
+    const ownership = `${username}:${username}`;
+    const mkdirArguments = ["mkdir", "-p", VIRTUAL_MACHINE_DIRECTORY];
+    await runPrivilegedOrExit(mkdirArguments);
+    const chownArguments = ["chown", ownership, VIRTUAL_MACHINE_DIRECTORY];
+    await runPrivilegedOrExit(chownArguments);
+}
+
+/**
  * Converts an unknown thrown value to text.
  *
  * @param error - Thrown value.
@@ -633,20 +660,44 @@ async function main(): Promise<void> {
 }
 
 /**
+ * Moves a base image from the legacy home directory.
+ *
+ * @example
+ * await migrateLegacyBaseImage();
+ */
+async function migrateLegacyBaseImage(): Promise<void> {
+    const legacyExists = await pathExists(LEGACY_BASE_IMAGE_PATH);
+    const legacyMissing = !legacyExists;
+
+    if (legacyMissing) {
+        return;
+    }
+
+    const baseExists = await pathExists(BASE_IMAGE_PATH);
+
+    if (baseExists) {
+        return;
+    }
+
+    writeInfo("Moving existing desktop base image...");
+    await ensureVirtualMachineDirectory();
+    await validatePrivileges();
+    const moveArguments = ["mv", LEGACY_BASE_IMAGE_PATH, BASE_IMAGE_PATH];
+    await runPrivilegedOrExit(moveArguments);
+}
+
+/**
  * Allows the hypervisor user to read images and access the base image directory.
  *
  * @example
  * await prepareHypervisorAccess();
  */
 async function prepareHypervisorAccess(): Promise<void> {
-    await mkdir(VIRTUAL_MACHINE_DIRECTORY, { recursive: true });
+    await ensureVirtualMachineDirectory();
     await mkdir(IMAGE_CACHE_DIRECTORY, { recursive: true });
 
     const traversalDirectories = [
         HOME_DIRECTORY,
-        join(HOME_DIRECTORY, ".local"),
-        join(HOME_DIRECTORY, ".local/share"),
-        join(HOME_DIRECTORY, ".local/share/atelier"),
         join(HOME_DIRECTORY, ".cache"),
         join(HOME_DIRECTORY, ".cache/atelier"),
     ];
@@ -871,6 +922,29 @@ async function virtualMachineAddress(): Promise<null | string> {
     }
 
     return parseVirtualMachineAddress(result.stdout);
+}
+
+/**
+ * Checks whether the libvirt image directory is ready.
+ *
+ * @returns Whether the directory exists and is owned by the current user.
+ *
+ * @example
+ * const ready = await virtualMachineDirectoryReady();
+ */
+async function virtualMachineDirectoryReady(): Promise<boolean> {
+    const exists = await pathExists(VIRTUAL_MACHINE_DIRECTORY);
+    const missing = !exists;
+
+    if (missing) {
+        return false;
+    }
+
+    const statistics = await stat(VIRTUAL_MACHINE_DIRECTORY);
+    const currentUserId = process.getuid?.();
+    const ownerMatches = statistics.uid === currentUserId;
+
+    return ownerMatches;
 }
 
 /**
