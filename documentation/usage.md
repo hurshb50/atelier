@@ -5,14 +5,19 @@ Use exactly one profile per machine.
 ## Bootstrap
 
 ```bash
-mise -E work-desktop bootstrap \
+mise -E desktop bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --force-dotfiles \
+  --save-env \
   --yes
 ```
 
-Replace `work-desktop` with your profile.
+Replace `desktop` with your profile.
+
+`--save-env` stores the profile in `~/.config/mise/miserc.local.toml`.
+Later commands select it without `MISE_ENV` or `-E`.
+An explicit `-E` still overrides it.
 
 ## After bootstrap
 
@@ -20,7 +25,8 @@ Replace `work-desktop` with your profile.
 
 Sign in to the 1Password app.
 
-In Settings → Developer, enable "Integrate with 1Password CLI" and set up the SSH agent.
+In Settings → Developer, enable "Integrate with 1Password CLI" and the SSH agent.
+Enable system authentication and keep 1Password in the system tray.
 
 ### Server
 
@@ -40,25 +46,46 @@ Sessions expire after 30 minutes of inactivity.
 
 Run the authentication tasks in the same shell.
 
+## SSH
+
+Desktop SSH keys live in 1Password.
+The 1Password SSH agent signs requests.
+The tracked `~/.ssh/config` routes `Host *` to the agent.
+
+GitHub uses `gh`, not SSH.
+The server profile uses local keys.
+
+Create a new key:
+
+```bash
+cd ~/.dotfiles
+mise run setup-ssh-key
+```
+
+The key is Ed25519 and titled `atelier-<hostname>`.
+Pass a title with `-- TITLE`.
+Set `SSH_KEY_VAULT` to override the `Personal` vault.
+Add the public key to target hosts.
+
 ## Tasks
 
 Run tasks from the checkout:
 
 ```bash
 cd ~/.dotfiles
-MISE_ENV=<profile> mise run setup-authentication
-MISE_ENV=work-desktop mise run setup-jira
+mise run setup-authentication
+mise run setup-ssh-key
 ```
 
-`setup-jira` is work-only.
-
+`setup-ssh-key` is desktop-only.
+Set `MISE_ENV=<profile>` to override the saved profile.
 Show task help with `mise run <task> -- --help`.
 
 ## Checks
 
 ```bash
 cd ~/.dotfiles
-MISE_ENV=<profile> mise run doctor
+mise run doctor
 ```
 
 ## Daily use
@@ -66,7 +93,7 @@ MISE_ENV=<profile> mise run doctor
 ```bash
 cd ~/.dotfiles
 git pull
-MISE_ENV=<profile> mise dot apply
+mise dot apply
 ```
 
 ## Update
@@ -74,7 +101,7 @@ MISE_ENV=<profile> mise dot apply
 Commit and push, then rerun bootstrap:
 
 ```bash
-mise -E work-desktop bootstrap \
+mise bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --update \
@@ -82,11 +109,11 @@ mise -E work-desktop bootstrap \
   --yes
 ```
 
-Switching profiles on one machine needs `--prune-dotfiles`.
+Switching profiles needs `-E <profile> --save-env --prune-dotfiles`.
 
 ## Troubleshooting
 
 - Existing files: add `--force-dotfiles`.
-- Profile conflicts: pass `-E`.
+- Profile conflicts: pass `-E <profile>`.
 - Authentication tasks require 1Password.
-- Work desktop SSH hosts require `gcloud`.
+- Desktop SSH requires the 1Password SSH agent.

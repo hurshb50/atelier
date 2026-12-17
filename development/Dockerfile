@@ -28,7 +28,7 @@ RUN git -C ${HOME}/atelier init -q \
     && git -C ${HOME}/atelier add -A \
     && git -C ${HOME}/atelier -c user.name=tester -c user.email=tester@example.com commit -qm "Local source"
 
-ARG PROFILE=work-desktop
+ARG PROFILE=server
 
 RUN MISE_GITHUB_ATTESTATIONS=false \
     MISE_SLSA=false \

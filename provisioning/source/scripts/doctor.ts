@@ -14,9 +14,9 @@ import { writeError, writeInfo, writeStatus, writeUsage } from "../modules/termi
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
 const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
-const PROFILES: Array<string> = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
+const PROFILES: Array<string> = ["desktop", "server"];
 const COMMANDS = ["docker", "git", "mise", "op"];
-const DESKTOP_PROFILES = new Set<string>(["personal-desktop", "work-desktop"]);
+const DESKTOP_PROFILES = new Set<string>(["desktop"]);
 
 const USAGE = `Usage: doctor <profile>
 
@@ -36,7 +36,7 @@ Options:
  * @returns Paths that must not exist.
  *
  * @example
- * const paths = absentFor({ home: "/home/me", profile: "work-server" });
+ * const paths = absentFor({ home: "/home/me", profile: "server" });
  */
 function absentFor(context: ProfileContext): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
@@ -325,7 +325,7 @@ function countStatuses(results: Array<CheckResult>): StatusCounts {
  * @returns Required file paths.
  *
  * @example
- * const paths = filesFor({ home: "/home/me", profile: "work-desktop" });
+ * const paths = filesFor({ home: "/home/me", profile: "desktop" });
  */
 function filesFor(context: ProfileContext): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
@@ -345,7 +345,7 @@ function filesFor(context: ProfileContext): Array<string> {
  * @returns Required font paths.
  *
  * @example
- * const paths = fontsFor({ home: "/home/me", profile: "work-desktop" });
+ * const paths = fontsFor({ home: "/home/me", profile: "desktop" });
  */
 function fontsFor(context: ProfileContext): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
@@ -465,7 +465,7 @@ async function readPrefix(path: string): Promise<string> {
  * @returns Valid profile name.
  *
  * @example
- * const profile = readProfile(["work-server"]);
+ * const profile = readProfile(["server"]);
  */
 function readProfile(commandArguments: Array<string>): string {
     const [profile = ""] = commandArguments;

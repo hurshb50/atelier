@@ -14,7 +14,7 @@ const UNKNOWN_ACTION = "unknown";
  * @returns Check results for declared resources.
  *
  * @example
- * const results = await checkBootstrap({ profile: "work-server", repositoryRoot: "/repository" });
+ * const results = await checkBootstrap({ profile: "server", repositoryRoot: "/repository" });
  */
 async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>> {
     const result = await runMise(options, ["bootstrap", "status", "--json"]);
@@ -62,7 +62,7 @@ async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>>
  * @returns Check result.
  *
  * @example
- * const result = await checkDotfiles({ profile: "work-desktop", repositoryRoot: "/repository" });
+ * const result = await checkDotfiles({ profile: "desktop", repositoryRoot: "/repository" });
  */
 async function checkDotfiles(options: MiseOptions): Promise<CheckResult> {
     const result = await runMise(options, ["dot", "status", "--json"]);

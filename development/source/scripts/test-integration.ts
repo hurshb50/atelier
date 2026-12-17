@@ -24,7 +24,7 @@ const REPOSITORY_URL = new URL("../../../", import.meta.url);
 const REPOSITORY_ROOT = fileURLToPath(REPOSITORY_URL);
 const MULTIPASS_IMAGE = "26.04";
 const VIRTUAL_MACHINE_PREFIX = "atelier-integration-";
-const PROFILES = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
+const PROFILES = ["desktop", "server"];
 
 const IDEMPOTENCE_MARKERS = [
     "already installed",
@@ -43,7 +43,7 @@ const USAGE = `Usage: test-integration <command> [profile]
 Run integration checks using the local working tree.
 
 Commands:
-  container                 Run the Docker check for work-server.
+  container                 Run the Docker check for the server profile.
   virtual-machine <profile>  Run a fresh Multipass check for a profile.
 
 Arguments:
@@ -66,7 +66,7 @@ let temporaryDirectory: null | string = null;
  * @throws {Error} When bootstrap fails.
  *
  * @example
- * const output = await bootstrapVirtualMachine("atelier-integration-work-server", "work-server");
+ * const output = await bootstrapVirtualMachine("atelier-integration-server", "server");
  */
 async function bootstrapVirtualMachine(name: string, profile: string): Promise<string> {
     const command = `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "$HOME/atelier" --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
@@ -105,7 +105,7 @@ function checkIdempotence(output: string): void {
  * @throws {Error} When archiving, transferring, or extracting fails.
  *
  * @example
- * await copyWorkingTree("atelier-integration-work-server");
+ * await copyWorkingTree("atelier-integration-server");
  */
 async function copyWorkingTree(name: string): Promise<void> {
     writeInfo("Copying the working tree...");
@@ -150,7 +150,7 @@ async function copyWorkingTree(name: string): Promise<void> {
  * @param name - Virtual machine name.
  *
  * @example
- * await deleteVirtualMachine("atelier-integration-work-server");
+ * await deleteVirtualMachine("atelier-integration-server");
  */
 async function deleteVirtualMachine(name: string): Promise<void> {
     const exists = await virtualMachineExists(name);
@@ -225,7 +225,7 @@ function ensureSuccess(result: CommandResult, label: string): void {
  * @param name - Virtual machine name.
  *
  * @example
- * await ensureVirtualMachineAbsent("atelier-integration-work-server");
+ * await ensureVirtualMachineAbsent("atelier-integration-server");
  */
 async function ensureVirtualMachineAbsent(name: string): Promise<void> {
     const exists = await virtualMachineExists(name);
@@ -246,7 +246,7 @@ async function ensureVirtualMachineAbsent(name: string): Promise<void> {
  * @returns Command result.
  *
  * @example
- * const result = await executeVirtualMachine("atelier-integration-work-server", "mise --version");
+ * const result = await executeVirtualMachine("atelier-integration-server", "mise --version");
  */
 async function executeVirtualMachine(name: string, command: string): Promise<CommandResult> {
     return runMultipass(["exec", name, "--", "bash", "-lc", command]);
@@ -299,7 +299,7 @@ function handleTerminate(): void {
  * @throws {Error} When launch fails.
  *
  * @example
- * await launchVirtualMachine("atelier-integration-work-server");
+ * await launchVirtualMachine("atelier-integration-server");
  */
 async function launchVirtualMachine(name: string): Promise<void> {
     writeInfo(`Launching ${name}...`);
@@ -375,7 +375,7 @@ async function main(): Promise<void> {
  * @throws {Error} When provisioning fails.
  *
  * @example
- * await provisionVirtualMachine("atelier-integration-work-server");
+ * await provisionVirtualMachine("atelier-integration-server");
  */
 async function provisionVirtualMachine(name: string): Promise<void> {
     writeInfo("Installing prerequisites and mise...");
@@ -395,7 +395,7 @@ async function provisionVirtualMachine(name: string): Promise<void> {
  * @returns Valid profile name.
  *
  * @example
- * const profile = readProfile(["work-server"]);
+ * const profile = readProfile(["server"]);
  */
 function readProfile(commandArguments: Array<string>): string {
     const [profile = "", ...remaining] = commandArguments;
@@ -472,7 +472,7 @@ async function runContainerCheck(): Promise<void> {
  * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runDoctor("atelier-integration-work-server", "work-server");
+ * await runDoctor("atelier-integration-server", "server");
  */
 async function runDoctor(name: string, profile: string): Promise<void> {
     writeInfo("Running doctor...");
@@ -513,7 +513,7 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  * @param profile - Active profile.
  *
  * @example
- * await runVirtualMachineCommand("work-server");
+ * await runVirtualMachineCommand("server");
  */
 async function runVirtualMachineCommand(profile: string): Promise<void> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
@@ -579,7 +579,7 @@ async function stopVirtualMachine(signal: NodeJS.Signals): Promise<void> {
  * @returns Whether the virtual machine exists.
  *
  * @example
- * const exists = await virtualMachineExists("atelier-integration-work-server");
+ * const exists = await virtualMachineExists("atelier-integration-server");
  */
 async function virtualMachineExists(name: string): Promise<boolean> {
     const result = await runMultipass(["info", name]);

@@ -166,7 +166,7 @@ async function withMiseStub<T>(options: StubOptions, run: () => Promise<T>): Pro
 }
 
 const OPTIONS = {
-    profile: "work-server",
+    profile: "server",
     repositoryRoot: "/repository",
 };
 

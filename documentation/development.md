@@ -39,7 +39,7 @@ docker run --rm -it atelier
 Choose a profile:
 
 ```bash
-docker build -f development/Dockerfile -t atelier --build-arg PROFILE=work-server .
+docker build -f development/Dockerfile -t atelier --build-arg PROFILE=server .
 ```
 
 The container has no systemd, D-Bus, or 1Password session.
@@ -54,7 +54,7 @@ mise run test-integration -- container
 mise run test-integration -- virtual-machine <profile>
 ```
 
-`container` checks `work-server` in Docker.
+`container` checks `server` in Docker.
 `virtual-machine` checks one profile in Multipass.
 Both use the local working tree.
 

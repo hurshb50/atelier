@@ -17,10 +17,9 @@ mise/config.toml               Common configuration
 mise/desktop.toml              Shared desktop configuration
 mise/config.<profile>.toml     Profile configuration
 provisioning/dotfiles/common/  Shared dotfiles
-provisioning/dotfiles/<layer>/ Shared dotfile layers
-provisioning/dotfiles/<profile>/ Profile dotfile differences
+provisioning/dotfiles/desktop/ Desktop dotfiles
 provisioning/policies/common/  Shared policies
-provisioning/policies/<profile>/ Profile policies
+provisioning/policies/desktop/ Desktop policies
 provisioning/source/scripts/  Provisioning scripts
 provisioning/source/modules/  Provisioning helpers
 development/mise/config.toml  Development tasks
@@ -34,12 +33,11 @@ documentation/                 Guides
 
 ## Rules
 
-- Use one profile per machine: `work-desktop`, `work-server`, `personal-desktop`, `personal-server`.
+- Use one profile per machine: `desktop`, `server`.
 - Never combine profiles.
 - Shared dotfiles: `provisioning/dotfiles/common`.
-- Shared layers: `provisioning/dotfiles/desktop`, `work`, `personal`.
-- Profile dotfiles: `provisioning/dotfiles/<profile>` for differences.
-- Policies: `provisioning/policies/common` and `provisioning/policies/<profile>`.
+- Desktop dotfiles: `provisioning/dotfiles/desktop`.
+- Policies: `provisioning/policies/common` and `provisioning/policies/desktop`.
 - Provisioning scripts: `provisioning/source/scripts`.
 - Provisioning helpers: `provisioning/source/modules`.
 - Development tasks: `development/mise/config.toml`.
@@ -68,10 +66,8 @@ mise -C development run format-check
 mise -C development run lint-check
 mise -C development run type-check
 mise -C development run test-unit
-MISE_ENV=work-desktop mise config ls
-MISE_ENV=work-server mise config ls
-MISE_ENV=personal-desktop mise config ls
-MISE_ENV=personal-server mise config ls
+MISE_ENV=desktop mise config ls
+MISE_ENV=server mise config ls
 ```
 
 ```bash

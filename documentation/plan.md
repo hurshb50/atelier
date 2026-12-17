@@ -29,7 +29,7 @@ There is no application code.
 
 Stages 1 through 8 are complete and merged.
 
-Stage 9 is pending.
+Stage 9 has no pending features.
 
 Repository layout today:
 
@@ -43,14 +43,9 @@ provisioning/
   dotfiles/
     common/
     desktop/
-    work/
-    personal/
-    work-desktop/
-    personal-desktop/
   policies/
     common/
-    work-desktop/
-    personal-desktop/
+    desktop/
   source/
     scripts/
     modules/
@@ -93,11 +88,12 @@ Change them only with a deliberate plan update.
 - Keep mise bootstrap and mise dotfiles.
 - Do not add Ansible, Nix, or Chezmoi.
 - Keep one profile per machine:
-  - `work-desktop`
-  - `work-server`
-  - `personal-desktop`
-  - `personal-server`
+  - `desktop`
+  - `server`
 - Never combine profiles.
+- Do not support work profiles.
+- Persist the active profile with mise `--save-env`.
+- Desktop SSH keys live in 1Password; GitHub uses `gh`.
 - Keep 1Password apt source cleanup. It is intentional.
 - Never commit secrets.
 
@@ -180,10 +176,7 @@ Group by deployment scope, not by tool.
 Layers under `provisioning/dotfiles/`:
 
 - `common/`: all profiles
-- `desktop/`: desktop profiles
-- `work/`: work profiles
-- `personal/`: personal profiles
-- `<profile>/`: profile differences only
+- `desktop/`: desktop profile
 
 Rules:
 
@@ -192,22 +185,16 @@ Rules:
 - Do not create `server/` until shared server files exist.
 - Profile dotfile groups are compositions.
 
-Expected compositions after Stage 2:
+Expected compositions:
 
-- `work-desktop`: `desktop`, `work`, `work-desktop`
-- `work-server`: `work`
-- `personal-desktop`: `desktop`, `personal`, `personal-desktop`
-- `personal-server`: `personal`
+- `desktop`: `desktop`
+- `server`: no optional groups
 
 Common dotfiles remain always active through `[dotfiles]`.
 
 Current shared candidates under `provisioning/dotfiles/`:
 
-- `desktop`: fonts, wallpapers, shared Zed keymap and agents file
-- `work`: shared work mise configuration, Git configuration, Dynamometer skill
-- `personal`: shared personal mise configuration, Git configuration
-
-Verify files are identical before moving them.
+- `desktop`: fonts, wallpapers, Zed files, SSH configuration
 
 ### Testing
 
@@ -260,11 +247,10 @@ Testing expectations:
   - User command-line interface.
   - Reads GitHub token from 1Password.
   - Signs in with `gh`.
-  - Uses server-specific guidance when `MISE_ENV` ends with `-server`.
-- `provisioning/source/scripts/setup-jira.ts`
-  - User command-line interface for work profiles.
-  - Reads Jira token from 1Password.
-  - Runs `jira init --force` interactively.
+  - Uses server-specific guidance for the `server` profile.
+- `provisioning/source/scripts/setup-ssh-key.ts`
+  - User command-line interface for desktop profiles.
+  - Creates an Ed25519 SSH key in 1Password.
 - `provisioning/source/scripts/doctor.ts`
   - User command-line interface per profile.
   - Checks commands, tools, packages, symlinks, files, fonts, Docker, and desktop-only checks.
@@ -455,7 +441,7 @@ Manual virtual machine profiles remain on-demand checks.
 
 - Turn `test-integration` into a command-line interface with subcommands.
 - `container`:
-  - Runs the current Docker check for `work-server`.
+  - Runs the current Docker check for `server`.
   - Uses the local working tree.
 - `virtual-machine`:
   - Runs fresh Multipass checks.
@@ -682,7 +668,7 @@ Validation:
 
 Track details in `documentation/ideas.md` until work starts:
 
-- Provision `gcloud` for work desktop Secure Shell hosts.
+- No pending features.
 
 ## Fresh Agent Checklist
 

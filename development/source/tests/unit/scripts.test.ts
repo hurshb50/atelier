@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -9,13 +9,13 @@ const SETUP_AUTHENTICATION_URL = new URL(
     import.meta.url,
 );
 
-const SETUP_JIRA_URL = new URL("../../../../provisioning/source/scripts/setup-jira.ts", import.meta.url);
+const SETUP_SSH_KEY_URL = new URL("../../../../provisioning/source/scripts/setup-ssh-key.ts", import.meta.url);
 const DOCTOR_URL = new URL("../../../../provisioning/source/scripts/doctor.ts", import.meta.url);
 const INSTALL_DEPENDENCIES_URL = new URL("../../scripts/install-dependencies.ts", import.meta.url);
 const TEST_INTEGRATION_URL = new URL("../../scripts/test-integration.ts", import.meta.url);
 const TEST_END_TO_END_URL = new URL("../../scripts/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
-const SETUP_JIRA = fileURLToPath(SETUP_JIRA_URL);
+const SETUP_SSH_KEY = fileURLToPath(SETUP_SSH_KEY_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);
 const INSTALL_DEPENDENCIES = fileURLToPath(INSTALL_DEPENDENCIES_URL);
 const TEST_INTEGRATION = fileURLToPath(TEST_INTEGRATION_URL);
@@ -35,9 +35,9 @@ function buildEnvironment(binaryDirectory: string, home: string): Record<string,
         ...process.env,
         GITHUB_TOKEN_REFERENCE: "",
         HOME: home,
-        JIRA_TOKEN_REFERENCE: "",
-        MISE_ENV: "work-server",
+        MISE_ENV: "server",
         PATH: `${binaryDirectory}:${path}`,
+        SSH_KEY_VAULT: "",
     };
 }
 
@@ -46,15 +46,23 @@ async function createStubs(root: string): Promise<void> {
     const home = join(root, "home");
     const opPath = join(binaryDirectory, "op");
     const ghPath = join(binaryDirectory, "gh");
-    const jiraPath = join(binaryDirectory, "jira");
     await mkdir(binaryDirectory, { recursive: true });
     await mkdir(home, { recursive: true });
-    await writeFile(opPath, "#!/bin/sh\nprintf 'token\\n'\n");
+
+    await writeFile(
+        opPath,
+        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; fi\n',
+    );
+
     await writeFile(ghPath, "#!/bin/sh\nexit 0\n");
-    await writeFile(jiraPath, "#!/bin/sh\nexit 0\n");
     await chmod(opPath, 0o755);
     await chmod(ghPath, 0o755);
-    await chmod(jiraPath, 0o755);
+}
+
+function opArgumentsPath(environment: Record<string, string | undefined>): string {
+    const home = environment.HOME ?? "";
+
+    return join(home, "op-arguments.txt");
 }
 
 async function runScript(
@@ -106,10 +114,11 @@ describe("setup-authentication", () => {
 
     it("uses server guidance for server profiles", async () => {
         await withStubs(async (environment) => {
-            const result = await runScript(SETUP_AUTHENTICATION, ["op://Work/GitHub/token"], environment);
+            const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], environment);
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("Add SSH keys manually");
+            expect(result.stdout).toContain("Test `gh auth status`.");
+            expect(result.stdout).not.toContain("ssh -T git@github.com");
             expect(result.stdout).not.toContain("agent socket");
         });
     });
@@ -132,20 +141,63 @@ describe("setup-authentication", () => {
     });
 });
 
-describe("setup-jira", () => {
+describe("setup-ssh-key", () => {
     it("prints help", async () => {
-        const result = await runScript(SETUP_JIRA, ["--help"]);
+        const result = await runScript(SETUP_SSH_KEY, ["--help"]);
         expect(result.exitCode).toBe(0);
         expect(result.stderr).toBe("");
-        expect(result.stdout).toContain("Usage: setup-jira");
+        expect(result.stdout).toContain("Usage: setup-ssh-key");
     });
 
-    it("rejects a missing reference", async () => {
+    it("rejects a missing vault", async () => {
         await withStubs(async (environment) => {
-            const result = await runScript(SETUP_JIRA, [], environment);
+            const result = await runScript(SETUP_SSH_KEY, [], environment);
             expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("Missing Jira token reference.");
-            expect(result.stdout).toContain("Jira setup");
+            expect(result.stderr).toContain("Missing 1Password vault.");
+            expect(result.stdout).toContain("SSH key setup");
+        });
+    });
+
+    it("creates an Ed25519 SSH key with a default title", async () => {
+        await withStubs(async (environment) => {
+            const expectedTitle = `atelier-${hostname()}`;
+            const result = await runScript(SETUP_SSH_KEY, ["Personal"], environment);
+            expect(result.exitCode).toBe(0);
+            expect(result.stderr).toBe("");
+            expect(result.stdout).toContain(`SSH key created: ${expectedTitle}`);
+            const argumentsPath = opArgumentsPath(environment);
+            const argumentsText = await Bun.file(argumentsPath).text();
+            const argumentsLines = argumentsText.trimEnd().split("\n");
+
+            expect(argumentsLines).toEqual([
+                "item",
+                "create",
+                "--category",
+                "SSH Key",
+                "--title",
+                expectedTitle,
+                "--vault",
+                "Personal",
+                "--ssh-generate-key",
+                "ed25519",
+            ]);
+        });
+    });
+
+    it("accepts a title and vault override", async () => {
+        await withStubs(async (environment) => {
+            const overridden = {
+                ...environment,
+                SSH_KEY_VAULT: "Backup",
+            };
+
+            const result = await runScript(SETUP_SSH_KEY, ["Personal", "atelier-test"], overridden);
+            expect(result.exitCode).toBe(0);
+            expect(result.stdout).toContain("SSH key created: atelier-test");
+            const argumentsPath = opArgumentsPath(environment);
+            const argumentsText = await Bun.file(argumentsPath).text();
+            expect(argumentsText).toContain("--vault\nBackup");
+            expect(argumentsText).toContain("--title\natelier-test");
         });
     });
 });
@@ -207,9 +259,9 @@ describe("test-integration", () => {
     });
 
     it("rejects extra container arguments", async () => {
-        const result = await runScript(TEST_INTEGRATION, ["container", "work-server"]);
+        const result = await runScript(TEST_INTEGRATION, ["container", "server"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unexpected arguments: work-server");
+        expect(result.stderr).toContain("Unexpected arguments: server");
     });
 
     it("rejects a missing virtual machine profile", async () => {
@@ -246,7 +298,7 @@ describe("test-end-to-end", () => {
     });
 
     it("rejects extra arguments", async () => {
-        const result = await runScript(TEST_END_TO_END, ["work-server", "extra"]);
+        const result = await runScript(TEST_END_TO_END, ["server", "extra"]);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Unexpected arguments: extra");
     });

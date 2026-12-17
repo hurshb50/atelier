@@ -11,50 +11,38 @@ import {
 
 describe("end-to-end helpers", () => {
     it("recognizes desktop profiles", () => {
-        const personalDesktop = isDesktopProfile("personal-desktop");
-        const workDesktop = isDesktopProfile("work-desktop");
-        const personalServer = isDesktopProfile("personal-server");
-        const workServer = isDesktopProfile("work-server");
-        expect(personalDesktop).toBe(true);
-        expect(workDesktop).toBe(true);
-        expect(personalServer).toBe(false);
-        expect(workServer).toBe(false);
+        const desktop = isDesktopProfile("desktop");
+        const server = isDesktopProfile("server");
+        expect(desktop).toBe(true);
+        expect(server).toBe(false);
     });
 
-    it("defines exactly four profiles", () => {
-        expect(PROFILES).toEqual(["personal-desktop", "personal-server", "work-desktop", "work-server"]);
+    it("defines exactly two profiles", () => {
+        expect(PROFILES).toEqual(["desktop", "server"]);
     });
 
     it("builds desktop checklist items", () => {
-        const items = checklistFor("work-desktop");
+        const items = checklistFor("desktop");
         const combined = items.join("\n");
         expect(items).toContain("Fonts render correctly: Comic Code and Nerd Font symbols.");
         expect(combined).toContain("GNOME settings");
         expect(combined).toContain("Wallpaper");
         expect(combined).toContain("Zed");
         expect(combined).toContain("Brave");
-        expect(combined).toContain("Jira");
-        expect(combined).toContain("Secure Shell");
-        expect(combined).toContain("reboot");
-    });
-
-    it("omits Jira from personal checklists", () => {
-        const desktopItems = checklistFor("personal-desktop");
-        const serverItems = checklistFor("personal-server");
-        const desktop = desktopItems.join("\n");
-        const server = serverItems.join("\n");
-        expect(desktop).not.toContain("Jira");
-        expect(server).not.toContain("Jira");
+        expect(combined).toContain("1Password agent");
+        expect(combined).not.toContain("Jira");
+        expect(combined).not.toContain("ssh -T git@github.com");
     });
 
     it("builds server checklist items", () => {
-        const items = checklistFor("work-server");
+        const items = checklistFor("server");
         const combined = items.join("\n");
         expect(combined).toContain("Shell");
         expect(combined).toContain("1Password");
         expect(combined).toContain("GitHub");
-        expect(combined).toContain("Jira");
-        expect(combined).toContain("reboot");
+        expect(combined).toContain("local keys");
+        expect(combined).not.toContain("Jira");
+        expect(combined).not.toContain("ssh -T git@github.com");
     });
 
     it("parses a libvirt IPv4 address", () => {
@@ -73,11 +61,11 @@ describe("end-to-end helpers", () => {
         const overlayPath = join("virtual-machines", "overlay&test.qcow2");
 
         const configuration = buildDesktopDomainConfiguration({
-            name: "atelier-e2e-work-desktop",
+            name: "atelier-e2e-desktop",
             overlayPath,
         });
 
-        expect(configuration).toContain("<name>atelier-e2e-work-desktop</name>");
+        expect(configuration).toContain("<name>atelier-e2e-desktop</name>");
         expect(configuration).toContain('<source file="virtual-machines/overlay&amp;test.qcow2"/>');
         expect(configuration).toContain('<source network="default"/>');
         expect(configuration).toContain('<graphics type="spice"');

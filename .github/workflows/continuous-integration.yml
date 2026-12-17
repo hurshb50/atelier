@@ -34,7 +34,7 @@ jobs:
         working-directory: development
       - name: Validate profiles
         run: |
-          for profile in work-desktop work-server personal-desktop personal-server; do
+          for profile in desktop server; do
             MISE_ENV="$profile" mise config ls >/dev/null
             MISE_ENV="$profile" mise tasks ls >/dev/null
             MISE_ENV="$profile" mise bootstrap plan --json >/dev/null

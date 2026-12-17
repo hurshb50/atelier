@@ -102,26 +102,6 @@ function fuzzy_finder() {
     eval "$(fzf --bash)"
 }
 
-function jira() {
-    if ! check_command "op"; then
-        echo "jira: 1Password command-line interface (op) is not installed." >&2
-        return 1
-    fi
-
-    if ! type -P jira > /dev/null 2>&1; then
-        echo "jira: jira-cli is not installed." >&2
-        return 1
-    fi
-
-    if [ -z "${JIRA_TOKEN_REFERENCE:-}" ]; then
-        echo "jira: JIRA_TOKEN_REFERENCE is not set." >&2
-        return 1
-    fi
-
-    local token
-    token="$(op read "$JIRA_TOKEN_REFERENCE")" || return 1
-    JIRA_API_TOKEN="$token" command jira "$@"
-}
 
 function swap_keys() {
     if ! check_command "gsettings"; then
