@@ -37,7 +37,17 @@ const SETTINGS: Array<GnomeSetting> = [
         value: "'24h'",
     },
     {
+        key: "clock-show-date",
+        schema: "org.gnome.desktop.interface",
+        value: "false",
+    },
+    {
         key: "clock-show-seconds",
+        schema: "org.gnome.desktop.interface",
+        value: "false",
+    },
+    {
+        key: "clock-show-weekday",
         schema: "org.gnome.desktop.interface",
         value: "false",
     },
@@ -85,6 +95,11 @@ const SETTINGS: Array<GnomeSetting> = [
         key: "xkb-options",
         schema: "org.gnome.desktop.input-sources",
         value: "['caps:swapescape']",
+    },
+    {
+        key: "favorite-apps",
+        schema: "org.gnome.shell",
+        value: "[]",
     },
     {
         key: "autohide",
