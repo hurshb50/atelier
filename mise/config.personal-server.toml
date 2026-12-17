@@ -3,8 +3,8 @@ dotfile_groups = ["personal"]
 
 [tasks.setup-authentication]
 description = "Sign in to GitHub using 1Password"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/setup-authentication.ts op://Personal/GitHub/token"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/setup-authentication.ts op://Personal/GitHub/token"
 
 [tasks.doctor]
 description = "Check machine state for the active profile"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/doctor.ts personal-server"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/doctor.ts personal-server"

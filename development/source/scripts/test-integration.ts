@@ -5,16 +5,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readCommandArguments, wantsHelp } from "../../provisioning/modules/arguments.ts";
-import { runCommand, runOrExit } from "../../provisioning/modules/command.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../provisioning/modules/terminal.ts";
+import { readCommandArguments, wantsHelp } from "../../../provisioning/source/modules/arguments.ts";
+import { runCommand, runOrExit } from "../../../provisioning/source/modules/command.ts";
+import {
+    writeError,
+    writeHeading,
+    writeInfo,
+    writeSuccess,
+    writeUsage,
+} from "../../../provisioning/source/modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
 const INTEGRATION_TEST_URL = new URL("../tests/integration/", import.meta.url);
 const INTEGRATION_TEST_DIRECTORY = fileURLToPath(INTEGRATION_TEST_URL);
-const REPOSITORY_URL = new URL("../../", import.meta.url);
+const REPOSITORY_URL = new URL("../../../", import.meta.url);
 const REPOSITORY_ROOT = fileURLToPath(REPOSITORY_URL);
 const MULTIPASS_IMAGE = "26.04";
 const VIRTUAL_MACHINE_PREFIX = "atelier-integration-";

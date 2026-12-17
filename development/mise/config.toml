@@ -1,18 +1,18 @@
 [tasks.format-fix]
 description = "Format code"
-run = "bun fmt . ../provisioning"
+run = "bun fmt source ../provisioning"
 
 [tasks.format-check]
 description = "Check code formatting"
-run = "bun fmt --check . ../provisioning"
+run = "bun fmt --check source ../provisioning"
 
 [tasks.lint-fix]
 description = "Fix lint issues"
-run = "bun lint --fix . ../provisioning"
+run = "bun lint --fix source ../provisioning"
 
 [tasks.lint-check]
 description = "Check lint issues"
-run = "bun lint . ../provisioning"
+run = "bun lint source ../provisioning"
 
 [tasks.type-check]
 description = "Check types"
@@ -20,12 +20,12 @@ run = "bun check"
 
 [tasks.test-unit]
 description = "Run unit tests"
-run = "bun test tests/unit"
+run = "bun test source/tests/unit"
 
 [tasks.test-integration]
 description = "Run integration checks"
-run = "bun scripts/test-integration.ts"
+run = "bun source/scripts/test-integration.ts"
 
 [tasks.test-end-to-end]
 description = "Run manual end-to-end check"
-run = "bun scripts/test-end-to-end.ts"
+run = "bun source/scripts/test-end-to-end.ts"

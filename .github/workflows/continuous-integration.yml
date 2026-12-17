@@ -23,15 +23,15 @@ jobs:
           lfs: true
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
-        working-directory: source
+        working-directory: development
       - run: mise run format-check
-        working-directory: source
+        working-directory: development
       - run: mise run lint-check
-        working-directory: source
+        working-directory: development
       - run: mise run type-check
-        working-directory: source
+        working-directory: development
       - run: mise run test-unit
-        working-directory: source
+        working-directory: development
       - name: Validate profiles
         run: |
           for profile in work-desktop work-server personal-desktop personal-server; do

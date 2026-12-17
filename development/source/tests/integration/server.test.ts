@@ -2,9 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { runCommand } from "../../../provisioning/modules/command.ts";
+import { runCommand } from "../../../../provisioning/source/modules/command.ts";
 
-const REPOSITORY_URL = new URL("../../../", import.meta.url);
+const REPOSITORY_URL = new URL("../../../../", import.meta.url);
 const REPOSITORY_ROOT = fileURLToPath(REPOSITORY_URL);
 const IMAGE = "atelier-integration-server";
 const PROFILE = "work-server";
@@ -16,7 +16,7 @@ const RERUN_COMMAND =
     "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E work-server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=work-server mise run doctor";
 
 async function buildImage(): Promise<void> {
-    const dockerfile = join(REPOSITORY_ROOT, "source/Dockerfile");
+    const dockerfile = join(REPOSITORY_ROOT, "development/Dockerfile");
 
     const result = await runDocker([
         "build",
