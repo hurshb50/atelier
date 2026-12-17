@@ -116,15 +116,6 @@ async function baseImageAccessValid(): Promise<boolean> {
         return false;
     }
 
-    const statistics = await stat(BASE_IMAGE_PATH);
-    const currentUserId = process.getuid?.();
-    const ownerMatches = statistics.uid === currentUserId;
-    const ownerMismatch = !ownerMatches;
-
-    if (ownerMismatch) {
-        return false;
-    }
-
     const user = userInfo();
     const username = user.username;
     const aclArguments = ["getfacl", "-c", BASE_IMAGE_PATH];
