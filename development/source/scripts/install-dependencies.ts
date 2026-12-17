@@ -98,7 +98,7 @@ async function baseImageAccessValid(): Promise<boolean> {
     const result = await runCommand({ commandArguments: aclArguments });
     const succeeded = result.exitCode === 0;
     const hasHypervisorAccess = result.stdout.includes(`user:${HYPERVISOR_USER}:rw-`);
-    const hasMask = result.stdout.includes("mask::rw-");
+    const hasMask = result.stdout.includes("mask::rw");
     const valid = succeeded && hasHypervisorAccess && hasMask;
 
     return valid;
@@ -387,8 +387,8 @@ async function ensureLibvirtGroup(): Promise<void> {
  * await ensureLibvirtNetwork();
  */
 async function ensureLibvirtNetwork(): Promise<void> {
-    const networkArguments = ["virsh", "net-info", LIBVIRT_NETWORK_NAME];
-    const info = await runPrivileged(networkArguments);
+    const networkArguments = ["net-info", LIBVIRT_NETWORK_NAME];
+    const info = await runVirsh(networkArguments);
     const defined = info.exitCode === 0;
     const missing = !defined;
     const definitionExists = await pathExists(LIBVIRT_NETWORK_DEFINITION_PATH);
@@ -401,20 +401,20 @@ async function ensureLibvirtNetwork(): Promise<void> {
     const shouldDefine = missing && definitionExists;
 
     if (shouldDefine) {
-        const defineArguments = ["virsh", "net-define", LIBVIRT_NETWORK_DEFINITION_PATH];
-        await runPrivilegedOrExit(defineArguments, true);
+        const defineArguments = ["net-define", LIBVIRT_NETWORK_DEFINITION_PATH];
+        await runVirsh(defineArguments);
     }
 
-    const autostartArguments = ["virsh", "net-autostart", LIBVIRT_NETWORK_NAME];
-    await runPrivilegedOrExit(autostartArguments, true);
-    const currentInfo = await runPrivileged(networkArguments);
+    const autostartArguments = ["net-autostart", LIBVIRT_NETWORK_NAME];
+    await runVirsh(autostartArguments);
+    const currentInfo = await runVirsh(networkArguments);
     ensureCommandSuccess(currentInfo, "virsh net-info");
     const active = ACTIVE_NETWORK_PATTERN.test(currentInfo.stdout);
     const inactive = !active;
 
     if (inactive) {
-        const startArguments = ["virsh", "net-start", LIBVIRT_NETWORK_NAME];
-        await runPrivilegedOrExit(startArguments, true);
+        const startArguments = ["net-start", LIBVIRT_NETWORK_NAME];
+        await runVirsh(startArguments);
     }
 }
 
@@ -782,7 +782,6 @@ async function runSetup(): Promise<void> {
     await installDevelopmentDependencies();
     writeSuccess("Development dependencies installed.");
     writeHeading("Installing host packages");
-    await validatePrivileges();
     await installHostPackages();
     await ensureMultipass();
     writeSuccess("Host packages ready.");
