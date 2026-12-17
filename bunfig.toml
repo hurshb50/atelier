@@ -32,7 +32,7 @@ ignorePatterns = ["distribution/**", "**/*.json", "**/*.md", "**/*.yaml", "**/*.
 sortSideEffects = false
 
 [lint]
-plugins = ["@e18e/eslint-plugin", "@tanstack/eslint-plugin-router", "eslint-plugin-jsdoc", "eslint-plugin-perfectionist", "eslint-plugin-sonarjs", { name = "stylistic", specifier = "@stylistic/eslint-plugin" }]
+plugins = ["@e18e/eslint-plugin", "@tanstack/eslint-plugin-router", "eslint-plugin-jsdoc", "eslint-plugin-perfectionist", "eslint-plugin-sonarjs", { name = "stylistic", specifier = "@stylistic/eslint-plugin" }, { name = "unicorn-js", specifier = "eslint-plugin-unicorn" }]
 typeAware = true
 typeCheck = false
 ignorePatterns = ["**/*.json", "**/*.md", "**/*.yaml", "**/*.yml", "**/*.toml", "**/target/**", "**/.venv/**", "**/__pycache__/**"]
@@ -682,6 +682,7 @@ require-yield = "error"
 "unicorn/prefer-structured-clone" = "error"
 "unicorn/prefer-top-level-await" = "error"
 "unicorn/prefer-type-error" = "error"
+"unicorn-js/name-replacements" = ["error", { allowList = { id = true, json = true, stderr = true, stdin = true, stdout = true, url = true }, checkFilenames = false, checkProperties = false, replacements = { application = false, applications = false, configuration = false } }]
 "unicorn/relative-url-style" = "error"
 "unicorn/require-array-join-separator" = "error"
 "unicorn/require-module-attributes" = "error"
