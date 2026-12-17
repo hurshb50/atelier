@@ -24,6 +24,10 @@ RUN curl -fsSL https://mise.run | sh
 
 COPY --chown=${USER}:${USER} . ${HOME}/atelier
 
+RUN git -C ${HOME}/atelier init -q \
+    && git -C ${HOME}/atelier add -A \
+    && git -C ${HOME}/atelier -c user.name=tester -c user.email=tester@example.com commit -qm "Local source"
+
 ARG PROFILE=work-desktop
 
 RUN MISE_GITHUB_ATTESTATIONS=false \

@@ -16,7 +16,31 @@ Replace `work-desktop` with your profile.
 
 ## After bootstrap
 
-Sign in to 1Password.
+### Desktop
+
+Sign in to the 1Password app.
+
+Enable CLI integration and the SSH agent.
+
+### Server
+
+Sign in with the CLI:
+
+```bash
+op account add --address my.1password.com --email you@example.com
+eval $(op signin)
+op vault list
+```
+
+Use your account's sign-in address.
+
+For non-interactive use, set `OP_SERVICE_ACCOUNT_TOKEN`.
+
+Sessions expire after 30 minutes of inactivity.
+
+Run the auth tasks in the same shell.
+
+## Tasks
 
 Run tasks from the checkout:
 
@@ -45,16 +69,22 @@ MISE_ENV=<profile> mise dot apply
 
 ## Update
 
-Commit and push, then rerun bootstrap with `--update`.
-
-## Teardown
+Commit and push, then rerun bootstrap:
 
 ```bash
-mise run teardown -- --dry-run
+mise -E work-desktop bootstrap \
+  --from https://github.com/hurshb50/atelier.git \
+  --from-dir ~/.dotfiles \
+  --update \
+  --force-dotfiles \
+  --yes
 ```
+
+Switching profiles on one machine needs `--prune-dotfiles`.
 
 ## Troubleshooting
 
 - Existing files: add `--force-dotfiles`.
 - Profile conflicts: pass `-E`.
 - Auth tasks require 1Password.
+- Work desktop SSH hosts require `gcloud`.

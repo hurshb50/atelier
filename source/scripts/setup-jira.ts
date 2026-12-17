@@ -79,6 +79,7 @@ async function runJira(options: JiraOptions): Promise<void> {
     await runOrExit({
         args,
         env,
+        interactive: true,
     });
 }
 

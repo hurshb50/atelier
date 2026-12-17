@@ -324,32 +324,6 @@ async function checkMiseTool(options: MiseTool): Promise<CheckResult> {
 }
 
 /**
- * Checks that Bun dependencies are installed.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkNodeModules();
- */
-async function checkNodeModules(): Promise<CheckResult> {
-    const modulesPath = join(REPO_ROOT, "node_modules");
-    const installed = await pathExists(modulesPath);
-    const missing = !installed;
-
-    if (missing) {
-        return {
-            message: "Bun dependencies missing; run bun install",
-            status: "warn",
-        };
-    }
-
-    return {
-        message: "Bun dependencies",
-        status: "pass",
-    };
-}
-
-/**
  * Checks that an apt package is installed.
  *
  * @param packageName - Package name.
@@ -532,13 +506,15 @@ function countStatuses(results: Array<CheckResult>): StatusCounts {
  * const paths = filesFor({ home: "/home/me", profile: "work-desktop" });
  */
 function filesFor(context: ProfileContext): Array<string> {
-    const paths = [join(context.home, ".ssh/config")];
+    const paths: Array<string> = [];
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
 
     if (isDesktop) {
+        const sshConfig = join(context.home, ".ssh/config");
         const zedEntry = join(context.home, ".local/share/applications/dev.zed.Zed.desktop");
 
         paths.push(
+            sshConfig,
             zedEntry,
             "/etc/brave/policies/managed/mise.json",
             "/etc/brave/policies/managed/mise-extensions.json",
@@ -626,12 +602,17 @@ async function main(): Promise<void> {
     });
 
     const agentPath = join(context.home, ".1password/agent.sock");
+    const isDesktop = DESKTOP_PROFILES.has(profile);
     const serviceResult = await checkDockerService();
     const groupResult = await checkDockerGroup();
-    const agentResult = await checkAgentSocket(agentPath);
-    const modulesResult = await checkNodeModules();
     const linkResult = await checkProfileLink(context);
-    const gnomeResult = await checkGnome();
+    const desktopResults: Array<CheckResult> = [];
+
+    if (isDesktop) {
+        const agentResult = await checkAgentSocket(agentPath);
+        const gnomeResult = await checkGnome();
+        desktopResults.push(agentResult, gnomeResult);
+    }
 
     const results = [
         ...commandResults,
@@ -643,10 +624,8 @@ async function main(): Promise<void> {
         ...fontResults,
         serviceResult,
         groupResult,
-        agentResult,
-        modulesResult,
+        ...desktopResults,
         linkResult,
-        gnomeResult,
     ];
 
     report(results);
