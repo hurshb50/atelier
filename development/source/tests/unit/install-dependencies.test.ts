@@ -42,6 +42,7 @@ describe("install-dependencies helpers", () => {
 
         expect(commandArguments).toContain("virt-install");
         expect(commandArguments).toContain(BASE_BUILDER_NAME);
+        expect(commandArguments).toContain("detect=on,name=linux2024");
         expect(commandArguments).toContain(`path=${baseImagePath},size=40,format=qcow2,bus=virtio`);
         expect(commandArguments).toContain(`${imagePath},kernel=/casper/vmlinuz,initrd=/casper/initrd`);
         expect(commandArguments).toContain("autoinstall");
