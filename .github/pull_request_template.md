@@ -6,14 +6,6 @@
 
 <!-- Explain the problem or motivation. -->
 
-## Test changes
+## Validation
 
-<!-- Added, changed, or removed tests. Write None when unchanged. -->
-
-## Additional validation
-
-<!-- Checks beyond CI, such as Docker builds, container doctor, or manual fresh-machine checks. Write None when unchanged. -->
-
-## Notes
-
-<!-- Risks, skipped checks, or follow-ups. -->
+<!-- Test changes and checks beyond CI, such as Docker builds, container doctor, or manual checks. Write None when unchanged. -->
