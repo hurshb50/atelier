@@ -32,5 +32,5 @@ jobs:
           for profile in work-desktop work-server personal-desktop personal-server; do
             MISE_ENV="$profile" mise config ls >/dev/null
             MISE_ENV="$profile" mise tasks ls >/dev/null
-            MISE_ENV="$profile" mise bootstrap plan --unprivileged --json >/dev/null
+            MISE_ENV="$profile" mise bootstrap plan --json >/dev/null
           done
