@@ -297,7 +297,7 @@ async function desktopDomainExists(name: string): Promise<boolean> {
 }
 
 /**
- * Checks that the desktop domain name is unused.
+ * Removes a stale desktop domain before starting a check.
  *
  * @param name - Domain name.
  *
@@ -308,9 +308,8 @@ async function ensureDesktopDomainAbsent(name: string): Promise<void> {
     const exists = await desktopDomainExists(name);
 
     if (exists) {
-        writeError(`Libvirt domain already exists: ${name}`);
-        writeError(`Delete it with: virsh --connect ${LIBVIRT_CONNECTION} undefine ${name}`);
-        process.exit(EXIT_FAILURE);
+        writeWarning(`Removing stale libvirt domain: ${name}`);
+        await cleanupDesktopDomain(name);
     }
 }
 
