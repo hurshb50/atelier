@@ -53,15 +53,68 @@ Run these on demand because they build a container image or virtual machine.
 
 ## End-to-end
 
-Run a fresh Multipass server virtual machine check:
+Run a manual end-to-end check:
 
 ```bash
-mise run test-end-to-end
-mise run test-end-to-end -- <reference>
+mise run test-end-to-end -- <profile>
 ```
 
-The script launches `atelier-e2e-server`, provisions the virtual machine, runs bootstrap, doctor, and an idempotent rerun, then removes the virtual machine.
-It requires `multipass` and network access.
+The working tree must be clean, and the current branch must match `origin`.
+Desktop profiles use libvirt and `virt-viewer`; server profiles use Multipass.
+The script runs bootstrap, doctor, an idempotent rerun, and a reboot automatically.
+It then presents a profile-specific checklist and deletes the overlay and virtual machine afterward.
+Answer `y` for pass, `n` for fail, or `s` to skip.
+
+### Host prerequisites
+
+Desktop:
+
+```bash
+sudo apt install git libvirt-daemon-system qemu-kvm qemu-utils openssh-client virt-viewer
+```
+
+Server:
+
+```bash
+sudo apt install git multipass
+```
+
+Desktop hosts also need the libvirt group and default network:
+
+```bash
+sudo usermod --append --groups libvirt "$(id -un)"
+sudo virsh net-autostart default
+sudo virsh net-start default
+```
+
+Log out and back in after changing groups.
+
+### Desktop base virtual machine
+
+Create one clean Ubuntu 26.04 Desktop virtual machine with:
+
+- User `tester`.
+- Passwordless sudo.
+- OpenSSH server.
+- Automatic login for `tester`.
+- No 1Password sign-in or personal credentials.
+- Public key from `~/.config/atelier/virtual-machines/test-key.pub` in `/home/tester/.ssh/authorized_keys`.
+
+Create the local SSH key on the host:
+
+```bash
+mkdir -p ~/.config/atelier/virtual-machines
+ssh-keygen -t ed25519 -N "" -f ~/.config/atelier/virtual-machines/test-key
+```
+
+Store the clean disk image at:
+
+```text
+~/.local/share/atelier/virtual-machines/ubuntu-26.04-desktop.qcow2
+```
+
+Never snapshot after signing in.
+Each run creates a disposable overlay and deletes it afterward.
 
 Desktop virtual machine checks stay selective and manual.
 Containers and automated virtual machine checks cannot cover systemd, D-Bus, GNOME, interactive 1Password, or reboot behavior.

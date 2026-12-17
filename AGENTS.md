@@ -76,7 +76,7 @@ Heavy checks run on demand:
 ```bash
 mise run test-integration -- container
 mise run test-integration -- virtual-machine <profile>
-mise run test-end-to-end
+mise run test-end-to-end -- <profile>
 ```
 
 Keep desktop virtual machine checks selective and manual.
