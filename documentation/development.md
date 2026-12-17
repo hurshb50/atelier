@@ -37,14 +37,19 @@ The container has no systemd, D-Bus, or 1Password session.
 
 ## Integration
 
-Run the server Docker integration checks:
+Run integration checks:
 
 ```bash
-mise run test-integration
+mise run test-integration -- container
+mise run test-integration -- virtual-machine <profile>
 ```
 
+`container` checks `work-server` in Docker.
+`virtual-machine` checks one profile in Multipass.
+Both use the local working tree.
+
 Covers fresh bootstrap, doctor, and idempotent bootstrap rerun.
-Run this on demand because it builds a container image.
+Run these on demand because they build a container image or virtual machine.
 
 ## End-to-end
 

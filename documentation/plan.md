@@ -228,6 +228,9 @@ Testing expectations:
 - `source/scripts/tasks/doctor.ts`
   - User command-line interface per profile.
   - Checks commands, tools, packages, symlinks, files, fonts, Docker, and desktop-only checks.
+- `source/scripts/tasks/test-integration.ts`
+  - Command-line interface with `container` and `virtual-machine` subcommands.
+  - Runs fresh bootstrap, doctor, and idempotent rerun.
 - `source/scripts/tasks/test-end-to-end.ts`
   - Automated Multipass server check today.
   - Stage 5 replaces it with the manual full-profile workflow.

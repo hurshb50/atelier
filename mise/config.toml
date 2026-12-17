@@ -107,8 +107,8 @@ description = "Run unit tests"
 run = "bun test source/tests/unit"
 
 [tasks.test-integration]
-description = "Run Docker integration tests"
-run = "bun test source/tests/integration"
+description = "Run integration checks"
+run = "bun {{ config_root | quote }}/source/scripts/tasks/test-integration.ts"
 
 [tasks.test-end-to-end]
 description = "Run Multipass server end-to-end check"
