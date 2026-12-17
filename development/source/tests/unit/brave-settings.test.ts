@@ -3,12 +3,13 @@ import { describe, expect, it } from "bun:test";
 import { mergeBravePreferences } from "../../../../provisioning/source/modules/brave-settings.ts";
 
 describe("brave-settings", () => {
-    it("adds vertical tab preferences when missing", () => {
+    it("adds vertical tab and wide address bar preferences when missing", () => {
         const result = mergeBravePreferences(null);
         expect(result.changed).toBe(true);
 
         expect(result.settings).toMatchObject({
             brave: {
+                location_bar_is_wide: true,
                 tabs: {
                     vertical_tabs_enabled: true,
                     vertical_tabs_show_toggle_button: false,
@@ -24,6 +25,7 @@ describe("brave-settings", () => {
     it("preserves existing preferences", () => {
         const current = {
             brave: {
+                location_bar_is_wide: false,
                 other: true,
                 tabs: {
                     other: "value",
@@ -43,6 +45,7 @@ describe("brave-settings", () => {
 
         expect(result.settings).toMatchObject({
             brave: {
+                location_bar_is_wide: true,
                 other: true,
                 tabs: {
                     other: "value",
@@ -61,6 +64,7 @@ describe("brave-settings", () => {
     it("reports unchanged preferences", () => {
         const current = {
             brave: {
+                location_bar_is_wide: true,
                 tabs: {
                     vertical_tabs_enabled: true,
                     vertical_tabs_show_toggle_button: false,
