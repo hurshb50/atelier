@@ -47,6 +47,7 @@ async function createStubs(root: string): Promise<void> {
     const home = join(root, "home");
     const opPath = join(binaryDirectory, "op");
     const ghPath = join(binaryDirectory, "gh");
+    const sshAddPath = join(binaryDirectory, "ssh-add");
     await mkdir(binaryDirectory, { recursive: true });
     await mkdir(home, { recursive: true });
 
@@ -56,12 +57,20 @@ async function createStubs(root: string): Promise<void> {
     );
 
     await writeFile(ghPath, "#!/bin/sh\nexit 0\n");
+    await writeFile(sshAddPath, "#!/bin/sh\nprintf '256 SHA256:test atelier-personal (ED25519)\\n'\n");
     await chmod(opPath, 0o755);
     await chmod(ghPath, 0o755);
+    await chmod(sshAddPath, 0o755);
+}
+
+function homeDirectory(environment: Record<string, string | undefined>): string {
+    const home = environment.HOME ?? "";
+
+    return home;
 }
 
 function opArgumentsPath(environment: Record<string, string | undefined>): string {
-    const home = environment.HOME ?? "";
+    const home = homeDirectory(environment);
 
     return join(home, "op-arguments.txt");
 }
@@ -123,6 +132,38 @@ describe("setup-authentication", () => {
             expect(result.stdout).not.toContain("Docker group");
             expect(result.stdout).not.toContain("ssh -T git@github.com");
             expect(result.stdout).not.toContain("agent socket");
+        });
+    });
+
+    it("reports 1Password agent keys on desktop", async () => {
+        await withStubs(async (environment) => {
+            const home = homeDirectory(environment);
+            const socketDirectory = join(home, ".1password");
+            const socketPath = join(socketDirectory, "agent.sock");
+            await mkdir(socketDirectory, { recursive: true });
+
+            const listener = Bun.listen({
+                socket: {
+                    data(socket) {
+                        socket.end();
+                    },
+                },
+                unix: socketPath,
+            });
+
+            try {
+                const desktop = {
+                    ...environment,
+                    MISE_ENV: "desktop",
+                };
+
+                const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], desktop);
+                expect(result.exitCode).toBe(0);
+                expect(result.stdout).toContain("1Password SSH agent socket found.");
+                expect(result.stdout).toContain("256 SHA256:test atelier-personal (ED25519)");
+            } finally {
+                listener.stop();
+            }
         });
     });
 

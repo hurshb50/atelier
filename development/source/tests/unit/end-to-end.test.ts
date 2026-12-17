@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
     buildDesktopDomainConfiguration,
     checklistFor,
+    instructionsFor,
     isDesktopProfile,
     parseVirtualMachineAddress,
     PROFILES,
@@ -31,7 +32,8 @@ describe("end-to-end helpers", () => {
         expect(combined).toContain("Brave");
         expect(combined).toContain("Profile is saved");
         expect(combined).toContain("setup-ssh-key");
-        expect(combined).toContain("atelier-personal");
+        expect(combined).toContain("localhost echo ok");
+        expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
     });
@@ -40,13 +42,22 @@ describe("end-to-end helpers", () => {
         const items = checklistFor("server");
         const combined = items.join("\n");
         expect(combined).toContain("Shell");
-        expect(combined).toContain("1Password");
         expect(combined).toContain("GitHub");
         expect(combined).toContain("Profile is saved");
-        expect(combined).toContain("op vault list");
+        expect(combined).toContain("setup-authentication");
         expect(combined).toContain("local keys");
+        expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
+    });
+
+    it("builds manual setup instructions", () => {
+        const desktop = instructionsFor("desktop").join("\n");
+        const server = instructionsFor("server").join("\n");
+        expect(desktop).toContain("Sign in to the 1Password app");
+        expect(desktop).toContain("SSH agent");
+        expect(server).toContain("op account add");
+        expect(server).toContain("op vault list");
     });
 
     it("parses a libvirt IPv4 address", () => {

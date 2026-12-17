@@ -19,6 +19,7 @@ import {
 import {
     buildDesktopDomainConfiguration,
     checklistFor,
+    instructionsFor,
     isDesktopProfile,
     parseVirtualMachineAddress,
     PROFILES,
@@ -668,6 +669,13 @@ async function presentChecklist(profile: string): Promise<boolean> {
         input: process.stdin,
         output: process.stdout,
     });
+
+    const instructions = instructionsFor(profile);
+    writeHeading("Manual setup");
+
+    for (const instruction of instructions) {
+        writeInfo(`- ${instruction}`);
+    }
 
     writeHeading("Manual checklist");
     writeInfo("Answer y for pass, n for fail, or s to skip.");
