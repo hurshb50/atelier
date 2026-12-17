@@ -59,11 +59,11 @@ Create a new key:
 
 ```bash
 cd ~/.dotfiles
-mise run setup-ssh-key
+mise run setup-ssh-key -- <name>
 ```
 
-The key is Ed25519 and titled `atelier-<hostname>`.
-Pass a title with `-- TITLE`.
+The key is Ed25519 and titled `atelier-<name>`.
+One key per machine covers all hosts.
 Set `SSH_KEY_VAULT` to override the `Personal` vault.
 Add the public key to target hosts.
 
@@ -74,7 +74,7 @@ Run tasks from the checkout:
 ```bash
 cd ~/.dotfiles
 mise run setup-authentication
-mise run setup-ssh-key
+mise run setup-ssh-key -- <name>
 ```
 
 `setup-ssh-key` is desktop-only.
