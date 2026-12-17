@@ -8,12 +8,14 @@ import { isSocket } from "../modules/files.ts";
 import { readSecret } from "../modules/one-password.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../modules/terminal.ts";
 
+const DEFAULT_VAULT = "Personal";
 const EXIT_FAILURE = 1;
+const KEY_TITLE = "atelier-personal";
 const REQUIRED_COMMANDS = ["gh", "op"];
 
 const USAGE = `Usage: setup-authentication [REFERENCE]
 
-Sign in to GitHub using a token from 1Password.
+Set up GitHub and the shared SSH key using 1Password.
 
 Arguments:
   REFERENCE   1Password token reference; GITHUB_TOKEN_REFERENCE overrides it.
@@ -24,7 +26,83 @@ Options:
 const MANUAL_STEPS = ["1. Run `gh auth status` to verify."];
 
 /**
- * Runs the GitHub authentication setup.
+ * Creates the shared SSH key item in 1Password.
+ *
+ * @param options - Item title and vault.
+ *
+ * @example
+ * await createSshKey({ title: "atelier-personal", vault: "Personal" });
+ */
+async function createSshKey(options: KeyOptions): Promise<void> {
+    writeInfo("Creating SSH key in 1Password...");
+
+    await runOrExit({
+        commandArguments: [
+            "op",
+            "item",
+            "create",
+            "--category",
+            "SSH Key",
+            "--title",
+            options.title,
+            "--vault",
+            options.vault,
+            "--ssh-generate-key",
+            "ed25519",
+        ],
+    });
+}
+
+/**
+ * Ensures the shared SSH key exists in 1Password.
+ *
+ * @example
+ * await ensureSshKey();
+ */
+async function ensureSshKey(): Promise<void> {
+    const vault = resolveVault();
+
+    const options = {
+        title: KEY_TITLE,
+        vault,
+    };
+
+    const exists = await keyExists(options);
+
+    if (exists) {
+        writeSuccess(`SSH key already exists: ${KEY_TITLE}`);
+        writeInfo(`Vault: ${vault}`);
+        return;
+    }
+
+    await createSshKey(options);
+    writeSuccess(`SSH key created: ${KEY_TITLE}`);
+    writeInfo(`Vault: ${vault}`);
+    writeInfo("Add the public key to target hosts.");
+}
+
+/**
+ * Checks whether the SSH key item already exists.
+ *
+ * @param options - Item title and vault.
+ *
+ * @returns Whether the item exists.
+ *
+ * @example
+ * const exists = await keyExists({ title: "atelier-personal", vault: "Personal" });
+ */
+async function keyExists(options: KeyOptions): Promise<boolean> {
+    const result = await runCommand({
+        commandArguments: ["op", "item", "get", options.title, "--vault", options.vault],
+    });
+
+    const exists = result.exitCode === 0;
+
+    return exists;
+}
+
+/**
+ * Runs the authentication setup.
  *
  * @example
  * await main();
@@ -42,8 +120,13 @@ async function main(): Promise<void> {
     const profile = process.env.MISE_ENV ?? "";
     const isDesktop = profile !== "server";
     requireCommands(REQUIRED_COMMANDS);
-    writeHeading("GitHub authentication");
+    writeHeading("Authentication setup");
     const reference = resolveReference(defaultReference);
+
+    if (isDesktop) {
+        await ensureSshKey();
+    }
+
     await signIn(reference);
     writeSuccess("GitHub authentication complete.");
 
@@ -125,7 +208,7 @@ async function reportAgentKeys(socket: string): Promise<void> {
 
     if (noKeys) {
         writeWarning("No SSH keys found in the 1Password agent.");
-        writeInfo("Run `mise run setup-ssh-key` to create one.");
+        writeInfo("Ensure the SSH agent is enabled and atelier-personal is in the Personal vault.");
         return;
     }
 
@@ -189,6 +272,22 @@ function resolveReference(defaultReference: string): string {
 }
 
 /**
+ * Resolves the 1Password vault.
+ *
+ * @returns Vault name.
+ *
+ * @example
+ * const vault = resolveVault();
+ */
+function resolveVault(): string {
+    const configured = process.env.SSH_KEY_VAULT ?? "";
+    const hasOverride = configured !== "";
+    const vault = hasOverride ? configured : DEFAULT_VAULT;
+
+    return vault;
+}
+
+/**
  * Signs in to GitHub with a 1Password token.
  *
  * @param reference - Token reference.
@@ -220,6 +319,13 @@ function writeManualSteps(): void {
     for (const step of MANUAL_STEPS) {
         writeInfo(step);
     }
+}
+
+interface KeyOptions {
+    /** Item title. */
+    title: string;
+    /** 1Password vault name. */
+    vault: string;
 }
 
 const isMain = Bun.main === import.meta.path;

@@ -282,15 +282,10 @@ describe("profile isolation", () => {
         }
     });
 
-    it.each(DESKTOP_PROFILES)("defines the SSH key task on %s", async (profile) => {
-        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
-        expect(profileConfiguration).toContain("[tasks.setup-ssh-key]");
-        expect(profileConfiguration).toContain("setup-ssh-key.ts");
-    });
-
-    it.each(SERVER_PROFILES)("keeps the SSH key task off %s", async (profile) => {
+    it.each(PROFILES)("keeps SSH key setup inside authentication on %s", async (profile) => {
         const profileConfiguration = await readText(`mise/config.${profile}.toml`);
         expect(profileConfiguration).not.toContain("[tasks.setup-ssh-key]");
+        expect(profileConfiguration).toContain("[tasks.setup-authentication]");
     });
 
     it.each(DESKTOP_PROFILES)("keeps the 1Password SSH agent on %s", async (profile) => {
