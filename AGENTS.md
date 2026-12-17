@@ -61,7 +61,7 @@ documentation/                 Guides
 
 ## Validation
 
-Run `bun install` in `development/` before development checks.
+Run `mise -C development run install-dependencies` for local end-to-end prerequisites.
 
 ```bash
 mise -C development run format-check

@@ -8,7 +8,7 @@ run = "bun fmt --check source ../provisioning"
 
 [tasks.install-dependencies]
 description = "Install development dependencies"
-run = "mise install && bun install"
+run = "bun source/scripts/install-dependencies.ts"
 
 [tasks.lint-fix]
 description = "Fix lint issues"

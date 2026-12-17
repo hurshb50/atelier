@@ -76,54 +76,27 @@ The script runs bootstrap, doctor, an idempotent rerun, and a reboot automatical
 It then presents a profile-specific checklist and deletes the overlay and virtual machine afterward.
 Answer `y` for pass, `n` for fail, or `s` to skip.
 
-### Host prerequisites
+### Local setup
 
-Desktop:
-
-```bash
-sudo apt install git libvirt-daemon-system qemu-kvm qemu-utils openssh-client virt-viewer
-```
-
-Server:
+Run from `development/`:
 
 ```bash
-sudo apt install git multipass
+mise run install-dependencies
 ```
 
-Desktop hosts also need the libvirt group and default network:
+The task runs `mise install` and `bun install`, installs host packages, creates the test SSH key, configures libvirt, and creates the desktop base virtual machine.
+It downloads the Ubuntu 26.04 Desktop image and can take a while.
+Log out and back in after the first run so the libvirt group applies.
+
+Rebuild the desktop base virtual machine with:
 
 ```bash
-sudo usermod --append --groups libvirt "$(id -un)"
-sudo virsh net-autostart default
-sudo virsh net-start default
+mise run install-dependencies -- --force
 ```
 
-Log out and back in after changing groups.
-
-### Desktop base virtual machine
-
-Create one clean Ubuntu 26.04 Desktop virtual machine with:
-
-- User `tester`.
-- Passwordless sudo.
-- OpenSSH server.
-- Automatic login for `tester`.
-- No 1Password sign-in or personal credentials.
-- Public key from `~/.config/atelier/virtual-machines/test-key.pub` in `/home/tester/.ssh/authorized_keys`.
-
-Create the local SSH key on the host:
-
-```bash
-mkdir -p ~/.config/atelier/virtual-machines
-ssh-keygen -t ed25519 -N "" -f ~/.config/atelier/virtual-machines/test-key
-```
-
-Store the clean disk image at:
-
-```text
-~/.local/share/atelier/virtual-machines/ubuntu-26.04-desktop.qcow2
-```
-
+The desktop base virtual machine uses user `tester`, passwordless sudo, OpenSSH, automatic login, and the local test SSH key.
+The baseline image is stored at `~/.local/share/atelier/virtual-machines/ubuntu-26.04-desktop.qcow2`.
+The SSH key is stored at `~/.config/atelier/virtual-machines/test-key`.
 Never snapshot after signing in.
 Each run creates a disposable overlay and deletes it afterward.
 
