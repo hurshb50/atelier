@@ -16,6 +16,7 @@ import {
     writeUsage,
     writeWarning,
 } from "../../../provisioning/source/modules/terminal.ts";
+import { parseVirtualMachineAddress } from "../modules/end-to-end.ts";
 import {
     BASE_BUILDER_NAME,
     buildAutoinstallConfiguration,
@@ -41,8 +42,23 @@ const LIBVIRT_NETWORK_NAME = "default";
 const LIBVIRT_NETWORK_DEFINITION_PATH = "/usr/share/libvirt/networks/default.xml";
 const LIBVIRT_GROUP = "libvirt";
 const HYPERVISOR_USER = "libvirt-qemu";
+const TEST_USER_NAME = "tester";
 const ACTIVE_NETWORK_PATTERN = /^Active:\s+yes$/mu;
 const WHITESPACE_PATTERN = /\s+/u;
+const STARTUP_ATTEMPTS = 90;
+const SHUTDOWN_ATTEMPTS = 90;
+const VIRTUAL_MACHINE_DELAY_MS = 2000;
+
+const SSH_OPTIONS = [
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=5",
+    "-o",
+    "StrictHostKeyChecking=no",
+    "-o",
+    "UserKnownHostsFile=/dev/null",
+];
 
 const USAGE = `Usage: install-dependencies [--force]
 
@@ -95,18 +111,7 @@ async function buildBaseVirtualMachine(temporaryDirectory: string, publicKey: st
         throw new Error("Desktop base virtual machine installation failed.");
     }
 
-    await validatePrivileges();
-    const stateArguments = ["virsh", "domstate", BASE_BUILDER_NAME];
-    const stateResult = await runPrivileged(stateArguments);
-    ensureCommandSuccess(stateResult, "virsh domstate");
-    const state = stateResult.stdout.trim();
-    const stopped = state === "shut off";
-    const running = !stopped;
-
-    if (running) {
-        throw new Error("Desktop base virtual machine installation did not finish.");
-    }
-
+    await ensureBaseVirtualMachineStopped();
     const undefineArguments = ["virsh", "undefine", BASE_BUILDER_NAME];
     const undefineResult = await runPrivileged(undefineArguments);
     ensureCommandSuccess(undefineResult, "virsh undefine");
@@ -188,6 +193,37 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
             recursive: true,
         });
     }
+}
+
+/**
+ * Stops the installed base virtual machine if the installer rebooted into it.
+ *
+ * @example
+ * await ensureBaseVirtualMachineStopped();
+ */
+async function ensureBaseVirtualMachineStopped(): Promise<void> {
+    await validatePrivileges();
+    const state = await readBaseDomainState();
+    const stopped = state === "shut off";
+
+    if (stopped) {
+        return;
+    }
+
+    const running = state === "running";
+    const unexpected = !running;
+
+    if (unexpected) {
+        throw new Error(`Unexpected desktop base virtual machine state: ${state}`);
+    }
+
+    writeInfo("Waiting for the installed desktop system...");
+    const address = await waitForBaseSsh();
+    writeInfo("Shutting down the installed desktop system...");
+    const destination = `${TEST_USER_NAME}@${address}`;
+    const shutdownArguments = ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, destination, "sudo", "poweroff"];
+    await runCommand({ commandArguments: shutdownArguments });
+    await waitForBaseShutdown();
 }
 
 /**
@@ -497,6 +533,31 @@ async function installHostPackages(): Promise<void> {
 }
 
 /**
+ * Checks whether the base virtual machine SSH server is ready.
+ *
+ * @param address - Virtual machine IPv4 address, or null.
+ *
+ * @returns Whether SSH is ready.
+ *
+ * @example
+ * const ready = await isBaseSshReady("192.168.122.10");
+ */
+async function isBaseSshReady(address: null | string): Promise<boolean> {
+    const missing = address === null;
+
+    if (missing) {
+        return false;
+    }
+
+    const destination = `${TEST_USER_NAME}@${address}`;
+    const sshArguments = ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, destination, "true"];
+    const result = await runCommand({ commandArguments: sshArguments });
+    const ready = result.exitCode === 0;
+
+    return ready;
+}
+
+/**
  * Runs the developer setup command-line interface.
  *
  * @example
@@ -573,6 +634,23 @@ function privilegedArguments(commandArguments: Array<string>): Array<string> {
     }
 
     return ["sudo", ...commandArguments];
+}
+
+/**
+ * Reads the base virtual machine domain state.
+ *
+ * @returns Domain state.
+ *
+ * @example
+ * const state = await readBaseDomainState();
+ */
+async function readBaseDomainState(): Promise<string> {
+    const stateArguments = ["virsh", "domstate", BASE_BUILDER_NAME];
+    const stateResult = await runPrivileged(stateArguments);
+    ensureCommandSuccess(stateResult, "virsh domstate");
+    const state = stateResult.stdout.trim();
+
+    return state;
 }
 
 /**
@@ -678,6 +756,86 @@ async function validatePrivileges(): Promise<void> {
         commandArguments: ["sudo", "--validate"],
         interactive: true,
     });
+}
+
+/**
+ * Finds the base virtual machine IPv4 address.
+ *
+ * @returns IPv4 address, or null when unavailable.
+ *
+ * @example
+ * const address = await virtualMachineAddress();
+ */
+async function virtualMachineAddress(): Promise<null | string> {
+    const addressArguments = ["virsh", "domifaddr", BASE_BUILDER_NAME, "--source", "lease"];
+    const result = await runPrivileged(addressArguments);
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        return null;
+    }
+
+    return parseVirtualMachineAddress(result.stdout);
+}
+
+/**
+ * Waits for the base virtual machine to shut down.
+ *
+ * @param attempt - Current attempt number.
+ *
+ * @throws {Error} When shutdown times out.
+ *
+ * @example
+ * await waitForBaseShutdown();
+ */
+async function waitForBaseShutdown(attempt = 0): Promise<void> {
+    const state = await readBaseDomainState();
+    const stopped = state === "shut off";
+
+    if (stopped) {
+        return;
+    }
+
+    const exhausted = attempt + 1 >= SHUTDOWN_ATTEMPTS;
+
+    if (exhausted) {
+        throw new Error("Timed out waiting for the desktop base virtual machine to shut down.");
+    }
+
+    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
+    await waitForBaseShutdown(attempt + 1);
+}
+
+/**
+ * Waits for SSH access to the installed base virtual machine.
+ *
+ * @param attempt - Current attempt number.
+ *
+ * @returns SSH address.
+ *
+ * @throws {Error} When SSH access times out.
+ *
+ * @example
+ * const address = await waitForBaseSsh();
+ */
+async function waitForBaseSsh(attempt = 0): Promise<string> {
+    const address = await virtualMachineAddress();
+    const ready = await isBaseSshReady(address);
+    const reached = ready && address !== null;
+    const confirmedAddress = address ?? "";
+
+    if (reached) {
+        return confirmedAddress;
+    }
+
+    const exhausted = attempt + 1 >= STARTUP_ATTEMPTS;
+
+    if (exhausted) {
+        throw new Error("Timed out waiting for the installed desktop system.");
+    }
+
+    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
+    return waitForBaseSsh(attempt + 1);
 }
 
 interface CommandResult {

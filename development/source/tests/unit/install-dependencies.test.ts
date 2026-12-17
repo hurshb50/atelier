@@ -24,6 +24,7 @@ describe("install-dependencies helpers", () => {
         expect(configuration).toContain(AUTHORIZED_KEY);
         expect(configuration).toContain("NOPASSWD:ALL");
         expect(configuration).toContain("AutomaticLogin=tester");
+        expect(configuration).toContain("gnome-initial-setup-done");
         expect(configuration).toContain("shutdown: poweroff");
         expect(configuration).not.toContain("  ssh-ed25519");
     });

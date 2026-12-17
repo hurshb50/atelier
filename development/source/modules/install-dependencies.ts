@@ -57,6 +57,9 @@ autoinstall:
   late-commands:
     - curtin in-target --target=/target -- sh -c "printf '%s\\n' 'tester ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/tester && chmod 440 /etc/sudoers.d/tester"
     - curtin in-target --target=/target -- sh -c "printf '[daemon]\\nAutomaticLoginEnable=True\\nAutomaticLogin=tester\\n' > /etc/gdm3/custom.conf"
+    - curtin in-target --target=/target -- mkdir -p /home/tester/.config/gnome-initial-setup
+    - curtin in-target --target=/target -- touch /home/tester/.config/gnome-initial-setup-done /home/tester/.config/gnome-initial-setup/upgrade-26.04-done
+    - curtin in-target --target=/target -- chown -R tester:tester /home/tester/.config
   shutdown: poweroff
 `;
 }
