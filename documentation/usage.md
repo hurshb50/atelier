@@ -20,8 +20,7 @@ Replace `work-desktop` with your profile.
 
 Sign in to the 1Password app.
 
-Bootstrap preconfigures command-line interface integration and the SSH agent.
-Restart 1Password if it was already running.
+In Settings → Developer, enable "Integrate with 1Password CLI" and set up the SSH agent.
 
 ### Server
 
