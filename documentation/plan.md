@@ -27,9 +27,9 @@ There is no application code.
 
 ## Current State
 
-Stages 1 through 7 are complete and merged.
+Stages 1 through 8 are complete and merged.
 
-Stage 8 is pending.
+Stage 9 is pending.
 
 Repository layout today:
 
@@ -656,16 +656,32 @@ Validation:
 - `mise -C development run test-integration -- container`
 - `docker build -f development/Dockerfile -t atelier .`
 
-## Stage 8: Future Features — Pending
+## Stage 8: Developer Setup — Done
+
+Goal: automate local development host setup.
+
+Delivered:
+
+- `development/source/scripts/install-dependencies.ts`.
+- `mise -C development run install-dependencies` task.
+- Run `mise install` and `bun install`.
+- Install host packages, create the test SSH key, and configure libvirt.
+- Download Ubuntu 26.04 Desktop and create the base virtual machine with autoinstall.
+- Rebuild the base virtual machine only with `--force`.
+- Update documentation and tests.
+
+Validation:
+
+- Format check
+- Lint check
+- Type check
+- Unit tests
+- All four profile configuration checks
+
+## Stage 9: Future Features — Pending
 
 Track details in `documentation/ideas.md` until work starts:
 
-- Developer setup task
-  - Add `development/source/scripts/install-dependencies.ts`.
-  - Run `mise install` and `bun install`.
-  - Install host tools and create the local test SSH key.
-  - Enable libvirt and create the desktop base virtual machine.
-  - Rebuild base only with `--force`.
 - Provision `gcloud` for work desktop Secure Shell hosts.
 
 ## Fresh Agent Checklist

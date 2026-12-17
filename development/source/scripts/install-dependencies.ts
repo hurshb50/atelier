@@ -1,0 +1,593 @@
+#!/usr/bin/env bun
+
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { readCommandArguments, wantsHelp } from "../../../provisioning/source/modules/arguments.ts";
+import { runCommand, runOrExit } from "../../../provisioning/source/modules/command.ts";
+import { pathExists } from "../../../provisioning/source/modules/files.ts";
+import {
+    writeError,
+    writeHeading,
+    writeInfo,
+    writeSuccess,
+    writeUsage,
+    writeWarning,
+} from "../../../provisioning/source/modules/terminal.ts";
+import {
+    BASE_BUILDER_NAME,
+    buildAutoinstallConfiguration,
+    buildBaseVirtualMachineArguments,
+    DESKTOP_IMAGE_URL,
+    DEVELOPMENT_HOST_PACKAGES,
+} from "../modules/install-dependencies.ts";
+
+const EXIT_FAILURE = 1;
+const DEVELOPMENT_URL = new URL("../../", import.meta.url);
+const DEVELOPMENT_DIRECTORY = fileURLToPath(DEVELOPMENT_URL);
+const HOME_DIRECTORY = homedir();
+const VIRTUAL_MACHINE_DIRECTORY = join(HOME_DIRECTORY, ".local/share/atelier/virtual-machines");
+const BASE_IMAGE_PATH = join(VIRTUAL_MACHINE_DIRECTORY, "ubuntu-26.04-desktop.qcow2");
+const SSH_KEY_DIRECTORY = join(HOME_DIRECTORY, ".config/atelier/virtual-machines");
+const SSH_KEY_PATH = join(SSH_KEY_DIRECTORY, "test-key");
+const SSH_PUBLIC_KEY_PATH = `${SSH_KEY_PATH}.pub`;
+const IMAGE_CACHE_DIRECTORY = join(HOME_DIRECTORY, ".cache/atelier/virtual-machines");
+const DESKTOP_IMAGE_PATH = join(IMAGE_CACHE_DIRECTORY, "ubuntu-26.04-desktop-amd64.iso");
+const LIBVIRT_NETWORK_NAME = "default";
+const LIBVIRT_NETWORK_DEFINITION_PATH = "/usr/share/libvirt/networks/default.xml";
+const LIBVIRT_GROUP = "libvirt";
+const ACTIVE_NETWORK_PATTERN = /^Active:\s+yes$/mu;
+const WHITESPACE_PATTERN = /\s+/u;
+
+const USAGE = `Usage: install-dependencies [--force]
+
+Install development dependencies and host tools.
+Configure libvirt, create the test SSH key, and create the desktop base virtual machine.
+
+Options:
+  --force     Rebuild the desktop base virtual machine.
+  -h, --help  Show this help.`;
+
+/**
+ * Builds the desktop base virtual machine with autoinstall.
+ *
+ * @param temporaryDirectory - Directory for cloud-init seed files.
+ * @param publicKey - Authorized SSH public key.
+ *
+ * @throws {Error} When the installation fails or is incomplete.
+ *
+ * @example
+ * await buildBaseVirtualMachine("/tmp/atelier-base", "ssh-ed25519 AAAA");
+ */
+async function buildBaseVirtualMachine(temporaryDirectory: string, publicKey: string): Promise<void> {
+    const userDataPath = join(temporaryDirectory, "user-data");
+    const metadataPath = join(temporaryDirectory, "metadata");
+    const seedPath = join(temporaryDirectory, "seed.iso");
+    const configuration = buildAutoinstallConfiguration({ authorizedKey: publicKey });
+    await writeFile(userDataPath, configuration);
+    await writeFile(metadataPath, "instance-id: atelier-base\n");
+    const seedArguments = ["cloud-localds", seedPath, userDataPath, metadataPath];
+    const seedResult = await runCommand({ commandArguments: seedArguments });
+    ensureCommandSuccess(seedResult, "cloud-localds");
+
+    const installationArguments = buildBaseVirtualMachineArguments({
+        baseImagePath: BASE_IMAGE_PATH,
+        imagePath: DESKTOP_IMAGE_PATH,
+        seedPath,
+    });
+
+    const privilegedInstallation = privilegedArguments(installationArguments);
+
+    const result = await runCommand({
+        commandArguments: privilegedInstallation,
+        interactive: true,
+    });
+
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        throw new Error("Desktop base virtual machine installation failed.");
+    }
+
+    await validatePrivileges();
+    const stateArguments = ["virsh", "domstate", BASE_BUILDER_NAME];
+    const stateResult = await runPrivileged(stateArguments);
+    ensureCommandSuccess(stateResult, "virsh domstate");
+    const state = stateResult.stdout.trim();
+    const stopped = state === "shut off";
+    const running = !stopped;
+
+    if (running) {
+        throw new Error("Desktop base virtual machine installation did not finish.");
+    }
+
+    const undefineArguments = ["virsh", "undefine", BASE_BUILDER_NAME];
+    const undefineResult = await runPrivileged(undefineArguments);
+    ensureCommandSuccess(undefineResult, "virsh undefine");
+    const imageExists = await pathExists(BASE_IMAGE_PATH);
+    const imageMissing = !imageExists;
+
+    if (imageMissing) {
+        throw new Error(`Desktop base image is missing: ${BASE_IMAGE_PATH}`);
+    }
+}
+
+/**
+ * Removes a stale base builder domain.
+ *
+ * @example
+ * await cleanupBuilderDomain();
+ */
+async function cleanupBuilderDomain(): Promise<void> {
+    await validatePrivileges();
+    const domainArguments = ["virsh", "dominfo", BASE_BUILDER_NAME];
+    const info = await runPrivileged(domainArguments);
+    const exists = info.exitCode === 0;
+    const missing = !exists;
+
+    if (missing) {
+        return;
+    }
+
+    const destroyArguments = ["virsh", "destroy", BASE_BUILDER_NAME];
+    await runPrivileged(destroyArguments);
+    const undefineArguments = ["virsh", "undefine", BASE_BUILDER_NAME];
+    await runPrivileged(undefineArguments);
+}
+
+/**
+ * Ensures the desktop base virtual machine exists.
+ *
+ * @param publicKey - Authorized SSH public key.
+ * @param force - Whether to rebuild an existing base image.
+ *
+ * @example
+ * await ensureBaseVirtualMachine("ssh-ed25519 AAAA", false);
+ */
+async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Promise<void> {
+    const baseExists = await pathExists(BASE_IMAGE_PATH);
+    const keepExisting = baseExists && !force;
+
+    if (keepExisting) {
+        writeInfo(`Using existing desktop base image: ${BASE_IMAGE_PATH}`);
+
+        return;
+    }
+
+    await ensureDesktopImage();
+    await cleanupBuilderDomain();
+    const shouldRemove = force && baseExists;
+
+    if (shouldRemove) {
+        await rm(BASE_IMAGE_PATH, { force: true });
+    }
+
+    await mkdir(VIRTUAL_MACHINE_DIRECTORY, { recursive: true });
+    const temporaryParent = tmpdir();
+    const temporaryPrefix = join(temporaryParent, "atelier-base-");
+    const temporaryDirectory = await mkdtemp(temporaryPrefix);
+
+    try {
+        await buildBaseVirtualMachine(temporaryDirectory, publicKey);
+        writeSuccess(`Desktop base virtual machine created: ${BASE_IMAGE_PATH}`);
+    } catch (error) {
+        await cleanupBuilderDomain();
+        await rm(BASE_IMAGE_PATH, { force: true });
+        throw error;
+    } finally {
+        await rm(temporaryDirectory, {
+            force: true,
+            recursive: true,
+        });
+    }
+}
+
+/**
+ * Exits when a command failed.
+ *
+ * @param result - Command result.
+ * @param description - Command description.
+ *
+ * @throws {Error} When the command failed.
+ *
+ * @example
+ * ensureCommandSuccess(result, "virsh net-info");
+ */
+function ensureCommandSuccess(result: CommandResult, description: string): void {
+    const succeeded = result.exitCode === 0;
+
+    if (succeeded) {
+        return;
+    }
+
+    const stderr = result.stderr.trim();
+    const hasStderr = stderr !== "";
+    const stdout = result.stdout.trim();
+    const hasStdout = stdout !== "";
+    const output = hasStderr ? stderr : stdout;
+    const hasOutput = hasStderr || hasStdout;
+    const message = hasOutput ? output : `${description} failed.`;
+
+    throw new Error(message);
+}
+
+/**
+ * Downloads the Ubuntu Desktop installation image when missing.
+ *
+ * @example
+ * await ensureDesktopImage();
+ */
+async function ensureDesktopImage(): Promise<void> {
+    const imageExists = await pathExists(DESKTOP_IMAGE_PATH);
+
+    if (imageExists) {
+        writeInfo(`Using cached desktop image: ${DESKTOP_IMAGE_PATH}`);
+
+        return;
+    }
+
+    await mkdir(IMAGE_CACHE_DIRECTORY, { recursive: true });
+    writeInfo("Downloading Ubuntu Desktop image...");
+    const downloadArguments = ["curl", "-fL", "--output", DESKTOP_IMAGE_PATH, DESKTOP_IMAGE_URL];
+
+    const result = await runCommand({
+        commandArguments: downloadArguments,
+        interactive: true,
+    });
+
+    const failed = result.exitCode !== 0;
+
+    if (failed) {
+        await rm(DESKTOP_IMAGE_PATH, { force: true });
+        throw new Error("Ubuntu Desktop image download failed.");
+    }
+
+    writeSuccess("Ubuntu Desktop image downloaded.");
+}
+
+/**
+ * Adds the current user to the libvirt group.
+ *
+ * @example
+ * await ensureLibvirtGroup();
+ */
+async function ensureLibvirtGroup(): Promise<void> {
+    const isRoot = process.getuid?.() === 0;
+
+    if (isRoot) {
+        return;
+    }
+
+    const user = userInfo();
+    const username = user.username;
+    const idArguments = ["id", "-nG", username];
+    const result = await runCommand({ commandArguments: idArguments });
+    ensureCommandSuccess(result, "id -nG");
+    const groups = result.stdout.trim().split(WHITESPACE_PATTERN);
+    const inGroup = groups.includes(LIBVIRT_GROUP);
+
+    if (inGroup) {
+        writeInfo("User is already in the libvirt group.");
+
+        return;
+    }
+
+    const usermodArguments = ["usermod", "--append", "--groups", LIBVIRT_GROUP, username];
+    await runPrivilegedOrExit(usermodArguments, true);
+    writeWarning("Log out and back in to use libvirt without sudo.");
+}
+
+/**
+ * Ensures the default libvirt network is defined and active.
+ *
+ * @example
+ * await ensureLibvirtNetwork();
+ */
+async function ensureLibvirtNetwork(): Promise<void> {
+    const networkArguments = ["virsh", "net-info", LIBVIRT_NETWORK_NAME];
+    const info = await runPrivileged(networkArguments);
+    const defined = info.exitCode === 0;
+    const missing = !defined;
+    const definitionExists = await pathExists(LIBVIRT_NETWORK_DEFINITION_PATH);
+    const definitionMissing = missing && !definitionExists;
+
+    if (definitionMissing) {
+        throw new Error(`Missing libvirt network definition: ${LIBVIRT_NETWORK_DEFINITION_PATH}`);
+    }
+
+    const shouldDefine = missing && definitionExists;
+
+    if (shouldDefine) {
+        const defineArguments = ["virsh", "net-define", LIBVIRT_NETWORK_DEFINITION_PATH];
+        await runPrivilegedOrExit(defineArguments, true);
+    }
+
+    const autostartArguments = ["virsh", "net-autostart", LIBVIRT_NETWORK_NAME];
+    await runPrivilegedOrExit(autostartArguments, true);
+    const currentInfo = await runPrivileged(networkArguments);
+    ensureCommandSuccess(currentInfo, "virsh net-info");
+    const active = ACTIVE_NETWORK_PATTERN.test(currentInfo.stdout);
+    const inactive = !active;
+
+    if (inactive) {
+        const startArguments = ["virsh", "net-start", LIBVIRT_NETWORK_NAME];
+        await runPrivilegedOrExit(startArguments, true);
+    }
+}
+
+/**
+ * Ensures the test SSH key exists and returns its public key.
+ *
+ * @returns SSH public key text.
+ *
+ * @example
+ * const publicKey = await ensureSshKey();
+ */
+async function ensureSshKey(): Promise<string> {
+    await mkdir(SSH_KEY_DIRECTORY, {
+        mode: 0o700,
+        recursive: true,
+    });
+
+    const keyExists = await pathExists(SSH_KEY_PATH);
+    const keyMissing = !keyExists;
+
+    if (keyMissing) {
+        const keyArguments = ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", SSH_KEY_PATH];
+        await runOrExit({ commandArguments: keyArguments });
+        writeInfo(`Created SSH key: ${SSH_KEY_PATH}`);
+    }
+
+    const publicKeyExists = await pathExists(SSH_PUBLIC_KEY_PATH);
+    const publicKeyMissing = !publicKeyExists;
+
+    if (publicKeyMissing) {
+        const publicKeyArguments = ["ssh-keygen", "-y", "-f", SSH_KEY_PATH];
+        const result = await runCommand({ commandArguments: publicKeyArguments });
+        ensureCommandSuccess(result, "ssh-keygen");
+        await writeFile(SSH_PUBLIC_KEY_PATH, result.stdout, { mode: 0o644 });
+    }
+
+    const publicKey = await readFile(SSH_PUBLIC_KEY_PATH, "utf8");
+
+    return publicKey.trim();
+}
+
+/**
+ * Converts an unknown thrown value to text.
+ *
+ * @param error - Thrown value.
+ *
+ * @returns Error message.
+ *
+ * @example
+ * const message = errorMessage(new Error("failed"));
+ */
+function errorMessage(error: unknown): string {
+    const isError = error instanceof Error;
+
+    if (isError) {
+        return error.message;
+    }
+
+    return String(error);
+}
+
+/**
+ * Lists packages that are not installed.
+ *
+ * @param packages - Package names to inspect.
+ *
+ * @returns Missing package names.
+ *
+ * @example
+ * const missing = await findMissingPackages(["git"]);
+ */
+async function findMissingPackages(packages: Array<string>): Promise<Array<string>> {
+    const checks = packages.map(async (name) => {
+        const commandArguments = ["dpkg", "-s", name];
+        const result = await runCommand({ commandArguments });
+        const succeeded = result.exitCode === 0;
+        const installed = succeeded && result.stdout.includes("Status: install ok installed");
+
+        return installed ? null : name;
+    });
+
+    const results = await Promise.all(checks);
+    const missing = results.filter((name) => name !== null);
+
+    return missing;
+}
+
+/**
+ * Installs mise tools and Bun dependencies.
+ *
+ * @example
+ * await installDevelopmentDependencies();
+ */
+async function installDevelopmentDependencies(): Promise<void> {
+    await runOrExit({ commandArguments: ["mise", "install"] });
+    await runOrExit({ commandArguments: ["bun", "install"] });
+}
+
+/**
+ * Installs host packages for desktop and server checks.
+ *
+ * @example
+ * await installHostPackages();
+ */
+async function installHostPackages(): Promise<void> {
+    const missing = await findMissingPackages(DEVELOPMENT_HOST_PACKAGES);
+    const hasMissing = missing.length > 0;
+    const hasInstalled = !hasMissing;
+
+    if (hasInstalled) {
+        writeInfo("Host packages are already installed.");
+
+        return;
+    }
+
+    const names = missing.join(", ");
+    writeInfo(`Installing host packages: ${names}`);
+    await runPrivilegedOrExit(["apt-get", "update"], true);
+    const installArguments = ["apt-get", "install", "-y", "--no-install-recommends", ...missing];
+    await runPrivilegedOrExit(installArguments, true);
+    writeSuccess("Host packages installed.");
+}
+
+/**
+ * Runs the developer setup command-line interface.
+ *
+ * @example
+ * await main();
+ */
+async function main(): Promise<void> {
+    try {
+        await runSetup();
+    } catch (error) {
+        const message = errorMessage(error);
+        writeError(message);
+        process.exit(EXIT_FAILURE);
+    }
+}
+
+/**
+ * Adds privilege escalation when not running as root.
+ *
+ * @param commandArguments - Command arguments.
+ *
+ * @returns Privileged command arguments.
+ *
+ * @example
+ * const commandArguments = privilegedArguments(["apt-get", "update"]);
+ */
+function privilegedArguments(commandArguments: Array<string>): Array<string> {
+    const isRoot = process.getuid?.() === 0;
+
+    if (isRoot) {
+        return commandArguments;
+    }
+
+    return ["sudo", ...commandArguments];
+}
+
+/**
+ * Runs a privileged command and captures its output.
+ *
+ * @param commandArguments - Command arguments.
+ * @param interactive - Whether to inherit terminal streams.
+ *
+ * @returns Command result.
+ *
+ * @example
+ * const result = await runPrivileged(["virsh", "net-info", "default"]);
+ */
+async function runPrivileged(commandArguments: Array<string>, interactive = false): Promise<CommandResult> {
+    const argumentsWithPrivileges = privilegedArguments(commandArguments);
+
+    return runCommand({
+        commandArguments: argumentsWithPrivileges,
+        interactive,
+    });
+}
+
+/**
+ * Runs a privileged command and exits on failure.
+ *
+ * @param commandArguments - Command arguments.
+ * @param interactive - Whether to inherit terminal streams.
+ *
+ * @example
+ * await runPrivilegedOrExit(["apt-get", "update"], true);
+ */
+async function runPrivilegedOrExit(commandArguments: Array<string>, interactive = false): Promise<void> {
+    const argumentsWithPrivileges = privilegedArguments(commandArguments);
+
+    await runOrExit({
+        commandArguments: argumentsWithPrivileges,
+        interactive,
+    });
+}
+
+/**
+ * Runs the developer setup steps.
+ *
+ * @example
+ * await runSetup();
+ */
+async function runSetup(): Promise<void> {
+    const commandArguments = readCommandArguments();
+    const help = wantsHelp(commandArguments);
+
+    if (help) {
+        writeUsage(USAGE);
+
+        return;
+    }
+
+    const unexpected = commandArguments.filter((argument) => argument !== "--force");
+    const hasUnexpected = unexpected.length > 0;
+
+    if (hasUnexpected) {
+        const names = unexpected.join(", ");
+        writeError(`Unexpected arguments: ${names}`);
+        writeError("Run install-dependencies --help for usage.");
+        process.exit(EXIT_FAILURE);
+    }
+
+    const force = commandArguments.includes("--force");
+    process.chdir(DEVELOPMENT_DIRECTORY);
+    writeHeading("Installing development dependencies");
+    await installDevelopmentDependencies();
+    writeSuccess("Development dependencies installed.");
+    writeHeading("Installing host packages");
+    await validatePrivileges();
+    await installHostPackages();
+    writeSuccess("Host packages ready.");
+    writeHeading("Preparing test SSH key");
+    const publicKey = await ensureSshKey();
+    writeSuccess("Test SSH key ready.");
+    writeHeading("Configuring libvirt");
+    await ensureLibvirtGroup();
+    await ensureLibvirtNetwork();
+    writeSuccess("Libvirt ready.");
+    writeHeading("Preparing desktop base virtual machine");
+    await ensureBaseVirtualMachine(publicKey, force);
+    writeSuccess("Developer setup complete.");
+}
+
+/**
+ * Prompts for and caches sudo credentials.
+ *
+ * @example
+ * await validatePrivileges();
+ */
+async function validatePrivileges(): Promise<void> {
+    const isRoot = process.getuid?.() === 0;
+
+    if (isRoot) {
+        return;
+    }
+
+    await runOrExit({
+        commandArguments: ["sudo", "--validate"],
+        interactive: true,
+    });
+}
+
+interface CommandResult {
+    /** Process exit code. */
+    exitCode: number;
+    /** Standard error output. */
+    stderr: string;
+    /** Standard output. */
+    stdout: string;
+}
+
+const isMain = Bun.main === import.meta.path;
+
+if (isMain) {
+    await main();
+}

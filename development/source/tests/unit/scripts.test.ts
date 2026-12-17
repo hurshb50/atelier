@@ -11,11 +11,13 @@ const SETUP_AUTHENTICATION_URL = new URL(
 
 const SETUP_JIRA_URL = new URL("../../../../provisioning/source/scripts/setup-jira.ts", import.meta.url);
 const DOCTOR_URL = new URL("../../../../provisioning/source/scripts/doctor.ts", import.meta.url);
+const INSTALL_DEPENDENCIES_URL = new URL("../../scripts/install-dependencies.ts", import.meta.url);
 const TEST_INTEGRATION_URL = new URL("../../scripts/test-integration.ts", import.meta.url);
 const TEST_END_TO_END_URL = new URL("../../scripts/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
 const SETUP_JIRA = fileURLToPath(SETUP_JIRA_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);
+const INSTALL_DEPENDENCIES = fileURLToPath(INSTALL_DEPENDENCIES_URL);
 const TEST_INTEGRATION = fileURLToPath(TEST_INTEGRATION_URL);
 const TEST_END_TO_END = fileURLToPath(TEST_END_TO_END_URL);
 const TEMPORARY_DIRECTORY = tmpdir();
@@ -166,6 +168,21 @@ describe("doctor", () => {
         const result = await runScript(DOCTOR, []);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Missing profile.");
+    });
+});
+
+describe("install-dependencies", () => {
+    it("prints help", async () => {
+        const result = await runScript(INSTALL_DEPENDENCIES, ["--help"]);
+        expect(result.exitCode).toBe(0);
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toContain("Usage: install-dependencies");
+    });
+
+    it("rejects unexpected arguments", async () => {
+        const result = await runScript(INSTALL_DEPENDENCIES, ["extra"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unexpected arguments: extra");
     });
 });
 
