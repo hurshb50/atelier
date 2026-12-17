@@ -9,13 +9,11 @@ const SETUP_AUTHENTICATION_URL = new URL(
     import.meta.url,
 );
 
-const SETUP_SSH_KEY_URL = new URL("../../../../provisioning/source/scripts/setup-ssh-key.ts", import.meta.url);
 const DOCTOR_URL = new URL("../../../../provisioning/source/scripts/doctor.ts", import.meta.url);
 const INSTALL_DEPENDENCIES_URL = new URL("../../scripts/install-dependencies.ts", import.meta.url);
 const TEST_INTEGRATION_URL = new URL("../../scripts/test-integration.ts", import.meta.url);
 const TEST_END_TO_END_URL = new URL("../../scripts/test-end-to-end.ts", import.meta.url);
 const SETUP_AUTHENTICATION = fileURLToPath(SETUP_AUTHENTICATION_URL);
-const SETUP_SSH_KEY = fileURLToPath(SETUP_SSH_KEY_URL);
 const DOCTOR = fileURLToPath(DOCTOR_URL);
 const INSTALL_DEPENDENCIES = fileURLToPath(INSTALL_DEPENDENCIES_URL);
 const TEST_INTEGRATION = fileURLToPath(TEST_INTEGRATION_URL);
@@ -128,6 +126,7 @@ describe("setup-authentication", () => {
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
             expect(result.stdout).toContain("Run `gh auth status` to verify.");
+            expect(result.stdout).not.toContain("SSH key");
             expect(result.stdout).not.toContain("Sign in to 1Password");
             expect(result.stdout).not.toContain("Docker group");
             expect(result.stdout).not.toContain("ssh -T git@github.com");
@@ -159,6 +158,7 @@ describe("setup-authentication", () => {
 
                 const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], desktop);
                 expect(result.exitCode).toBe(0);
+                expect(result.stdout).toContain("SSH key created: atelier-personal");
                 expect(result.stdout).toContain("1Password SSH agent socket found.");
                 expect(result.stdout).toContain("256 SHA256:test atelier-personal (ED25519)");
             } finally {
@@ -167,72 +167,16 @@ describe("setup-authentication", () => {
         });
     });
 
-    it("rejects a missing reference", async () => {
-        await withStubs(async (environment) => {
-            const result = await runScript(SETUP_AUTHENTICATION, [], environment);
-            expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("Missing default GitHub token reference.");
-            expect(result.stdout).toContain("GitHub authentication");
-        });
-    });
-
-    it("rejects a non-1Password reference", async () => {
-        await withStubs(async (environment) => {
-            const result = await runScript(SETUP_AUTHENTICATION, ["https://example.com/token"], environment);
-            expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("GitHub token reference must start with op://.");
-        });
-    });
-});
-
-describe("setup-ssh-key", () => {
-    it("prints help", async () => {
-        const result = await runScript(SETUP_SSH_KEY, ["--help"]);
-        expect(result.exitCode).toBe(0);
-        expect(result.stderr).toBe("");
-        expect(result.stdout).toContain("Usage: setup-ssh-key");
-    });
-
-    it("creates the shared Ed25519 SSH key", async () => {
-        await withStubs(async (environment) => {
-            const result = await runScript(SETUP_SSH_KEY, [], environment);
-            expect(result.exitCode).toBe(0);
-            expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("SSH key created: atelier-personal");
-            const argumentsPath = opArgumentsPath(environment);
-            const argumentsText = await Bun.file(argumentsPath).text();
-            const argumentsLines = argumentsText.trimEnd().split("\n");
-
-            expect(argumentsLines).toEqual([
-                "item",
-                "get",
-                "atelier-personal",
-                "--vault",
-                "Personal",
-                "item",
-                "create",
-                "--category",
-                "SSH Key",
-                "--title",
-                "atelier-personal",
-                "--vault",
-                "Personal",
-                "--ssh-generate-key",
-                "ed25519",
-            ]);
-        });
-    });
-
-    it("skips an existing key", async () => {
+    it("skips an existing SSH key on desktop", async () => {
         await withStubs(async (environment) => {
             const existing = {
                 ...environment,
+                MISE_ENV: "desktop",
                 OP_ITEM_GET_EXIT: "0",
             };
 
-            const result = await runScript(SETUP_SSH_KEY, [], existing);
+            const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], existing);
             expect(result.exitCode).toBe(0);
-            expect(result.stderr).toBe("");
             expect(result.stdout).toContain("SSH key already exists: atelier-personal");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
@@ -244,16 +188,34 @@ describe("setup-ssh-key", () => {
         await withStubs(async (environment) => {
             const overridden = {
                 ...environment,
+                MISE_ENV: "desktop",
                 SSH_KEY_VAULT: "Backup",
             };
 
-            const result = await runScript(SETUP_SSH_KEY, [], overridden);
+            const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], overridden);
             expect(result.exitCode).toBe(0);
             expect(result.stdout).toContain("SSH key created: atelier-personal");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             expect(argumentsText).toContain("--vault\nBackup");
             expect(argumentsText).toContain("--title\natelier-personal");
+        });
+    });
+
+    it("rejects a missing reference", async () => {
+        await withStubs(async (environment) => {
+            const result = await runScript(SETUP_AUTHENTICATION, [], environment);
+            expect(result.exitCode).toBe(1);
+            expect(result.stderr).toContain("Missing default GitHub token reference.");
+            expect(result.stdout).toContain("Authentication setup");
+        });
+    });
+
+    it("rejects a non-1Password reference", async () => {
+        await withStubs(async (environment) => {
+            const result = await runScript(SETUP_AUTHENTICATION, ["https://example.com/token"], environment);
+            expect(result.exitCode).toBe(1);
+            expect(result.stderr).toContain("GitHub token reference must start with op://.");
         });
     });
 });

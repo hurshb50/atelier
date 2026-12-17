@@ -18,8 +18,7 @@ const DESKTOP_CHECKLIST = [
     "Brave launches with expected policies and extensions.",
     "Shell opens with expected prompt, completion, and aliases.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows desktop.",
-    "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
-    "SSH key exists: `cd ~/.dotfiles && mise run setup-ssh-key`.",
+    "Authentication works: `cd ~/.dotfiles && mise run setup-authentication` creates `atelier-personal` and lists agent keys; `gh auth status` passes.",
 ];
 
 const SERVER_CHECKLIST = [

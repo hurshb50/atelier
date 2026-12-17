@@ -31,7 +31,8 @@ describe("end-to-end helpers", () => {
         expect(combined).toContain("Zed");
         expect(combined).toContain("Brave");
         expect(combined).toContain("Profile is saved");
-        expect(combined).toContain("setup-ssh-key");
+        expect(combined).toContain("setup-authentication");
+        expect(combined).toContain("atelier-personal");
         expect(combined).toContain("localhost echo ok");
         expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");

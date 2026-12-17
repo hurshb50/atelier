@@ -55,11 +55,11 @@ The tracked `~/.ssh/config` routes `Host *` to the agent.
 GitHub uses `gh`, not SSH.
 The server profile uses local keys.
 
-Create the shared key once:
+Run authentication once to create the shared key:
 
 ```bash
 cd ~/.dotfiles
-mise run setup-ssh-key
+mise run setup-authentication
 ```
 
 The key is Ed25519 and titled `atelier-personal`.
@@ -74,10 +74,9 @@ Run tasks from the checkout:
 ```bash
 cd ~/.dotfiles
 mise run setup-authentication
-mise run setup-ssh-key
 ```
 
-`setup-ssh-key` is desktop-only.
+On desktop, authentication also creates the shared SSH key.
 Set `MISE_ENV=<profile>` to override the saved profile.
 Show task help with `mise run <task> -- --help`.
 
