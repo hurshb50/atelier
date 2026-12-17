@@ -52,26 +52,6 @@ mode = "symlink-each"
 root = "provisioning/dotfiles/desktop"
 target = "~"
 
-[dotfile_groups.work]
-mode = "symlink-each"
-root = "provisioning/dotfiles/work"
-target = "~"
-
-[dotfile_groups.personal]
-mode = "symlink-each"
-root = "provisioning/dotfiles/personal"
-target = "~"
-
-[dotfile_groups.work-desktop]
-mode = "symlink-each"
-root = "provisioning/dotfiles/work-desktop"
-target = "~"
-
-[dotfile_groups.personal-desktop]
-mode = "symlink-each"
-root = "provisioning/dotfiles/personal-desktop"
-target = "~"
-
 [dotfiles]
 "~" = { mode = "symlink-each", source = "../provisioning/dotfiles/common" }
 

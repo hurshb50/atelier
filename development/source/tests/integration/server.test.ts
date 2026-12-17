@@ -7,13 +7,13 @@ import { runCommand } from "../../../../provisioning/source/modules/command.ts";
 const REPOSITORY_URL = new URL("../../../../", import.meta.url);
 const REPOSITORY_ROOT = fileURLToPath(REPOSITORY_URL);
 const IMAGE = "atelier-integration-server";
-const PROFILE = "work-server";
+const PROFILE = "server";
 const BUILD_TIMEOUT = 900_000;
 const RUN_TIMEOUT = 300_000;
-const DOCTOR_COMMAND = "cd ~/.dotfiles && MISE_ENV=work-server mise run doctor";
+const DOCTOR_COMMAND = "cd ~/.dotfiles && MISE_ENV=server mise run doctor";
 
 const RERUN_COMMAND =
-    "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E work-server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=work-server mise run doctor";
+    "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=server mise run doctor";
 
 async function buildImage(): Promise<void> {
     const dockerfile = join(REPOSITORY_ROOT, "development/Dockerfile");

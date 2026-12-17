@@ -21,7 +21,7 @@ const FILE_MODE = 0o644;
  * @returns Binary path, or an empty string.
  *
  * @example
- * const path = await findMiseZed("work-desktop");
+ * const path = await findMiseZed("desktop");
  */
 async function findMiseZed(profile: string): Promise<string> {
     const miseBinary = process.env.MISE_BIN ?? "mise";
@@ -47,7 +47,7 @@ async function findMiseZed(profile: string): Promise<string> {
  * @returns Absolute binary path, or an empty string.
  *
  * @example
- * const zedBinary = await findZedBinary("work-desktop");
+ * const zedBinary = await findZedBinary("desktop");
  */
 async function findZedBinary(profile: string): Promise<string> {
     const misePath = await findMiseZed(profile);

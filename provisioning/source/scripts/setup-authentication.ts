@@ -27,20 +27,11 @@ const DESKTOP_STEPS = [
     "3. Enable SSH agent.",
     "4. Enable system authentication.",
     "5. Keep 1Password in the system tray.",
-    "6. Add SSH keys to 1Password.",
-    "7. Add public keys to GitHub.",
-    "8. Test `ssh -T git@github.com`.",
-    "9. Test `gh auth status`.",
-    "10. Log out and back in for the Docker group.",
+    "6. Test `gh auth status`.",
+    "7. Log out and back in for the Docker group.",
 ];
 
-const SERVER_STEPS = [
-    "1. Add SSH keys manually if needed.",
-    "2. Add public keys to GitHub.",
-    "3. Test `ssh -T git@github.com`.",
-    "4. Test `gh auth status`.",
-    "5. Log out and back in for the Docker group.",
-];
+const SERVER_STEPS = ["1. Test `gh auth status`.", "2. Log out and back in for the Docker group."];
 
 /**
  * Runs the GitHub authentication setup.
@@ -59,7 +50,7 @@ async function main(): Promise<void> {
 
     const defaultReference = readDefaultReference(commandArguments);
     const profile = process.env.MISE_ENV ?? "";
-    const isServer = profile.endsWith("-server");
+    const isServer = profile === "server";
     const isDesktop = !isServer;
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("GitHub authentication");
@@ -82,7 +73,7 @@ async function main(): Promise<void> {
  * @returns Default reference, or an empty string when missing.
  *
  * @example
- * const reference = readDefaultReference(["op://Work/GitHub/token"]);
+ * const reference = readDefaultReference(["op://Personal/GitHub/token"]);
  */
 function readDefaultReference(commandArguments: Array<string>): string {
     const [reference = ""] = commandArguments;
@@ -118,7 +109,7 @@ async function reportAgentSocket(): Promise<void> {
  * @returns Reference to read from 1Password.
  *
  * @example
- * const reference = resolveReference("op://Work/GitHub/token");
+ * const reference = resolveReference("op://Personal/GitHub/token");
  */
 function resolveReference(defaultReference: string): string {
     const configured = process.env.GITHUB_TOKEN_REFERENCE ?? "";
@@ -148,7 +139,7 @@ function resolveReference(defaultReference: string): string {
  * @param reference - Token reference.
  *
  * @example
- * await signIn("op://Work/GitHub/token");
+ * await signIn("op://Personal/GitHub/token");
  */
 async function signIn(reference: string): Promise<void> {
     writeInfo("Reading GitHub token from 1Password...");

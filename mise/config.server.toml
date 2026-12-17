@@ -1,5 +1,5 @@
 [bootstrap]
-dotfile_groups = ["personal"]
+dotfile_groups = []
 
 [tasks.setup-authentication]
 description = "Sign in to GitHub using 1Password"
@@ -7,4 +7,4 @@ run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}
 
 [tasks.doctor]
 description = "Check machine state for the active profile"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/doctor.ts personal-server"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/doctor.ts server"

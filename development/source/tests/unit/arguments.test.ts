@@ -9,12 +9,12 @@ describe("wantsHelp", () => {
     });
 
     it("ignores other arguments", () => {
-        const help = wantsHelp(["op://Work/GitHub/token"]);
+        const help = wantsHelp(["op://Personal/GitHub/token"]);
         expect(help).toBe(false);
     });
 
     it("detects help after positional arguments", () => {
-        const help = wantsHelp(["op://Work/GitHub/token", "--help"]);
+        const help = wantsHelp(["op://Personal/GitHub/token", "--help"]);
         expect(help).toBe(true);
     });
 });

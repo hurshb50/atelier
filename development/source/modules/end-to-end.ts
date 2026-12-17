@@ -1,6 +1,5 @@
-const PROFILES = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
-const DESKTOP_PROFILES = new Set(["personal-desktop", "work-desktop"]);
-const WORK_PROFILES = new Set(["work-desktop", "work-server"]);
+const PROFILES = ["desktop", "server"];
+const DESKTOP_PROFILES = new Set(["desktop"]);
 const ADDRESS_PATTERN = /ipv4\s+(\d{1,3}(?:\.\d{1,3}){3})\//u;
 
 const DESKTOP_CHECKLIST = [
@@ -11,18 +10,17 @@ const DESKTOP_CHECKLIST = [
     "Brave launches with expected policies and extensions.",
     "Shell opens with expected prompt, completion, and aliases.",
     "1Password app is signed in, with command-line interface and SSH agent enabled.",
-    "GitHub authentication works: `ssh -T git@github.com` and `gh auth status`.",
+    "GitHub authentication works with `gh auth status`.",
 ];
 
 const SERVER_CHECKLIST = [
     "Shell opens with expected prompt, completion, and aliases after reboot.",
     "1Password command-line interface sign-in works.",
-    "GitHub authentication works: `ssh -T git@github.com` and `gh auth status`.",
+    "GitHub authentication works with `gh auth status`.",
 ];
 
-const JIRA_ITEM = "Jira setup works with `mise run setup-jira`.";
-const DESKTOP_SECURE_SHELL_ITEM = "Secure Shell works for GitHub and configured hosts.";
-const SERVER_SECURE_SHELL_ITEM = "Secure Shell keys work for GitHub and configured hosts.";
+const DESKTOP_SECURE_SHELL_ITEM = "Secure Shell uses the 1Password agent.";
+const SERVER_SECURE_SHELL_ITEM = "Secure Shell works with local keys.";
 
 /**
  * Builds a libvirt domain configuration for a disposable overlay.
@@ -89,16 +87,14 @@ function buildDesktopDomainConfiguration(options: DesktopDomainOptions): string 
  * @returns Profile-specific checklist items.
  *
  * @example
- * const items = checklistFor("work-desktop");
+ * const items = checklistFor("desktop");
  */
 function checklistFor(profile: string): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
-    const isWork = WORK_PROFILES.has(profile);
     const base = isDesktop ? DESKTOP_CHECKLIST : SERVER_CHECKLIST;
-    const jiraItems = isWork ? [JIRA_ITEM] : [];
     const secureShellItem = isDesktop ? DESKTOP_SECURE_SHELL_ITEM : SERVER_SECURE_SHELL_ITEM;
 
-    return [...base, ...jiraItems, secureShellItem];
+    return [...base, secureShellItem];
 }
 
 /**
@@ -128,7 +124,7 @@ function escapeXml(value: string): string {
  * @returns Whether the profile is a desktop profile.
  *
  * @example
- * const desktop = isDesktopProfile("work-desktop");
+ * const desktop = isDesktopProfile("desktop");
  */
 function isDesktopProfile(profile: string): boolean {
     return DESKTOP_PROFILES.has(profile);

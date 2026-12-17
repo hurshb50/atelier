@@ -11,7 +11,7 @@ const EXIT_FAILURE = 1;
  * @returns Trimmed secret value.
  *
  * @example
- * const token = await readSecret("op://Work/GitHub/token");
+ * const token = await readSecret("op://Personal/GitHub/token");
  */
 async function readSecret(reference: string): Promise<string> {
     const result = await runCommand({

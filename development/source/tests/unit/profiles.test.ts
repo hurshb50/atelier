@@ -2,19 +2,15 @@ import { describe, expect, it } from "bun:test";
 import { lstat, readdir } from "node:fs/promises";
 
 const REPOSITORY_ROOT = new URL("../../../../", import.meta.url);
-const PROFILES = ["work-desktop", "work-server", "personal-desktop", "personal-server"];
-const DESKTOP_PROFILES = ["work-desktop", "personal-desktop"];
-const SERVER_PROFILES = ["work-server", "personal-server"];
-const WORK_PROFILES = ["work-desktop", "work-server"];
-const PERSONAL_PROFILES = ["personal-desktop", "personal-server"];
+const PROFILES = ["desktop", "server"];
+const DESKTOP_PROFILES = ["desktop"];
+const SERVER_PROFILES = ["server"];
 const DEVELOPMENT_CONFIGURATION = "development/mise/config.toml";
 const SCRIPT_DIRECTORIES = ["provisioning/source/scripts", "development/source/scripts"];
 
 const PROFILE_GROUPS: Record<string, Array<string>> = {
-    "personal-desktop": ["desktop", "personal", "personal-desktop"],
-    "personal-server": ["personal"],
-    "work-desktop": ["desktop", "work", "work-desktop"],
-    "work-server": ["work"],
+    desktop: ["desktop"],
+    server: [],
 };
 
 async function configurationSourcesExist(): Promise<Array<boolean>> {
@@ -160,7 +156,7 @@ interface MiseConfiguration {
 }
 
 describe("profile isolation", () => {
-    it("has exactly four profile configurations", async () => {
+    it("has exactly two profile configurations", async () => {
         const configurations = await readMiseConfigurations();
         const names = configurations.map((configuration) => configuration.name);
 
@@ -194,9 +190,20 @@ describe("profile isolation", () => {
         expect(results).not.toContain(false);
     });
 
-    it.each(SERVER_PROFILES)("has no profile dotfile folder for %s", async (profile) => {
-        const exists = await fileExists(`provisioning/dotfiles/${profile}`);
+    it("has no server dotfile folder", async () => {
+        const exists = await fileExists("provisioning/dotfiles/server");
         expect(exists).toBe(false);
+    });
+
+    it("removes work profile files", async () => {
+        const workConfiguration = await fileExists("mise/config.work-desktop.toml");
+        const workDotfiles = await fileExists("provisioning/dotfiles/work");
+        const workPolicies = await fileExists("provisioning/policies/work-desktop");
+        const setupJira = await fileExists("provisioning/source/scripts/setup-jira.ts");
+        expect(workConfiguration).toBe(false);
+        expect(workDotfiles).toBe(false);
+        expect(workPolicies).toBe(false);
+        expect(setupJira).toBe(false);
     });
 
     it.each(DESKTOP_PROFILES)("includes the shared desktop module in %s", async (profile) => {
@@ -204,10 +211,11 @@ describe("profile isolation", () => {
         expect(text).toContain('include = ["./desktop.toml"]');
     });
 
-    it("keeps shared desktop files in desktop layer", async () => {
+    it("keeps desktop files in the desktop layer", async () => {
         const paths = [
             "provisioning/dotfiles/desktop/.config/zed/AGENTS.md",
             "provisioning/dotfiles/desktop/.config/zed/keymap.json",
+            "provisioning/dotfiles/desktop/.config/zed/settings.json",
             "provisioning/dotfiles/desktop/.local/share/backgrounds/horizontal-wallpaper.jpeg",
             "provisioning/dotfiles/desktop/.local/share/fonts/nerd-fonts-symbols/symbols-nerd-font-regular.otf",
         ];
@@ -260,48 +268,38 @@ describe("profile isolation", () => {
         expect(text).not.toContain("zed-industries/zed");
     });
 
-    it.each(WORK_PROFILES)("keeps Jira on %s", async (profile) => {
+    it.each(PROFILES)("uses personal vault references on %s", async (profile) => {
         const profileConfiguration = await readText(`mise/config.${profile}.toml`);
-        const globalConfiguration = await readText("provisioning/dotfiles/work/.config/mise/config.toml");
-        expect(profileConfiguration).toContain("[tasks.setup-jira]");
-        expect(globalConfiguration).toContain("jira-cli");
-    });
-
-    it.each(PERSONAL_PROFILES)("keeps Jira off %s", async (profile) => {
-        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
-        const globalConfiguration = await readText("provisioning/dotfiles/personal/.config/mise/config.toml");
-        expect(profileConfiguration).not.toContain("[tasks.setup-jira]");
-        expect(globalConfiguration).not.toContain("jira-cli");
-    });
-
-    it.each(WORK_PROFILES)("keeps personal secrets off %s", async (profile) => {
-        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
-        const globalConfiguration = await readText("provisioning/dotfiles/work/.config/mise/config.toml");
-        expect(profileConfiguration).not.toContain("op://Personal");
-        expect(globalConfiguration).not.toContain("op://Personal");
-    });
-
-    it.each(PERSONAL_PROFILES)("keeps work secrets off %s", async (profile) => {
-        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
-        const globalConfiguration = await readText("provisioning/dotfiles/personal/.config/mise/config.toml");
         expect(profileConfiguration).toContain("op://Personal");
         expect(profileConfiguration).not.toContain("op://Work");
-        expect(globalConfiguration).not.toContain("op://Work");
     });
 
-    it("keeps GCP SSH hosts on work desktop only", async () => {
-        const workDesktopSsh = await readText("provisioning/dotfiles/work-desktop/.ssh/config");
-        const personalDesktopSsh = await readText("provisioning/dotfiles/personal-desktop/.ssh/config");
-        expect(workDesktopSsh).toContain("hpatel-dynamometer");
-        expect(personalDesktopSsh).not.toContain("hpatel-dynamometer");
+    it("keeps work vault references out of mise configurations", async () => {
+        const configurations = await readMiseConfigurations();
+
+        for (const configuration of configurations) {
+            expect(configuration.text).not.toContain("op://Work");
+        }
+    });
+
+    it.each(DESKTOP_PROFILES)("defines the SSH key task on %s", async (profile) => {
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        expect(profileConfiguration).toContain("[tasks.setup-ssh-key]");
+        expect(profileConfiguration).toContain("setup-ssh-key.ts Personal");
+    });
+
+    it.each(SERVER_PROFILES)("keeps the SSH key task off %s", async (profile) => {
+        const profileConfiguration = await readText(`mise/config.${profile}.toml`);
+        expect(profileConfiguration).not.toContain("[tasks.setup-ssh-key]");
     });
 
     it.each(DESKTOP_PROFILES)("keeps the 1Password SSH agent on %s", async (profile) => {
         const sshConfiguration = await readText(`provisioning/dotfiles/${profile}/.ssh/config`);
         expect(sshConfiguration).toContain("IdentityAgent");
+        expect(sshConfiguration).not.toContain("hpatel-dynamometer");
     });
 
-    it.each(SERVER_PROFILES)("has no desktop SSH configuration on %s", async (profile) => {
+    it.each(SERVER_PROFILES)("has no SSH configuration on %s", async (profile) => {
         const exists = await fileExists(`provisioning/dotfiles/${profile}/.ssh/config`);
         expect(exists).toBe(false);
     });

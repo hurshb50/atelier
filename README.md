@@ -19,13 +19,15 @@ exec "$SHELL" -l
 ## Bootstrap
 
 ```bash
-mise -E work-desktop bootstrap \
+mise -E desktop bootstrap \
   --from https://github.com/hurshb50/atelier.git \
   --from-dir ~/.dotfiles \
   --force-dotfiles \
+  --save-env \
   --yes
 ```
 
-Profiles: `work-desktop`, `work-server`, `personal-desktop`, `personal-server`.
+Profiles: `desktop`, `server`.
+`--save-env` persists the profile for later commands.
 
 See [usage](documentation/usage.md), [development](documentation/development.md), and [ideas](documentation/ideas.md).
