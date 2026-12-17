@@ -285,7 +285,7 @@ describe("profile isolation", () => {
     it.each(DESKTOP_PROFILES)("defines the SSH key task on %s", async (profile) => {
         const profileConfiguration = await readText(`mise/config.${profile}.toml`);
         expect(profileConfiguration).toContain("[tasks.setup-ssh-key]");
-        expect(profileConfiguration).toContain("setup-ssh-key.ts Personal");
+        expect(profileConfiguration).toContain("setup-ssh-key.ts");
     });
 
     it.each(SERVER_PROFILES)("keeps the SSH key task off %s", async (profile) => {

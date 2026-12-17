@@ -21,17 +21,7 @@ Arguments:
 Options:
   -h, --help  Show this help.`;
 
-const DESKTOP_STEPS = [
-    "1. Sign in to 1Password.",
-    "2. Enable command-line interface integration.",
-    "3. Enable SSH agent.",
-    "4. Enable system authentication.",
-    "5. Keep 1Password in the system tray.",
-    "6. Test `gh auth status`.",
-    "7. Log out and back in for the Docker group.",
-];
-
-const SERVER_STEPS = ["1. Test `gh auth status`.", "2. Log out and back in for the Docker group."];
+const MANUAL_STEPS = ["1. Run `gh auth status` to verify."];
 
 /**
  * Runs the GitHub authentication setup.
@@ -50,8 +40,7 @@ async function main(): Promise<void> {
 
     const defaultReference = readDefaultReference(commandArguments);
     const profile = process.env.MISE_ENV ?? "";
-    const isServer = profile === "server";
-    const isDesktop = !isServer;
+    const isDesktop = profile !== "server";
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("GitHub authentication");
     const reference = resolveReference(defaultReference);
@@ -62,7 +51,7 @@ async function main(): Promise<void> {
         await reportAgentSocket();
     }
 
-    writeManualSteps(isServer);
+    writeManualSteps();
 }
 
 /**
@@ -156,16 +145,13 @@ async function signIn(reference: string): Promise<void> {
 /**
  * Prints the remaining manual steps.
  *
- * @param isServer - Whether the active profile is a server.
- *
  * @example
- * writeManualSteps(false);
+ * writeManualSteps();
  */
-function writeManualSteps(isServer: boolean): void {
-    const steps = isServer ? SERVER_STEPS : DESKTOP_STEPS;
+function writeManualSteps(): void {
     writeHeading("Remaining manual steps");
 
-    for (const step of steps) {
+    for (const step of MANUAL_STEPS) {
         writeInfo(step);
     }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { hostname, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -112,12 +112,14 @@ describe("setup-authentication", () => {
         expect(result.stdout).toContain("Usage: setup-authentication");
     });
 
-    it("uses server guidance for server profiles", async () => {
+    it("prints only verification guidance for server profiles", async () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], environment);
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("Test `gh auth status`.");
+            expect(result.stdout).toContain("Run `gh auth status` to verify.");
+            expect(result.stdout).not.toContain("Sign in to 1Password");
+            expect(result.stdout).not.toContain("Docker group");
             expect(result.stdout).not.toContain("ssh -T git@github.com");
             expect(result.stdout).not.toContain("agent socket");
         });
@@ -149,22 +151,21 @@ describe("setup-ssh-key", () => {
         expect(result.stdout).toContain("Usage: setup-ssh-key");
     });
 
-    it("rejects a missing vault", async () => {
+    it("rejects a missing name", async () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_SSH_KEY, [], environment);
             expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("Missing 1Password vault.");
+            expect(result.stderr).toContain("Missing SSH key name.");
             expect(result.stdout).toContain("SSH key setup");
         });
     });
 
-    it("creates an Ed25519 SSH key with a default title", async () => {
+    it("creates an Ed25519 SSH key", async () => {
         await withStubs(async (environment) => {
-            const expectedTitle = `atelier-${hostname()}`;
-            const result = await runScript(SETUP_SSH_KEY, ["Personal"], environment);
+            const result = await runScript(SETUP_SSH_KEY, ["laptop"], environment);
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain(`SSH key created: ${expectedTitle}`);
+            expect(result.stdout).toContain("SSH key created: atelier-laptop");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             const argumentsLines = argumentsText.trimEnd().split("\n");
@@ -175,7 +176,7 @@ describe("setup-ssh-key", () => {
                 "--category",
                 "SSH Key",
                 "--title",
-                expectedTitle,
+                "atelier-laptop",
                 "--vault",
                 "Personal",
                 "--ssh-generate-key",
@@ -184,14 +185,14 @@ describe("setup-ssh-key", () => {
         });
     });
 
-    it("accepts a title and vault override", async () => {
+    it("accepts a vault override", async () => {
         await withStubs(async (environment) => {
             const overridden = {
                 ...environment,
                 SSH_KEY_VAULT: "Backup",
             };
 
-            const result = await runScript(SETUP_SSH_KEY, ["Personal", "atelier-test"], overridden);
+            const result = await runScript(SETUP_SSH_KEY, ["test"], overridden);
             expect(result.exitCode).toBe(0);
             expect(result.stdout).toContain("SSH key created: atelier-test");
             const argumentsPath = opArgumentsPath(environment);

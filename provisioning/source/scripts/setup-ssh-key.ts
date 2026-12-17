@@ -1,21 +1,19 @@
 #!/usr/bin/env bun
 
-import { hostname } from "node:os";
-
 import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
 import { requireCommands, runOrExit } from "../modules/command.ts";
 import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../modules/terminal.ts";
 
+const DEFAULT_VAULT = "Personal";
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["op"];
 
-const USAGE = `Usage: setup-ssh-key [VAULT] [TITLE]
+const USAGE = `Usage: setup-ssh-key <NAME>
 
-Create an Ed25519 SSH key in 1Password.
+Create an Ed25519 SSH key in 1Password as atelier-<NAME>.
 
 Arguments:
-  VAULT       1Password vault; SSH_KEY_VAULT overrides it.
-  TITLE       Item title; defaults to atelier-<hostname>.
+  NAME        Key name; title becomes atelier-<NAME>.
 
 Options:
   -h, --help  Show this help.`;
@@ -63,11 +61,11 @@ async function main(): Promise<void> {
         return;
     }
 
-    const [defaultVault = "", defaultTitle = ""] = commandArguments;
+    const [name = ""] = commandArguments;
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("SSH key setup");
-    const vault = resolveVault(defaultVault);
-    const title = resolveTitle(defaultTitle);
+    const vault = resolveVault();
+    const title = resolveTitle(name);
 
     await createKey({
         title,
@@ -82,44 +80,37 @@ async function main(): Promise<void> {
 /**
  * Resolves the SSH key item title.
  *
- * @param defaultTitle - Requested title.
+ * @param name - Requested key name.
  *
  * @returns Item title.
  *
  * @example
- * const title = resolveTitle("");
+ * const title = resolveTitle("laptop");
  */
-function resolveTitle(defaultTitle: string): string {
-    const missing = defaultTitle === "";
+function resolveTitle(name: string): string {
+    const missing = name === "";
 
     if (missing) {
-        return `atelier-${hostname()}`;
+        writeError("Missing SSH key name.");
+        writeError("Run setup-ssh-key --help for usage.");
+        process.exit(EXIT_FAILURE);
     }
 
-    return defaultTitle;
+    return `atelier-${name}`;
 }
 
 /**
  * Resolves the 1Password vault.
  *
- * @param defaultVault - Profile default vault.
- *
  * @returns Vault name.
  *
  * @example
- * const vault = resolveVault("Personal");
+ * const vault = resolveVault();
  */
-function resolveVault(defaultVault: string): string {
+function resolveVault(): string {
     const configured = process.env.SSH_KEY_VAULT ?? "";
     const hasOverride = configured !== "";
-    const vault = hasOverride ? configured : defaultVault;
-    const missing = vault === "";
-
-    if (missing) {
-        writeError("Missing 1Password vault.");
-        writeError("Pass VAULT or set SSH_KEY_VAULT.");
-        process.exit(EXIT_FAILURE);
-    }
+    const vault = hasOverride ? configured : DEFAULT_VAULT;
 
     return vault;
 }

@@ -19,7 +19,7 @@ run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}
 
 [tasks.setup-ssh-key]
 description = "Create an SSH key in 1Password"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/setup-ssh-key.ts Personal"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/source/scripts/setup-ssh-key.ts"
 
 [tasks.doctor]
 description = "Check machine state for the active profile"
