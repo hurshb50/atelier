@@ -21,7 +21,7 @@ It manages:
 - Authentication helpers
 - Desktop configuration
 
-Target OS: Ubuntu 26.04.
+Target operating system: Ubuntu 26.04.
 
 There is no application code.
 
@@ -93,33 +93,36 @@ Change them only with a deliberate plan update.
 
 ### Language And Tooling
 
-- Keep TypeScript and Bun in this repo.
-- The user has a future separate monorepo for TypeScript + Bun, Python + uv, and Rust + Cargo.
-- Do not bring Python or Rust into this repo without a new decision.
+- Keep TypeScript and Bun in this repository.
+- The user has a future separate combined repository for TypeScript + Bun, Python + uv, and Rust + Cargo.
+- Do not bring Python or Rust into this repository without a new decision.
 - Keep the strict lint configuration in `bunfig.toml`.
   - It exists for deterministic agent output.
-  - It will be reused with the monorepo later.
+  - It will be reused with the combined repository later.
   - Do not trim it just to reduce line count.
 - Bun currently uses canary because `bun lint` is unavailable in stable 1.4.5.
 - Pin Bun to stable when `bun lint` ships there.
 - Do not install Bun development dependencies during bootstrap.
-- `bun install` is for development and CI only.
+- `bun install` is for development and continuous integration only.
 
-### Repository UX
+### Repository User Experience
 
-- Keep the repo simple and obvious without an agent.
+- Keep the repository simple and obvious without an agent.
 - Use `modules`, not `lib`.
 - Put scripts and tests under `source/`.
 - Group dotfiles and policies under `assets/`.
 - Use one clear home for each file.
 - Keep documentation short and minimal.
 - Track future ideas in `documentation/ideas.md`.
-- No abbreviations in new file names or workflow names where practical.
+- Avoid abbreviations in repository-owned names, documentation, and user-facing text where practical.
+- Use full words in file names, task names, identifiers, and prose.
+- Keep external command names, product names, standard formats and protocols, standard environment variables, and tool configuration filenames unchanged.
+- Apply the same rule to existing names during Stage 5.
 
 ### Scripts
 
 - Scripts are split into user-facing tasks and internal hooks.
-- Tasks should feel like small CLIs:
+- Tasks should feel like small command-line interfaces:
   - Clear purpose
   - `--help` and usage
   - Simple flags
@@ -131,7 +134,7 @@ Change them only with a deliberate plan update.
 - Tests import the same modules.
 - Avoid runtime npm dependencies. Scripts run during bootstrap.
 - Presentation belongs in a small shared module, not mixed into logic.
-- Avoid heavy TUI frameworks.
+- Avoid heavy terminal interface frameworks.
 
 ### Dotfile Grouping
 
@@ -164,8 +167,8 @@ Common dotfiles remain always active through `[dotfiles]`.
 Current shared candidates:
 
 - `desktop`: fonts, wallpapers, shared Zed keymap and agents file
-- `work`: shared work mise config, Git config, Dynamometer skill
-- `personal`: shared personal mise config, Git config
+- `work`: shared work mise configuration, Git configuration, Dynamometer skill
+- `personal`: shared personal mise configuration, Git configuration
 
 Verify files are identical before moving them.
 
@@ -173,34 +176,38 @@ Verify files are identical before moving them.
 
 Use clear names:
 
-- Unit tests: config checks and pure logic
-- Integration tests: Docker provisioning and task checks
-- End-to-end tests: fresh VM checks
+- Unit tests: configuration checks and pure logic
+- Integration tests: automated provisioning in containers and virtual machines
+- End-to-end tests: manual full-profile walkthroughs
 
 Do not call them smoke tests.
 
 Testing expectations:
 
 - Fast tests run on every pull request.
-- Integration tests run in Docker.
-- End-to-end tests are manually triggered locally with Multipass.
-- Hosted GitHub Actions usually lack reliable KVM, so avoid VM matrices there.
+- Integration tests run locally in Docker or Multipass.
+- End-to-end tests run manually on disposable virtual machines.
+- Hosted GitHub Actions usually lack reliable hardware virtualization, so avoid virtual machine matrices there.
 - Containers cannot test systemd, D-Bus, GNOME, interactive 1Password, or reboot.
-- Desktop VM checks are selective.
+- Desktop virtual machine checks are selective.
 - Use stub commands and temporary homes. Never use real secrets in tests.
+- Integration virtual machine checks use the local working tree.
+- End-to-end checks require a clean pushed branch matching origin.
+- End-to-end checks cover graphical desktop behavior, application launch, authentication flows, and reboot where applicable.
+- Always clean up containers, images, virtual machines, and overlays.
 
 ### Delivery Workflow
 
 - Work through pull requests.
-- Keep PR descriptions structured:
+- Keep pull request descriptions structured:
   - What changed
   - Why
   - Validation
-- Validation covers test changes and checks beyond CI.
-- Do not repeat CI status in the PR description.
+- Validation covers test changes and checks beyond continuous integration.
+- Do not repeat continuous integration status in the pull request description.
 - Squash merge only.
-- Squash title = PR title.
-- Squash message = PR body.
+- Squash title = pull request title.
+- Squash message = pull request body.
 - Remote branches auto-delete after merge.
 - Clean up the local branch after merge and return to `main`.
 - No direct commits to `main`.
@@ -209,27 +216,29 @@ Testing expectations:
 
 ### Tasks
 
-- `source/scripts/setup-auth.ts`
-  - User CLI.
+- `source/scripts/tasks/setup-auth.ts`
+  - User command-line interface.
   - Reads GitHub token from 1Password.
   - Signs in with `gh`.
   - Uses server-specific guidance when `MISE_ENV` ends with `-server`.
-- `source/scripts/setup-jira.ts`
-  - User CLI for work profiles.
+- `source/scripts/tasks/setup-jira.ts`
+  - User command-line interface for work profiles.
   - Reads Jira token from 1Password.
   - Runs `jira init --force` interactively.
-- `source/scripts/doctor.ts`
-  - User CLI per profile.
+- `source/scripts/tasks/doctor.ts`
+  - User command-line interface per profile.
   - Checks commands, tools, packages, symlinks, files, fonts, Docker, and desktop-only checks.
-  - Intentionally will be shrunk in Stage 3.
+- `source/scripts/tasks/test-end-to-end.ts`
+  - Automated Multipass server check today.
+  - Stage 5 replaces it with the manual full-profile workflow.
 
 ### Hooks
 
-- `source/scripts/gnome-settings.ts`
+- `source/scripts/hooks/gnome-settings.ts`
   - Desktop hook.
   - Skips without a D-Bus session.
-  - Currently repeats schema lookups and will be improved.
-- `source/scripts/zed-desktop-entry.ts`
+  - Caches schema lookups.
+- `source/scripts/hooks/zed-desktop-entry.ts`
   - Desktop hook.
   - Writes the Zed desktop entry.
   - Temporary until Neovim migration.
@@ -245,28 +254,30 @@ Do not reintroduce these without a new decision.
 
 ### Modules
 
-- `args.ts`
+- `args.ts`: reads command-line arguments and detects help flags
 - `command.ts`: supports captured and interactive commands; drains streams; catches failures
 - `files.ts`
 - `log.ts`
+- `mise.ts`: checks mise bootstrap and dotfile state
 - `op.ts`: rejects empty secrets
-- `session.ts`
+- `session.ts`: detects D-Bus sessions
+- `terminal.ts`: shared terminal output
 
 ## Stage 1: Stabilize — Done
 
 Delivered:
 
-- Pull-request CI with profile validation
+- Pull request continuous integration with profile validation
 - Expanded unit tests
 - Fixed command runner
 - Interactive Jira setup
-- Server auth cleanup
+- Server authentication cleanup
 - Removed obsolete scripts and debsig assets
-- Docker context and Git init fixes
+- Docker context and Git initialization fixes
 - Documentation prerequisites and updates
-- Structured PR template
+- Structured pull request template
 
-## Stage 2: Improve Repo Shape — Done
+## Stage 2: Improve Repository Shape — Done
 
 Goal: change structure without changing behavior.
 
@@ -313,7 +324,7 @@ Tasks:
 - Split user scripts into `source/scripts/tasks/`.
 - Split hook scripts into `source/scripts/hooks/`.
 - Move `source/unit/` to `source/tests/unit/`.
-- Update tests, imports, config paths, group roots, tasks, README, and AGENTS.
+- Update tests, imports, configuration paths, group roots, tasks, README, and AGENTS.
 - Keep behavior unchanged.
 
 Do not create `server/` yet.
@@ -324,7 +335,7 @@ Validation:
 - Lint check
 - Type check
 - Unit tests
-- All four profile config, task, and plan checks
+- All four profile configuration, task, and plan checks
 - Desktop Docker build
 - Server Docker build
 - Desktop and server container doctor checks
@@ -348,24 +359,110 @@ Validation:
 - Add Docker integration test for the server profile.
 - Cover bootstrap, doctor, and idempotent rerun.
 - Add local Multipass server end-to-end script.
-- Keep desktop VM checks selective.
+- Keep desktop virtual machine checks selective.
 - Keep heavier checks manual or on demand.
 
-## Stage 5: Future Features — Current
+## Stage 5: Refine Testing And Naming — Current
+
+Goal: make tests match their real scope and remove repository-owned abbreviations.
+
+### Abbreviation Cleanup
+
+- Rename `source/modules/args.ts` to `arguments.ts`.
+- Rename `source/tests/unit/args.test.ts` to `arguments.test.ts`.
+- Rename `readArgs` to `readCommandArguments`.
+- Rename `source/modules/op.ts` to `one-password.ts`.
+- Rename `source/scripts/tasks/setup-auth.ts` to `setup-authentication.ts`.
+- Rename the `setup-auth` task to `setup-authentication`.
+- Rename `GITHUB_TOKEN_REF` to `GITHUB_TOKEN_REFERENCE`.
+- Rename `JIRA_TOKEN_REF` to `JIRA_TOKEN_REFERENCE`.
+- Rename repository-owned identifiers to full words:
+  - `args`, `env`, `repoRoot`, `ref`, `proc`
+  - `REPO_ROOT`, `TEMP_DIR`, `TEMP_PREFIX`
+- Expand documentation terms:
+  - continuous integration
+  - pull request
+  - virtual machine
+  - command-line interface
+  - operating system
+  - repository
+  - configuration
+  - authentication
+  - reference
+  - documentation
+  - graphical user interface
+  - terminal interface
+- Keep external command names, product names, standard formats and protocols, standard environment variables, and tool configuration filenames unchanged.
+- Update tests, configuration, and documentation.
+
+### Integration Command-Line Interface
+
+- Turn `test-integration` into a command-line interface with subcommands.
+- `container`:
+  - Runs the current Docker check for `work-server`.
+  - Uses the local working tree.
+- `virtual-machine`:
+  - Runs fresh Multipass checks.
+  - Supports all profiles.
+  - Uses the local working tree.
+  - Copies the working tree into the virtual machine.
+  - Does not require a pushed branch.
+  - Has no revision argument.
+  - Runs bootstrap, doctor, and idempotent rerun.
+  - Runs desktop profiles headless.
+  - Cleans up virtual machines and local artifacts.
+- Keep profile as an argument.
+
+### Manual End-To-End
+
+- Replace the current server-only script with a manual full-profile workflow.
+- Command: `mise run test-end-to-end -- <profile>`.
+- Verify the working tree is clean.
+- Verify the current branch exists on `origin`.
+- Verify the local commit matches `origin`.
+- Fail with clear instructions when out of sync.
+- Use the pushed branch as the source.
+- Desktop profiles:
+  - Use libvirt with a clean base virtual machine.
+  - Create a disposable overlay for each run.
+  - Run graphical user interface and authentication checks.
+- Server profiles:
+  - Use Multipass.
+  - Run authentication and terminal checks.
+- Run bootstrap and doctor automatically.
+- Present a profile-specific checklist.
+- Cover GNOME settings, fonts, wallpaper, Zed, Brave, shell, 1Password, GitHub, Jira, Secure Shell, and reboot.
+- Never snapshot after sign-in.
+- Delete overlays and virtual machines after every run.
+- Document base desktop virtual machine setup.
+
+### Validation
+
+- Format check
+- Lint check
+- Type check
+- Unit tests
+- All four profile configuration checks
+- `mise run test-integration -- container`
+- `mise run test-integration -- virtual-machine` for each profile
+- Selected manual end-to-end profiles
+- Verify no leftover virtual machines, containers, images, or overlays
+
+## Stage 6: Future Features — Pending
 
 Track details in `documentation/ideas.md` until work starts:
 
 - Neovim migration
-  - Do not add Neovim config now.
+  - Do not add Neovim configuration now.
   - Add later as `assets/dotfiles/.../.config/nvim`.
   - Install Neovim through mise with a pinned version.
   - Run plugin sync as a task, not bootstrap.
-  - Remove Zed hook and config after parity.
+  - Remove Zed hook and configuration after parity.
 - Codelia font experiment
   - Keep Comic Code for code.
   - Test Codelia for prose in Zed agent and markdown preview.
-  - Both fonts are paid retail fonts; verify license coverage and repo privacy.
-  - Neovim TUI inherits terminal font; GUI Neovim uses one family.
+  - Both fonts are paid retail fonts; verify license coverage and repository privacy.
+  - Neovim terminal interface inherits terminal font; graphical Neovim uses one family.
   - Deduplicate fonts before adding more.
 - Machine drift tracking
   - Optional read-only task.
@@ -373,8 +470,8 @@ Track details in `documentation/ideas.md` until work starts:
   - Optionally save a local baseline of manual apt packages, snaps, flatpaks, and mise tools.
   - Track names, not versions.
   - Never refresh baseline automatically.
-- Shared lint configuration with the monorepo.
-- Provision `gcloud` for work desktop SSH hosts.
+- Shared lint configuration with the combined repository.
+- Provision `gcloud` for work desktop Secure Shell hosts.
 
 ## Fresh Agent Checklist
 
@@ -383,6 +480,6 @@ Track details in `documentation/ideas.md` until work starts:
 3. Check the current stage marker.
 4. Stay within the current stage.
 5. Use a branch and pull request.
-6. Keep the PR description structured.
+6. Keep the pull request description structured.
 7. Run required validation.
 8. Clean up merged branches locally.
