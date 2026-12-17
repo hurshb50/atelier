@@ -55,9 +55,10 @@ function print_next_steps() {
 Next steps:
 1. Start a new shell: exec "$SHELL" -l
 2. Sign in to the 1Password app.
-3. Enable Settings -> Developer -> command-line interface integration and SSH agent.
-4. Enable system authentication and keep 1Password in the system tray.
-5. Run:
+3. Enable system authentication in Settings -> Security.
+4. In Settings -> Developer, enable command-line interface integration and SSH agent.
+5. Keep 1Password in the system tray.
+6. Run:
    cd ~/.dotfiles
    mise run setup-authentication
    mise run doctor

@@ -21,8 +21,15 @@ An explicit `-E` still overrides it.
 
 Sign in to the 1Password app.
 
+Enable system authentication in Settings → Security.
 In Settings → Developer, enable "Integrate with 1Password CLI" and the SSH agent.
-Enable system authentication and keep 1Password in the system tray.
+Keep 1Password in the system tray.
+
+Confirm CLI access:
+
+```bash
+op whoami
+```
 
 ### Server
 

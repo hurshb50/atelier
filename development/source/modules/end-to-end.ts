@@ -4,8 +4,9 @@ const ADDRESS_PATTERN = /ipv4\s+(\d{1,3}(?:\.\d{1,3}){3})\//u;
 
 const DESKTOP_INSTRUCTIONS = [
     "Sign in to the 1Password app.",
-    "Enable Settings -> Developer -> command-line interface integration and SSH agent.",
-    "Enable system authentication and keep 1Password in the system tray.",
+    "Enable system authentication in Settings -> Security.",
+    "In Settings -> Developer, enable command-line interface integration and SSH agent.",
+    "Keep 1Password in the system tray.",
 ];
 
 const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `eval $(op account add --signin)`, then `op vault list`."];

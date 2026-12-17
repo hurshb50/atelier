@@ -134,7 +134,9 @@ describe("setup-authentication", () => {
             expect(result.stderr).toBe("");
             expect(result.stdout).toContain("1Password sign-in required.");
             expect(result.stdout).toContain("Open 1Password and sign in.");
+            expect(result.stdout).toContain("Enable system authentication");
             expect(result.stdout).toContain("enable CLI integration and SSH agent");
+            expect(result.stdout).toContain("Confirm `op whoami` shows your account.");
         });
     });
 

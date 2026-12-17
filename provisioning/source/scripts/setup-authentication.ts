@@ -177,8 +177,10 @@ function printSignInInstructions(isDesktop: boolean): void {
 
     if (isDesktop) {
         writeInfo("1. Open 1Password and sign in.");
-        writeInfo("2. In Settings -> Developer, enable CLI integration and SSH agent.");
-        writeInfo("3. Rerun:");
+        writeInfo("2. Enable system authentication in Settings -> Security.");
+        writeInfo("3. In Settings -> Developer, enable CLI integration and SSH agent.");
+        writeInfo("4. Confirm `op whoami` shows your account.");
+        writeInfo("5. Rerun:");
         writeInfo("   mise run setup-authentication");
         return;
     }
