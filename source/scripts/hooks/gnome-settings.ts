@@ -4,12 +4,13 @@ import { homedir } from "node:os";
 
 import { runCommand } from "../../modules/command.ts";
 import { pathExists } from "../../modules/files.ts";
-import { writeStdout } from "../../modules/log.ts";
 import { hasSession } from "../../modules/session.ts";
 
 const HOME = homedir();
 const WALLPAPER = `file://${HOME}/.local/share/backgrounds/horizontal-wallpaper.jpeg`;
 const YARU_THEME_PATH = "/usr/share/themes/Yaru-sage-dark";
+const keyCache = new Map<string, Set<string>>();
+let schemaCache: Set<string> | undefined;
 
 const THEME_SETTINGS: Array<GnomeSetting> = [
     {
@@ -378,7 +379,62 @@ async function applySettings(settings: Array<GnomeSetting>): Promise<void> {
 }
 
 /**
- * Applies one setting when the schema and key exist.
+ * Lists keys for one schema once per process.
+ *
+ * @param schema - GSettings schema name.
+ *
+ * @returns Available key names.
+ *
+ * @example
+ * const keys = await listKeys("org.gnome.desktop.interface");
+ */
+async function listKeys(schema: string): Promise<Set<string>> {
+    const cached = keyCache.get(schema);
+    const hasCache = cached !== undefined;
+
+    if (hasCache) {
+        return cached;
+    }
+
+    const result = await runCommand({
+        args: ["gsettings", "list-keys", schema],
+    });
+
+    const lines = result.stdout.split("\n");
+    const keys = new Set(lines);
+    keyCache.set(schema, keys);
+
+    return keys;
+}
+
+/**
+ * Lists GNOME schemas once per process.
+ *
+ * @returns Available schema names.
+ *
+ * @example
+ * const schemas = await listSchemas();
+ */
+async function listSchemas(): Promise<Set<string>> {
+    const cached = schemaCache;
+    const hasCache = cached !== undefined;
+
+    if (hasCache) {
+        return cached;
+    }
+
+    const result = await runCommand({
+        args: ["gsettings", "list-schemas"],
+    });
+
+    const lines = result.stdout.split("\n");
+    const schemas = new Set(lines);
+    schemaCache = schemas;
+
+    return schemas;
+}
+
+/**
  * Applies GNOME settings when a D-Bus session is available.
  *
  * @example
@@ -389,7 +445,6 @@ async function main(): Promise<void> {
     const missing = !session;
 
     if (missing) {
-        writeStdout("No D-Bus session; skipping GNOME settings.");
         return;
     }
 
@@ -410,24 +465,16 @@ async function main(): Promise<void> {
  * await setKey({ key: "accent-color", schema: "org.gnome.desktop.interface", value: "'slate'" });
  */
 async function setKey(setting: GnomeSetting): Promise<void> {
-    const schemas = await runCommand({
-        args: ["gsettings", "list-schemas"],
-    });
-
-    const schemaLines = schemas.stdout.split("\n");
-    const hasSchema = schemaLines.includes(setting.schema);
+    const schemas = await listSchemas();
+    const hasSchema = schemas.has(setting.schema);
     const schemaMissing = !hasSchema;
 
     if (schemaMissing) {
         return;
     }
 
-    const keys = await runCommand({
-        args: ["gsettings", "list-keys", setting.schema],
-    });
-
-    const keyLines = keys.stdout.split("\n");
-    const hasKey = keyLines.includes(setting.key);
+    const keys = await listKeys(setting.schema);
+    const hasKey = keys.has(setting.key);
     const keyMissing = !hasKey;
 
     if (keyMissing) {

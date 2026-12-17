@@ -2,10 +2,13 @@
 dotfile_groups = ["work"]
 
 [tasks.setup-auth]
+description = "Sign in to GitHub using 1Password"
 run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-auth.ts op://Work/GitHub/token"
 
 [tasks.setup-jira]
+description = "Initialize Jira CLI using 1Password"
 run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-jira.ts op://Work/Jira/token"
 
 [tasks.doctor]
+description = "Check machine state for the active profile"
 run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/doctor.ts work-server"

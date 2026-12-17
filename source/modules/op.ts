@@ -1,5 +1,5 @@
 import { runCommand } from "./command.ts";
-import { writeStderr } from "./log.ts";
+import { writeError } from "./terminal.ts";
 
 const EXIT_FAILURE = 1;
 
@@ -22,7 +22,7 @@ async function readSecret(ref: string): Promise<string> {
 
     if (failed) {
         const message = result.stderr.trim();
-        writeStderr(message);
+        writeError(message);
         process.exit(EXIT_FAILURE);
     }
 
@@ -30,7 +30,7 @@ async function readSecret(ref: string): Promise<string> {
     const empty = value === "";
 
     if (empty) {
-        writeStderr("1Password returned an empty secret.");
+        writeError("1Password returned an empty secret.");
         process.exit(EXIT_FAILURE);
     }
 

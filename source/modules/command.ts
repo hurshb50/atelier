@@ -1,4 +1,4 @@
-import { writeStderr } from "./log.ts";
+import { writeError } from "./terminal.ts";
 
 const EXIT_FAILURE = 1;
 const TEXT_ENCODER = new TextEncoder();
@@ -77,7 +77,7 @@ function requireCommands(commands: Array<string>): void {
 
     if (hasMissing) {
         const names = missing.join(", ");
-        writeStderr(`Missing required commands: ${names}`);
+        writeError(`Missing required commands: ${names}`);
         process.exit(EXIT_FAILURE);
     }
 }
@@ -207,7 +207,7 @@ async function runOrExit(options: CommandOptions): Promise<void> {
     const hasMessage = message !== "";
 
     if (hasMessage) {
-        writeStderr(message);
+        writeError(message);
     }
 
     process.exit(EXIT_FAILURE);

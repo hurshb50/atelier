@@ -2,17 +2,26 @@
 
 import { homedir } from "node:os";
 
-import { readArgs } from "../../modules/args.ts";
+import { readArgs, wantsHelp } from "../../modules/args.ts";
 import { requireCommands, runOrExit } from "../../modules/command.ts";
 import { isSocket } from "../../modules/files.ts";
-import { writeStderr, writeStdout } from "../../modules/log.ts";
 import { readSecret } from "../../modules/op.ts";
+import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["gh", "op"];
 
+const USAGE = `Usage: setup-auth [REF]
+
+Sign in to GitHub using a token from 1Password.
+
+Arguments:
+  REF         1Password token reference; GITHUB_TOKEN_REF overrides it.
+
+Options:
+  -h, --help  Show this help.`;
+
 const DESKTOP_STEPS = [
-    "Remaining manual steps:",
     "1. Sign in to 1Password.",
     "2. Enable CLI integration.",
     "3. Enable SSH agent.",
@@ -26,7 +35,6 @@ const DESKTOP_STEPS = [
 ];
 
 const SERVER_STEPS = [
-    "Remaining manual steps:",
     "1. Add SSH keys manually if needed.",
     "2. Add public keys to GitHub.",
     "3. Test `ssh -T git@github.com`.",
@@ -42,13 +50,22 @@ const SERVER_STEPS = [
  */
 async function main(): Promise<void> {
     const args = readArgs();
+    const help = wantsHelp(args);
+
+    if (help) {
+        writeUsage(USAGE);
+        return;
+    }
+
     const defaultRef = readDefaultRef(args);
     const profile = process.env.MISE_ENV ?? "";
     const isServer = profile.endsWith("-server");
     const isDesktop = !isServer;
     requireCommands(REQUIRED_COMMANDS);
+    writeHeading("GitHub authentication");
     const ref = resolveRef(defaultRef);
     await signIn(ref);
+    writeSuccess("GitHub authentication complete.");
 
     if (isDesktop) {
         await reportAgentSocket();
@@ -85,12 +102,12 @@ async function reportAgentSocket(): Promise<void> {
     const present = await isSocket(socket);
 
     if (present) {
-        writeStdout("1Password SSH agent socket found.");
+        writeSuccess("1Password SSH agent socket found.");
         return;
     }
 
-    writeStdout("1Password SSH agent socket missing.");
-    writeStdout("Enable Settings -> Developer -> SSH agent.");
+    writeWarning("1Password SSH agent socket missing.");
+    writeInfo("Enable Settings -> Developer -> SSH agent.");
 }
 
 /**
@@ -110,14 +127,15 @@ function resolveRef(defaultRef: string): string {
     const missing = ref === "";
 
     if (missing) {
-        writeStderr("Missing default GitHub token reference.");
+        writeError("Missing default GitHub token reference.");
+        writeError("Run setup-auth --help for usage.");
         process.exit(EXIT_FAILURE);
     }
 
     const invalid = !ref.startsWith("op://");
 
     if (invalid) {
-        writeStderr("GITHUB_TOKEN_REF must start with op://.");
+        writeError("GitHub token reference must start with op://.");
         process.exit(EXIT_FAILURE);
     }
 
@@ -133,7 +151,7 @@ function resolveRef(defaultRef: string): string {
  * await signIn("op://Work/GitHub/token");
  */
 async function signIn(ref: string): Promise<void> {
-    writeStdout("Reading GitHub token from 1Password...");
+    writeInfo("Reading GitHub token from 1Password...");
     const token = await readSecret(ref);
 
     await runOrExit({
@@ -154,9 +172,10 @@ async function signIn(ref: string): Promise<void> {
  */
 function writeManualSteps(isServer: boolean): void {
     const steps = isServer ? SERVER_STEPS : DESKTOP_STEPS;
+    writeHeading("Remaining manual steps");
 
     for (const step of steps) {
-        writeStdout(step);
+        writeInfo(step);
     }
 }
 

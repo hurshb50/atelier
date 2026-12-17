@@ -317,7 +317,7 @@ Validation:
 - Server Docker build
 - Desktop and server container doctor checks
 
-## Stage 3: Polish Scripts — Current
+## Stage 3: Polish Scripts — Done
 
 - Add `source/modules/terminal.ts`.
 - Keep presentation minimal and dependency-free.
@@ -330,7 +330,7 @@ Validation:
 - Cache GNOME schema lookups.
 - Keep tests focused on module logic.
 
-## Stage 4: Build Test Confidence — Pending
+## Stage 4: Build Test Confidence — Current
 
 - Expand unit tests for modules and scripts.
 - Add Docker integration test for the server profile.

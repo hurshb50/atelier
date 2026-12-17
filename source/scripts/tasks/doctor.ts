@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 
-import { open, readlink } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { readArgs } from "../../modules/args.ts";
+import { readArgs, wantsHelp } from "../../modules/args.ts";
 import { runCommand } from "../../modules/command.ts";
-import { isSocket, isSymlink, pathExists } from "../../modules/files.ts";
-import { writeStderr, writeStdout } from "../../modules/log.ts";
+import { isSocket, pathExists } from "../../modules/files.ts";
+import { checkBootstrap, checkDotfiles, type CheckResult } from "../../modules/mise.ts";
 import { hasSession } from "../../modules/session.ts";
+import { writeError, writeInfo, writeStatus, writeUsage } from "../../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
@@ -16,7 +17,16 @@ const REPO_ROOT = resolve(import.meta.dir, "../../..");
 const PROFILES: Array<string> = ["personal-desktop", "personal-server", "work-desktop", "work-server"];
 const COMMANDS = ["docker", "git", "mise", "op"];
 const DESKTOP_PROFILES = new Set<string>(["personal-desktop", "work-desktop"]);
-const WORK_PROFILES = new Set<string>(["work-desktop", "work-server"]);
+
+const USAGE = `Usage: doctor <profile>
+
+Check machine state for a profile.
+
+Arguments:
+  profile  One of: ${PROFILES.join(", ")}
+
+Options:
+  -h, --help  Show this help.`;
 
 /**
  * Lists paths that must be absent.
@@ -103,7 +113,7 @@ async function checkAgentSocket(path: string): Promise<CheckResult> {
  * @returns Check result.
  *
  * @example
- * const result = await checkCommand("git");
+ * const result = checkCommand("git");
  */
 function checkCommand(command: string): CheckResult {
     const path = Bun.which(command);
@@ -147,44 +157,6 @@ async function checkDockerGroup(): Promise<CheckResult> {
 
     return {
         message: "docker group missing; log out and back in",
-        status: "warn",
-    };
-}
-
-/**
- * Checks that the Docker service is active when systemd exists.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkDockerService();
- */
-async function checkDockerService(): Promise<CheckResult> {
-    const hasSystemctl = Bun.which("systemctl") !== null;
-    const systemdMissing = !hasSystemctl;
-
-    if (systemdMissing) {
-        return {
-            message: "systemd unavailable; docker service skipped",
-            status: "warn",
-        };
-    }
-
-    const result = await runCommand({
-        args: ["systemctl", "is-active", "docker"],
-    });
-
-    const active = result.stdout.trim() === "active";
-
-    if (active) {
-        return {
-            message: "docker service active",
-            status: "pass",
-        };
-    }
-
-    return {
-        message: "docker service not active",
         status: "warn",
     };
 }
@@ -292,158 +264,6 @@ async function checkGnome(): Promise<CheckResult> {
 }
 
 /**
- * Checks a mise-managed tool for the profile.
- *
- * @param options - Tool and profile.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkMiseTool({ command: "gh", profile: "work-server" });
- */
-async function checkMiseTool(options: MiseTool): Promise<CheckResult> {
-    const miseBin = process.env.MISE_BIN ?? "mise";
-
-    const result = await runCommand({
-        args: [miseBin, "-C", REPO_ROOT, "-E", options.profile, "which", options.command],
-    });
-
-    const found = result.exitCode === 0;
-
-    if (found) {
-        return {
-            message: `tool: ${options.command}`,
-            status: "pass",
-        };
-    }
-
-    return {
-        message: `missing tool: ${options.command}`,
-        status: "fail",
-    };
-}
-
-/**
- * Checks that an apt package is installed.
- *
- * @param packageName - Package name.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkPackage("docker-ce");
- */
-async function checkPackage(packageName: string): Promise<CheckResult> {
-    const result = await runCommand({
-        args: ["dpkg-query", "-W", packageName],
-    });
-
-    const installed = result.exitCode === 0;
-
-    if (installed) {
-        return {
-            message: `package: ${packageName}`,
-            status: "pass",
-        };
-    }
-
-    return {
-        message: `missing package: ${packageName}`,
-        status: "fail",
-    };
-}
-
-/**
- * Checks that the deployed mise config matches the profile.
- *
- * @param context - Profile and home directory.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkProfileLink({ home: "/home/me", profile: "work-server" });
- */
-async function checkProfileLink(context: ProfileContext): Promise<CheckResult> {
-    const link = join(context.home, ".config/mise/config.toml");
-    let target = "";
-    let readable = true;
-
-    try {
-        target = await readlink(link);
-    } catch {
-        readable = false;
-    }
-
-    const missing = !readable;
-
-    if (missing) {
-        return {
-            message: `missing profile link: ${link}`,
-            status: "fail",
-        };
-    }
-
-    const isWork = WORK_PROFILES.has(context.profile);
-    const scope = isWork ? "work" : "personal";
-    const expected = `/dotfiles/${scope}/`;
-    const matches = target.includes(expected);
-
-    if (matches) {
-        return {
-            message: `profile link: ${context.profile}`,
-            status: "pass",
-        };
-    }
-
-    return {
-        message: `profile link mismatch: ${target}`,
-        status: "fail",
-    };
-}
-
-/**
- * Checks that a path is a symbolic link.
- *
- * @param path - Path to inspect.
- *
- * @returns Check result.
- *
- * @example
- * const result = await checkSymlink("/home/me/.bashrc");
- */
-async function checkSymlink(path: string): Promise<CheckResult> {
-    let linked = false;
-    let present = true;
-
-    try {
-        linked = await isSymlink(path);
-    } catch {
-        present = false;
-    }
-
-    const missing = !present;
-
-    if (missing) {
-        return {
-            message: `missing symlink: ${path}`,
-            status: "fail",
-        };
-    }
-
-    if (linked) {
-        return {
-            message: `symlink: ${path}`,
-            status: "pass",
-        };
-    }
-
-    return {
-        message: `not a symlink: ${path}`,
-        status: "fail",
-    };
-}
-
-/**
  * Runs checks one item at a time.
  *
  * @param options - Items and check function.
@@ -508,22 +328,13 @@ function countStatuses(results: Array<CheckResult>): StatusCounts {
  * const paths = filesFor({ home: "/home/me", profile: "work-desktop" });
  */
 function filesFor(context: ProfileContext): Array<string> {
-    const paths: Array<string> = [];
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
 
     if (isDesktop) {
-        const sshConfig = join(context.home, ".ssh/config");
-        const zedEntry = join(context.home, ".local/share/applications/dev.zed.Zed.desktop");
-
-        paths.push(
-            sshConfig,
-            zedEntry,
-            "/etc/brave/policies/managed/mise.json",
-            "/etc/brave/policies/managed/mise-extensions.json",
-        );
+        return [join(context.home, ".local/share/applications/dev.zed.Zed.desktop")];
     }
 
-    return paths;
+    return [];
 }
 
 /**
@@ -554,6 +365,13 @@ function fontsFor(context: ProfileContext): Array<string> {
  */
 async function main(): Promise<void> {
     const args = readArgs();
+    const help = wantsHelp(args);
+
+    if (help) {
+        writeUsage(USAGE);
+        return;
+    }
+
     const profile = readProfile(args);
 
     const context = {
@@ -561,136 +379,59 @@ async function main(): Promise<void> {
         profile,
     };
 
-    const miseTools = miseToolsFor(profile);
-    const packages = packagesFor(profile);
-    const symlinks = symlinksFor(context);
-    const files = filesFor(context);
-    const absent = absentFor(context);
-    const fonts = fontsFor(context);
+    const options = {
+        profile,
+        repoRoot: REPO_ROOT,
+    };
+
+    const isDesktop = DESKTOP_PROFILES.has(profile);
+    const results: Array<CheckResult> = [];
 
     const commandResults = await collect({
         check: checkCommand,
         items: COMMANDS,
     });
 
-    const miseResults = await collect({
-        check: checkMiseTool,
-        items: miseTools,
-    });
-
-    const packageResults = await collect({
-        check: checkPackage,
-        items: packages,
-    });
-
-    const symlinkResults = await collect({
-        check: checkSymlink,
-        items: symlinks,
-    });
-
-    const fileResults = await collect({
-        check: checkFile,
-        items: files,
-    });
+    results.push(...commandResults);
+    const bootstrapResults = await checkBootstrap(options);
+    results.push(...bootstrapResults);
+    const dotfilesResult = await checkDotfiles(options);
+    results.push(dotfilesResult);
+    const groupResult = await checkDockerGroup();
+    results.push(groupResult);
+    const absent = absentFor(context);
 
     const absentResults = await collect({
         check: checkAbsent,
         items: absent,
     });
 
+    results.push(...absentResults);
+    const files = filesFor(context);
+
+    const fileResults = await collect({
+        check: checkFile,
+        items: files,
+    });
+
+    results.push(...fileResults);
+    const fonts = fontsFor(context);
+
     const fontResults = await collect({
         check: checkFont,
         items: fonts,
     });
 
-    const agentPath = join(context.home, ".1password/agent.sock");
-    const isDesktop = DESKTOP_PROFILES.has(profile);
-    const serviceResult = await checkDockerService();
-    const groupResult = await checkDockerGroup();
-    const linkResult = await checkProfileLink(context);
-    const desktopResults: Array<CheckResult> = [];
+    results.push(...fontResults);
 
     if (isDesktop) {
+        const agentPath = join(context.home, ".1password/agent.sock");
         const agentResult = await checkAgentSocket(agentPath);
         const gnomeResult = await checkGnome();
-        desktopResults.push(agentResult, gnomeResult);
+        results.push(agentResult, gnomeResult);
     }
-
-    const results = [
-        ...commandResults,
-        ...miseResults,
-        ...packageResults,
-        ...symlinkResults,
-        ...fileResults,
-        ...absentResults,
-        ...fontResults,
-        serviceResult,
-        groupResult,
-        ...desktopResults,
-        linkResult,
-    ];
 
     report(results);
-}
-
-/**
- * Lists mise tools that must exist.
- *
- * @param profile - Active profile.
- *
- * @returns Required mise tools.
- *
- * @example
- * const tools = miseToolsFor("work-server");
- */
-function miseToolsFor(profile: string): Array<MiseTool> {
-    const tools: Array<MiseTool> = [
-        {
-            command: "gh",
-            profile,
-        },
-    ];
-
-    const isWork = WORK_PROFILES.has(profile);
-
-    if (isWork) {
-        tools.push({
-            command: "jira",
-            profile,
-        });
-    }
-
-    const isDesktop = DESKTOP_PROFILES.has(profile);
-
-    if (isDesktop) {
-        tools.push({
-            command: "zed",
-            profile,
-        });
-    }
-
-    return tools;
-}
-
-/**
- * Lists apt packages that must exist.
- *
- * @param profile - Active profile.
- *
- * @returns Required package names.
- *
- * @example
- * const packages = packagesFor("work-desktop");
- */
-function packagesFor(profile: string): Array<string> {
-    const packages = ["1password-cli", "docker-ce"];
-    const isDesktop = DESKTOP_PROFILES.has(profile);
-
-    if (isDesktop) {
-        packages.push("1password", "brave-browser");
-    }
-
-    return packages;
 }
 
 /**
@@ -732,10 +473,7 @@ function readProfile(args: Array<string>): string {
     const invalid = !valid;
 
     if (invalid) {
-        const expected = PROFILES.join(", ");
-        writeStderr(`Unknown profile: ${profile}`);
-        writeStderr(`Expected one of: ${expected}`);
-        process.exit(EXIT_FAILURE);
+        reportInvalidProfile(profile);
     }
 
     return profile;
@@ -751,12 +489,11 @@ function readProfile(args: Array<string>): string {
  */
 function report(results: Array<CheckResult>): void {
     for (const result of results) {
-        const label = result.status.toUpperCase();
-        writeStdout(`${label}  ${result.message}`);
+        writeStatus(result.status, result.message);
     }
 
     const counts = countStatuses(results);
-    writeStdout(`Doctor summary: ${counts.pass} pass, ${counts.warn} warn, ${counts.fail} fail`);
+    writeInfo(`Doctor summary: ${counts.pass} pass, ${counts.warn} warn, ${counts.fail} fail`);
     const failed = counts.fail > 0;
 
     if (failed) {
@@ -765,37 +502,26 @@ function report(results: Array<CheckResult>): void {
 }
 
 /**
- * Lists dotfiles that must be symbolic links.
+ * Reports an invalid profile and exits.
  *
- * @param context - Profile and home directory.
- *
- * @returns Required symlink paths.
+ * @param profile - Invalid profile argument.
  *
  * @example
- * const paths = symlinksFor({ home: "/home/me", profile: "work-server" });
+ * reportInvalidProfile("");
  */
-function symlinksFor(context: ProfileContext): Array<string> {
-    const paths = [
-        join(context.home, ".bashrc"),
-        join(context.home, ".config/mise/config.toml"),
-        join(context.home, ".gitconfig"),
-    ];
+function reportInvalidProfile(profile: string): never {
+    const missing = profile === "";
 
-    const isDesktop = DESKTOP_PROFILES.has(context.profile);
-
-    if (isDesktop) {
-        const zedSettings = join(context.home, ".config/zed/settings.json");
-        paths.push(zedSettings);
+    if (missing) {
+        writeError("Missing profile.");
+    } else {
+        writeError(`Unknown profile: ${profile}`);
     }
 
-    return paths;
-}
-
-interface CheckResult {
-    /** Human-readable result. */
-    message: string;
-    /** Result severity. */
-    status: CheckStatus;
+    const expected = PROFILES.join(", ");
+    writeError(`Expected one of: ${expected}`);
+    writeError("Run doctor --help for usage.");
+    process.exit(EXIT_FAILURE);
 }
 
 interface CollectOptions<T> {
@@ -803,13 +529,6 @@ interface CollectOptions<T> {
     check: (item: T) => CheckResult | Promise<CheckResult>;
     /** Items to check. */
     items: Array<T>;
-}
-
-interface MiseTool {
-    /** Tool command name. */
-    command: string;
-    /** Profile used to resolve tools. */
-    profile: string;
 }
 
 interface ProfileContext {
@@ -827,8 +546,6 @@ interface StatusCounts {
     /** Warning count. */
     warn: number;
 }
-
-type CheckStatus = "fail" | "pass" | "warn";
 
 const isMain = Bun.main === import.meta.path;
 
