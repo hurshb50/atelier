@@ -6,6 +6,10 @@ run = "bun fmt source ../provisioning"
 description = "Check code formatting"
 run = "bun fmt --check source ../provisioning"
 
+[tasks.install-dependencies]
+description = "Install development dependencies"
+run = "mise install && bun install"
+
 [tasks.lint-fix]
 description = "Fix lint issues"
 run = "bun lint --fix source ../provisioning"
