@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { checkBootstrap, checkDotfiles } from "../../modules/mise.ts";
+import { checkBootstrap, checkDotfiles } from "../../../provisioning/modules/mise.ts";
 
 const TEMPORARY_DIRECTORY = tmpdir();
 const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-mise-");

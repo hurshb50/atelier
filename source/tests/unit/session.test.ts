@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { hasSession } from "../../modules/session.ts";
+import { hasSession } from "../../../provisioning/modules/session.ts";
 
 const TEMPORARY_DIRECTORY = tmpdir();
 const TEMPORARY_PREFIX = join(TEMPORARY_DIRECTORY, "atelier-session-");

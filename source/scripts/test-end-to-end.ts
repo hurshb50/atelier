@@ -5,17 +5,24 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
-import { runCommand } from "../../modules/command.ts";
+import { readCommandArguments, wantsHelp } from "../../provisioning/modules/arguments.ts";
+import { runCommand } from "../../provisioning/modules/command.ts";
+import { pathExists } from "../../provisioning/modules/files.ts";
+import {
+    writeError,
+    writeHeading,
+    writeInfo,
+    writeSuccess,
+    writeUsage,
+    writeWarning,
+} from "../../provisioning/modules/terminal.ts";
 import {
     buildDesktopDomainConfiguration,
     checklistFor,
     isDesktopProfile,
     parseVirtualMachineAddress,
     PROFILES,
-} from "../../modules/end-to-end.ts";
-import { pathExists } from "../../modules/files.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage, writeWarning } from "../../modules/terminal.ts";
+} from "../modules/end-to-end.ts";
 
 const EXIT_FAILURE = 1;
 const EXIT_INTERRUPT = 130;

@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 
-import { readCommandArguments, wantsHelp } from "../../modules/arguments.ts";
-import { requireCommands, runOrExit } from "../../modules/command.ts";
-import { readSecret } from "../../modules/one-password.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../../modules/terminal.ts";
+import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
+import { requireCommands, runOrExit } from "../modules/command.ts";
+import { readSecret } from "../modules/one-password.ts";
+import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const REQUIRED_COMMANDS = ["jira", "op"];

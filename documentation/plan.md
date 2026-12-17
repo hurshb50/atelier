@@ -27,9 +27,9 @@ There is no application code.
 
 ## Current State
 
-Stages 1 through 4 are complete and merged.
+Stages 1 through 6 are complete and merged.
 
-Stage 5 is current.
+Stage 7 is pending.
 
 Repository layout today:
 
@@ -39,7 +39,7 @@ mise/
   desktop.toml
   config.<profile>.toml
 
-assets/
+provisioning/
   dotfiles/
     common/
     desktop/
@@ -51,15 +51,22 @@ assets/
     common/
     work-desktop/
     personal-desktop/
+  scripts/
+  modules/
 
 source/
+  mise/
+    config.toml
   scripts/
-    tasks/
-    hooks/
   modules/
   tests/
     integration/
     unit/
+  Dockerfile
+  package.json
+  bunfig.toml
+  tsconfig.json
+  bun.lock
 
 documentation/
   usage.md
@@ -91,26 +98,52 @@ Change them only with a deliberate plan update.
 - Keep 1Password apt source cleanup. It is intentional.
 - Never commit secrets.
 
+### Repository Separation
+
+- Keep one repository.
+- Provisioning lives under `mise/` and `provisioning/`.
+- `mise/` is the root provisioning entrypoint.
+- `provisioning/dotfiles`: deployed dotfiles.
+- `provisioning/policies`: deployed policies.
+- `provisioning/scripts`: provisioning scripts.
+- `provisioning/modules`: provisioning helpers.
+- Development lives under `source/`.
+- `source/mise/config.toml`: development tasks.
+- `source/scripts`: development scripts.
+- `source/modules`: development helpers.
+- `source/tests`: unit and integration tests.
+- `source/Dockerfile`: local container.
+- Target mise configurations must not reference `source/`.
+- Provisioning code must not import from `source/`.
+- Development code may import provisioning modules.
+- Never mix provisioning and development files.
+- Run development commands from `source/` with `mise -C source`.
+- Keep development dependencies out of target machines.
+- Bootstrap must not install development dependencies.
+
 ### Language And Tooling
 
 - Keep TypeScript and Bun in this repository.
 - The user has a future separate combined repository for TypeScript + Bun, Python + uv, and Rust + Cargo.
 - Do not bring Python or Rust into this repository without a new decision.
-- Keep the strict lint configuration in `bunfig.toml`.
+- Keep the strict lint configuration in `source/bunfig.toml`.
   - It exists for deterministic agent output.
   - It will be reused with the combined repository later.
   - Do not trim it just to reduce line count.
 - Bun currently uses canary because `bun lint` is unavailable in stable 1.4.5.
 - Pin Bun to stable when `bun lint` ships there.
 - Do not install Bun development dependencies during bootstrap.
+- Development dependencies live in `source/package.json`.
+- Run `bun install` in `source/`.
 - `bun install` is for development and continuous integration only.
 
 ### Repository User Experience
 
 - Keep the repository simple and obvious without an agent.
 - Use `modules`, not `lib`.
-- Put scripts and tests under `source/`.
-- Group dotfiles and policies under `assets/`.
+- Put provisioning scripts under `provisioning/scripts`.
+- Put development scripts and tests under `source/`.
+- Group dotfiles and policies under `provisioning/`.
 - Use one clear home for each file.
 - Keep documentation short and minimal.
 - Track future ideas in `documentation/ideas.md`.
@@ -121,6 +154,8 @@ Change them only with a deliberate plan update.
 
 ### Scripts
 
+- Provisioning scripts live in `provisioning/scripts`.
+- Development scripts live in `source/scripts`.
 - Scripts are split into user-facing tasks and internal hooks.
 - Tasks should feel like small command-line interfaces:
   - Clear purpose
@@ -132,7 +167,7 @@ Change them only with a deliberate plan update.
 - Hooks stay internal and quiet.
 - Keep scripts thin over modules.
 - Tests import the same modules.
-- Avoid runtime npm dependencies. Scripts run during bootstrap.
+- Avoid runtime npm dependencies. Provisioning scripts run during bootstrap.
 - Presentation belongs in a small shared module, not mixed into logic.
 - Avoid heavy terminal interface frameworks.
 
@@ -140,7 +175,7 @@ Change them only with a deliberate plan update.
 
 Group by deployment scope, not by tool.
 
-Layers:
+Layers under `provisioning/dotfiles/`:
 
 - `common/`: all profiles
 - `desktop/`: desktop profiles
@@ -164,7 +199,7 @@ Expected compositions after Stage 2:
 
 Common dotfiles remain always active through `[dotfiles]`.
 
-Current shared candidates:
+Current shared candidates under `provisioning/dotfiles/`:
 
 - `desktop`: fonts, wallpapers, shared Zed keymap and agents file
 - `work`: shared work mise configuration, Git configuration, Dynamometer skill
@@ -184,6 +219,9 @@ Do not call them smoke tests.
 
 Testing expectations:
 
+- Unit tests and development scripts live under `source/`.
+- Provisioning scripts live under `provisioning/scripts`.
+- Tests never run during bootstrap.
 - Fast tests run on every pull request.
 - Integration tests run locally in Docker or Multipass.
 - End-to-end tests run manually on disposable virtual machines.
@@ -214,35 +252,38 @@ Testing expectations:
 
 ## Current Scripts
 
-### Tasks
+### Provisioning Tasks
 
-- `source/scripts/tasks/setup-authentication.ts`
+- `provisioning/scripts/setup-authentication.ts`
   - User command-line interface.
   - Reads GitHub token from 1Password.
   - Signs in with `gh`.
   - Uses server-specific guidance when `MISE_ENV` ends with `-server`.
-- `source/scripts/tasks/setup-jira.ts`
+- `provisioning/scripts/setup-jira.ts`
   - User command-line interface for work profiles.
   - Reads Jira token from 1Password.
   - Runs `jira init --force` interactively.
-- `source/scripts/tasks/doctor.ts`
+- `provisioning/scripts/doctor.ts`
   - User command-line interface per profile.
   - Checks commands, tools, packages, symlinks, files, fonts, Docker, and desktop-only checks.
-- `source/scripts/tasks/test-integration.ts`
+
+### Development Tasks
+
+- `source/scripts/test-integration.ts`
   - Command-line interface with `container` and `virtual-machine` subcommands.
   - Runs fresh bootstrap, doctor, and idempotent rerun.
-- `source/scripts/tasks/test-end-to-end.ts`
+- `source/scripts/test-end-to-end.ts`
   - Manual full-profile workflow.
   - Desktop profiles use libvirt overlays; server profiles use Multipass.
   - Runs bootstrap, doctor, idempotent rerun, reboot, and interactive checklist.
 
-### Hooks
+### Provisioning Scripts
 
-- `source/scripts/hooks/gnome-settings.ts`
+- `provisioning/scripts/gnome-settings.ts`
   - Desktop hook.
   - Skips without a D-Bus session.
   - Caches schema lookups.
-- `source/scripts/hooks/zed-desktop-entry.ts`
+- `provisioning/scripts/zed-desktop-entry.ts`
   - Desktop hook.
   - Writes the Zed desktop entry.
   - Temporary until Neovim migration.
@@ -256,17 +297,20 @@ Testing expectations:
 
 Do not reintroduce these without a new decision.
 
-### Modules
+### Provisioning Modules
 
-- `arguments.ts`: reads command-line arguments and detects help flags
-- `command.ts`: supports captured and interactive commands; drains streams; catches failures
-- `end-to-end.ts`: end-to-end checklist and desktop domain helpers
-- `files.ts`
-- `log.ts`
-- `mise.ts`: checks mise bootstrap and dotfile state
-- `one-password.ts`: rejects empty secrets
-- `session.ts`: detects D-Bus sessions
-- `terminal.ts`: shared terminal output
+- `provisioning/modules/arguments.ts`: reads command-line arguments and detects help flags
+- `provisioning/modules/command.ts`: supports captured and interactive commands; drains streams; catches failures
+- `provisioning/modules/files.ts`
+- `provisioning/modules/log.ts`
+- `provisioning/modules/mise.ts`: checks mise bootstrap and dotfile state
+- `provisioning/modules/one-password.ts`: rejects empty secrets
+- `provisioning/modules/session.ts`: detects D-Bus sessions
+- `provisioning/modules/terminal.ts`: shared terminal output
+
+### Development Modules
+
+- `source/modules/end-to-end.ts`: end-to-end checklist and desktop domain helpers
 
 ## Stage 1: Stabilize — Done
 
@@ -283,6 +327,8 @@ Delivered:
 - Structured pull request template
 
 ## Stage 2: Improve Repository Shape — Done
+
+Historical layout; see Current State and Stage 6 for the active structure.
 
 Goal: change structure without changing behavior.
 
@@ -347,7 +393,7 @@ Validation:
 
 ## Stage 3: Polish Scripts — Done
 
-- Add `source/modules/terminal.ts`.
+- Add `provisioning/modules/terminal.ts`.
 - Keep presentation minimal and dependency-free.
 - Add help and usage to user tasks.
 - Add descriptions to mise tasks.
@@ -367,9 +413,13 @@ Validation:
 - Keep desktop virtual machine checks selective.
 - Keep heavier checks manual or on demand.
 
-## Stage 5: Refine Testing And Naming — Current
+## Stage 5: Refine Testing And Naming — Done
 
 Goal: make tests match their real scope and remove repository-owned abbreviations.
+
+Paths in this stage refer to the pre-Stage-6 layout.
+
+Manual virtual machine profiles remain on-demand checks.
 
 ### Abbreviation Cleanup
 
@@ -421,7 +471,7 @@ Goal: make tests match their real scope and remove repository-owned abbreviation
 ### Manual End-To-End
 
 - Replace the current server-only script with a manual full-profile workflow.
-- Command: `mise run test-end-to-end -- <profile>`.
+- Command: `mise -C source run test-end-to-end -- <profile>`.
 - Verify the working tree is clean.
 - Verify the current branch exists on `origin`.
 - Verify the local commit matches `origin`.
@@ -448,18 +498,103 @@ Goal: make tests match their real scope and remove repository-owned abbreviation
 - Type check
 - Unit tests
 - All four profile configuration checks
-- `mise run test-integration -- container`
-- `mise run test-integration -- virtual-machine` for each profile
+- `mise -C source run test-integration -- container`
+- `mise -C source run test-integration -- virtual-machine` for each profile
 - Selected manual end-to-end profiles
 - Verify no leftover virtual machines, containers, images, or overlays
 
-## Stage 6: Future Features — Pending
+## Stage 6: Separate Provisioning And Development — Done
+
+Goal: separate target provisioning from developer tooling.
+
+Manual virtual machine profiles remain on-demand checks.
+
+### Tasks
+
+- Move dotfiles and policies to `provisioning/`.
+- Move provisioning scripts to `provisioning/scripts/`.
+- Flatten tasks and hooks into `provisioning/scripts/`.
+- Move provisioning modules to `provisioning/modules/`.
+- Move development scripts to `source/scripts/`.
+- Move development modules to `source/modules/`.
+- Move tests to `source/tests/`.
+- Move Bun configuration, package files, lockfile, and Dockerfile to `source/`.
+- Add `source/mise/config.toml` development tasks.
+- Remove development tasks from root `mise/config.toml`.
+- Update profile script paths and configuration sources.
+- Update tests, imports, continuous integration, documentation, and AGENTS.
+- Add boundary tests for target and development separation.
+- Keep behavior unchanged.
+
+Target shape:
+
+```text
+mise/
+  config.toml
+  desktop.toml
+  config.<profile>.toml
+
+provisioning/
+  dotfiles/
+  policies/
+  scripts/
+  modules/
+
+source/
+  mise/config.toml
+  package.json
+  bunfig.toml
+  tsconfig.json
+  bun.lock
+  Dockerfile
+  scripts/
+  modules/
+  tests/
+    unit/
+    integration/
+
+documentation/
+  usage.md
+  development.md
+  ideas.md
+  plan.md
+```
+
+Rules:
+
+- Target mise configurations never reference `source/`.
+- Provisioning code never imports from `source/`.
+- Development code may import provisioning modules.
+- Root `mise/config.toml` contains no development tasks.
+- Development commands run from `source/` with `mise -C source`.
+- Bootstrap never installs development dependencies.
+
+Validation:
+
+- Format check
+- Lint check
+- Type check
+- Unit tests
+- Boundary tests
+- All four profile configuration checks
+- `mise -C source run test-integration -- container`
+- `docker build -f source/Dockerfile -t atelier .`
+- Selected manual end-to-end profiles
+- Verify no leftover virtual machines, containers, images, or overlays
+
+## Stage 7: Future Features — Pending
 
 Track details in `documentation/ideas.md` until work starts:
 
+- Developer setup task
+  - Add `source/scripts/install-dependencies.ts`.
+  - Run `mise install` and `bun install`.
+  - Install host tools and create the local test SSH key.
+  - Enable libvirt and create the desktop base virtual machine.
+  - Rebuild base only with `--force`.
 - Neovim migration
   - Do not add Neovim configuration now.
-  - Add later as `assets/dotfiles/.../.config/nvim`.
+  - Add later as `provisioning/dotfiles/.../.config/nvim`.
   - Install Neovim through mise with a pinned version.
   - Run plugin sync as a task, not bootstrap.
   - Remove Zed hook and configuration after parity.
@@ -484,7 +619,9 @@ Track details in `documentation/ideas.md` until work starts:
 2. Read this plan and `documentation/ideas.md`.
 3. Check the current stage marker.
 4. Stay within the current stage.
-5. Use a branch and pull request.
-6. Keep the pull request description structured.
-7. Run required validation.
-8. Clean up merged branches locally.
+5. Run development commands from `source/` with `mise -C source`.
+6. Keep provisioning and development separated.
+7. Use a branch and pull request.
+8. Keep the pull request description structured.
+9. Run required validation.
+10. Clean up merged branches locally.

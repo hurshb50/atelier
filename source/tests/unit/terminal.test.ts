@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { formatStatus } from "../../modules/terminal.ts";
+import { formatStatus } from "../../../provisioning/modules/terminal.ts";
 
 describe("formatStatus", () => {
     it("formats status lines", () => {

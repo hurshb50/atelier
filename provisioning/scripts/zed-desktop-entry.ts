@@ -5,10 +5,10 @@ import { access, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { readCommandArguments } from "../../modules/arguments.ts";
-import { runCommand } from "../../modules/command.ts";
-import { pathExists } from "../../modules/files.ts";
-import { writeError } from "../../modules/terminal.ts";
+import { readCommandArguments } from "../modules/arguments.ts";
+import { runCommand } from "../modules/command.ts";
+import { pathExists } from "../modules/files.ts";
+import { writeError } from "../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const FILE_MODE = 0o644;

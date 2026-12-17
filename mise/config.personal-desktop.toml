@@ -4,19 +4,19 @@ include = ["./desktop.toml"]
 dotfile_groups = ["desktop", "personal", "personal-desktop"]
 
 [bootstrap.files."/etc/brave/policies/managed/mise-extensions.json"]
-source = "../assets/policies/personal-desktop/brave/extensions.json"
+source = "../provisioning/policies/personal-desktop/brave/extensions.json"
 owner = "root"
 group = "root"
 mode = "0644"
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/hooks/zed-desktop-entry.ts personal-desktop"
+run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/zed-desktop-entry.ts personal-desktop"
 
 [tasks.setup-authentication]
 description = "Sign in to GitHub using 1Password"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-authentication.ts op://Personal/GitHub/token"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/setup-authentication.ts op://Personal/GitHub/token"
 
 [tasks.doctor]
 description = "Check machine state for the active profile"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/doctor.ts personal-desktop"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/doctor.ts personal-desktop"

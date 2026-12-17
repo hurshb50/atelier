@@ -13,5 +13,5 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["source/**/*.ts"]
+  "include": ["**/*.ts", "../provisioning/**/*.ts"]
 }

@@ -4,23 +4,23 @@ include = ["./desktop.toml"]
 dotfile_groups = ["desktop", "work", "work-desktop"]
 
 [bootstrap.files."/etc/brave/policies/managed/mise-extensions.json"]
-source = "../assets/policies/work-desktop/brave/extensions.json"
+source = "../provisioning/policies/work-desktop/brave/extensions.json"
 owner = "root"
 group = "root"
 mode = "0644"
 
 [bootstrap.hooks.post-tools]
 description = "Install the Zed desktop entry"
-run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/hooks/zed-desktop-entry.ts work-desktop"
+run = "MISE_BIN={{ mise_bin | quote }} {{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/zed-desktop-entry.ts work-desktop"
 
 [tasks.setup-authentication]
 description = "Sign in to GitHub using 1Password"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-authentication.ts op://Work/GitHub/token"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/setup-authentication.ts op://Work/GitHub/token"
 
 [tasks.setup-jira]
 description = "Initialize the Jira command-line interface using 1Password"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/setup-jira.ts op://Work/Jira/token"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/setup-jira.ts op://Work/Jira/token"
 
 [tasks.doctor]
 description = "Check machine state for the active profile"
-run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/source/scripts/tasks/doctor.ts work-desktop"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun {{ config_root | quote }}/provisioning/scripts/doctor.ts work-desktop"

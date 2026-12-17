@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { wantsHelp } from "../../modules/arguments.ts";
+import { wantsHelp } from "../../../provisioning/modules/arguments.ts";
 
 describe("wantsHelp", () => {
     it.each(["-h", "--help"])("detects %s", (flag) => {

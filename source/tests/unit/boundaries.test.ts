@@ -1,0 +1,53 @@
+import { describe, expect, it } from "bun:test";
+import { readdir } from "node:fs/promises";
+
+const REPOSITORY_ROOT = new URL("../../../", import.meta.url);
+const PROVISIONING_DIRECTORIES = ["provisioning/scripts", "provisioning/modules"];
+const SOURCE_IMPORT_PATTERN = /from\s+["'][^"']*source\//u;
+
+async function listFiles(directory: string, extension: string): Promise<Array<string>> {
+    const url = new URL(`${directory}/`, REPOSITORY_ROOT);
+    const entries = await readdir(url, { recursive: true });
+
+    return entries
+        .filter((name) => name.endsWith(extension))
+        .map((name) => `${directory}/${name}`)
+        .toSorted();
+}
+
+async function readText(relativePath: string): Promise<string> {
+    const url = new URL(relativePath, REPOSITORY_ROOT);
+    const file = Bun.file(url);
+    const text = await file.text();
+
+    return text;
+}
+
+describe("repository boundaries", () => {
+    it("keeps development paths out of target mise configurations", async () => {
+        const files = await listFiles("mise", ".toml");
+        const reads = files.map(async (path) => readText(path));
+        const texts = await Promise.all(reads);
+
+        for (const text of texts) {
+            expect(text).not.toContain("source/");
+        }
+    });
+
+    it("keeps development tasks out of the root mise configuration", async () => {
+        const text = await readText("mise/config.toml");
+        expect(text).not.toContain("[tasks.");
+    });
+
+    it("keeps provisioning code independent from source", async () => {
+        const checks = PROVISIONING_DIRECTORIES.map(async (directory) => listFiles(directory, ".ts"));
+        const lists = await Promise.all(checks);
+        const files = lists.flat();
+        const reads = files.map(async (path) => readText(path));
+        const texts = await Promise.all(reads);
+
+        for (const text of texts) {
+            expect(text).not.toMatch(SOURCE_IMPORT_PATTERN);
+        }
+    });
+});
