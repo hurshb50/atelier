@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-REPOSITORY_URL="https://github.com/hurshb50/atelier.git"
+REPOSITORY_URL="${ATELIER_REPOSITORY_URL:-https://github.com/hurshb50/atelier.git}"
 DOTFILES_DIRECTORY="${HOME}/.dotfiles"
 
 function usage() {
@@ -31,7 +31,7 @@ function install_prerequisites() {
     fi
 
     sudo apt-get update
-    sudo apt-get install -y --no-install-recommends ca-certificates curl git
+    sudo apt-get install -y --no-install-recommends ca-certificates curl git tar
 }
 
 function install_mise() {
@@ -55,9 +55,10 @@ function print_next_steps() {
 Next steps:
 1. Start a new shell: exec "$SHELL" -l
 2. Sign in to the 1Password app.
-3. Enable Settings -> Developer -> command-line interface integration and SSH agent.
-4. Enable system authentication and keep 1Password in the system tray.
-5. Run:
+3. Enable system authentication in Settings -> Security.
+4. In Settings -> Developer, enable command-line interface integration and SSH agent.
+5. Keep 1Password in the system tray.
+6. Run:
    cd ~/.dotfiles
    mise run setup-authentication
    mise run doctor
@@ -67,8 +68,7 @@ EOF
 Next steps:
 1. Start a new shell: exec "$SHELL" -l
 2. Sign in to 1Password command-line interface:
-   op account add --address my.1password.com --email you@example.com
-   eval $(op signin)
+   eval $(op account add --signin)
    op vault list
 3. Run:
    cd ~/.dotfiles

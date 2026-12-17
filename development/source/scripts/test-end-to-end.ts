@@ -4,6 +4,7 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 import { readCommandArguments, wantsHelp } from "../../../provisioning/source/modules/arguments.ts";
 import { runCommand } from "../../../provisioning/source/modules/command.ts";
@@ -30,6 +31,8 @@ const TEMPORARY_DIRECTORY_PERMISSIONS = 0o755;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
 const REPOSITORY_URL = "https://github.com/hurshb50/atelier.git";
+const BOOTSTRAP_SCRIPT_URL = new URL("../../../bootstrap.sh", import.meta.url);
+const BOOTSTRAP_SCRIPT_PATH = fileURLToPath(BOOTSTRAP_SCRIPT_URL);
 const MULTIPASS_IMAGE = "26.04";
 const VIRTUAL_MACHINE_PREFIX = "atelier-end-to-end-";
 const LIBVIRT_CONNECTION = "qemu:///system";
@@ -114,6 +117,7 @@ async function askQuestion(reader: ChecklistReader, prompt: string): Promise<str
  * const output = await bootstrapDesktop("192.168.122.10", "desktop", "main");
  */
 async function bootstrapDesktop(address: string, profile: string, branch: string): Promise<string> {
+    await copyDesktopBootstrapScript(address);
     const source = buildBootstrapSource(branch);
     const command = buildBootstrapCommand(profile, source);
     const result = await executeDesktopSsh(address, command);
@@ -137,6 +141,7 @@ async function bootstrapDesktop(address: string, profile: string, branch: string
  * const output = await bootstrapServer("atelier-end-to-end-server", "server", "main");
  */
 async function bootstrapServer(name: string, profile: string, branch: string): Promise<string> {
+    await copyServerBootstrapScript(name);
     const source = buildBootstrapSource(branch);
     const command = buildBootstrapCommand(profile, source);
     const result = await executeMultipass(name, command);
@@ -157,7 +162,7 @@ async function bootstrapServer(name: string, profile: string, branch: string): P
  * const command = buildBootstrapCommand("server", "https://example.com/repo.git?ref=main");
  */
 function buildBootstrapCommand(profile: string, source: string): string {
-    return `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "${source}" --from-dir "$HOME/.dotfiles" --force-dotfiles --save-env --yes`;
+    return `ATELIER_REPOSITORY_URL="${source}" MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false bash /tmp/atelier-bootstrap.sh "${profile}"`;
 }
 
 /**
@@ -260,6 +265,51 @@ async function cleanupResources(): Promise<void> {
     }
 
     await removeTemporaryArtifacts();
+}
+
+/**
+ * Copies the bootstrap script into the desktop virtual machine.
+ *
+ * @param address - Virtual machine SSH address.
+ *
+ * @throws {Error} When the copy fails.
+ *
+ * @example
+ * await copyDesktopBootstrapScript("192.168.122.10");
+ */
+async function copyDesktopBootstrapScript(address: string): Promise<void> {
+    writeInfo("Copying bootstrap script...");
+    const script = await Bun.file(BOOTSTRAP_SCRIPT_PATH).text();
+
+    const result = await runCommand({
+        commandArguments: [
+            "ssh",
+            "-i",
+            SSH_KEY_PATH,
+            ...SSH_OPTIONS,
+            `${DESKTOP_SSH_USER}@${address}`,
+            "cat > /tmp/atelier-bootstrap.sh",
+        ],
+        stdin: script,
+    });
+
+    ensureSuccess(result, "copy bootstrap script");
+}
+
+/**
+ * Copies the bootstrap script into the server virtual machine.
+ *
+ * @param name - Virtual machine name.
+ *
+ * @throws {Error} When the copy fails.
+ *
+ * @example
+ * await copyServerBootstrapScript("atelier-end-to-end-server");
+ */
+async function copyServerBootstrapScript(name: string): Promise<void> {
+    writeInfo("Copying bootstrap script...");
+    const result = await runMultipass(["transfer", BOOTSTRAP_SCRIPT_PATH, `${name}:/tmp/atelier-bootstrap.sh`]);
+    ensureSuccess(result, "copy bootstrap script");
 }
 
 /**
@@ -698,46 +748,6 @@ async function presentChecklist(profile: string): Promise<boolean> {
 }
 
 /**
- * Installs prerequisites and mise inside the desktop virtual machine.
- *
- * @param address - Virtual machine SSH address.
- *
- * @throws {Error} When provisioning fails.
- *
- * @example
- * await provisionDesktop("192.168.122.10");
- */
-async function provisionDesktop(address: string): Promise<void> {
-    writeInfo("Installing prerequisites and mise...");
-
-    const command =
-        "sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates curl git tar && curl -fsSL https://mise.run | sh";
-
-    const result = await executeDesktopSsh(address, command);
-    ensureSuccess(result, "provision");
-}
-
-/**
- * Installs prerequisites and mise inside the server virtual machine.
- *
- * @param name - Virtual machine name.
- *
- * @throws {Error} When provisioning fails.
- *
- * @example
- * await provisionServer("atelier-end-to-end-server");
- */
-async function provisionServer(name: string): Promise<void> {
-    writeInfo("Installing prerequisites and mise...");
-
-    const command =
-        "sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates curl git tar && curl -fsSL https://mise.run | sh";
-
-    const result = await executeMultipass(name, command);
-    ensureSuccess(result, "provision");
-}
-
-/**
  * Reads one checklist answer.
  *
  * @param reader - Checklist input reader.
@@ -962,7 +972,6 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
     try {
         writeHeading(`${profile} end-to-end check`);
         const address = await prepareDesktopVirtualMachine(name);
-        await provisionDesktop(address);
         writeInfo("Running bootstrap...");
         await bootstrapDesktop(address, profile, branch);
         await runDesktopDoctor(address);
@@ -1038,7 +1047,6 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
     try {
         writeHeading(`${profile} end-to-end check`);
         await launchMultipassVirtualMachine(name);
-        await provisionServer(name);
         writeInfo("Running bootstrap...");
         await bootstrapServer(name, profile, branch);
         await runServerDoctor(name);

@@ -58,6 +58,7 @@ describe("end-to-end helpers", () => {
         const desktop = instructionsFor("desktop").join("\n");
         const server = instructionsFor("server").join("\n");
         expect(desktop).toContain("Sign in to the 1Password app");
+        expect(desktop).toContain("system authentication");
         expect(desktop).toContain("SSH agent");
         expect(server).toContain("op account add --signin");
         expect(server).toContain("op vault list");
