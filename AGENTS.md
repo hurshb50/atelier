@@ -16,11 +16,11 @@ Current plan and status: `documentation/plan.md`.
 mise/config.toml               Common config
 mise/desktop.toml              Shared desktop config
 mise/config.<profile>.toml     Profile config
-dotfiles/common/               Shared dotfiles
-dotfiles/<layer>/              Shared dotfile layers
-dotfiles/<profile>/            Profile dotfile differences
-policies/common/               Shared policies
-policies/<profile>/            Profile policies
+assets/dotfiles/common/        Shared dotfiles
+assets/dotfiles/<layer>/       Shared dotfile layers
+assets/dotfiles/<profile>/     Profile dotfile differences
+assets/policies/common/        Shared policies
+assets/policies/<profile>/     Profile policies
 source/tests/unit/             Unit tests
 source/tests/integration/      Docker integration tests
 source/scripts/tasks/          User tasks
@@ -34,10 +34,10 @@ Dockerfile                     Local container
 
 - Use one profile per machine: `work-desktop`, `work-server`, `personal-desktop`, `personal-server`.
 - Never combine profiles.
-- Shared dotfiles: `dotfiles/common`.
-- Shared layers: `dotfiles/desktop`, `work`, `personal`.
-- Profile dotfiles: `dotfiles/<profile>` for differences.
-- Policies: `policies/common` and `policies/<profile>`.
+- Shared dotfiles: `assets/dotfiles/common`.
+- Shared layers: `assets/dotfiles/desktop`, `work`, `personal`.
+- Profile dotfiles: `assets/dotfiles/<profile>` for differences.
+- Policies: `assets/policies/common` and `assets/policies/<profile>`.
 - Tasks: `source/scripts/tasks`.
 - Hooks: `source/scripts/hooks`.
 - Helpers: `source/modules`.
@@ -46,7 +46,7 @@ Dockerfile                     Local container
 - Shared desktop config: `mise/desktop.toml`.
 - Profile config: `mise/config.<profile>.toml`.
 - Repo paths: use `{{ config_root }}`.
-- `mise` sources: use `../dotfiles/...` or `../policies/...`.
+- `mise` sources: use `../assets/dotfiles/...` or `../assets/policies/...`.
 - Keep `dotfiles.root = ".."`.
 - `desktop.toml` is included, not selected.
 - Never commit secrets.
