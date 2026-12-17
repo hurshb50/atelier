@@ -156,7 +156,7 @@ async function bootstrapServer(name: string, profile: string, branch: string): P
  * const command = buildBootstrapCommand("server", "https://example.com/repo.git?ref=main");
  */
 function buildBootstrapCommand(profile: string, source: string): string {
-    return `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "${source}" --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
+    return `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "${source}" --from-dir "$HOME/.dotfiles" --force-dotfiles --save-env --yes`;
 }
 
 /**
@@ -957,13 +957,13 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
         await provisionDesktop(address);
         writeInfo("Running bootstrap...");
         await bootstrapDesktop(address, profile, branch);
-        await runDesktopDoctor(address, profile);
+        await runDesktopDoctor(address);
         writeInfo("Rerunning bootstrap...");
         const output = await bootstrapDesktop(address, profile, branch);
         checkIdempotence(output);
-        await runDesktopDoctor(address, profile);
+        await runDesktopDoctor(address);
         await rebootDesktop(address);
-        await runDesktopDoctor(address, profile);
+        await runDesktopDoctor(address);
         launchViewer(name);
         reportConnection(profile, address);
         return await presentChecklist(profile);
@@ -978,16 +978,15 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
  * Runs doctor inside the desktop virtual machine.
  *
  * @param address - Virtual machine SSH address.
- * @param profile - Active profile.
  *
  * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runDesktopDoctor("192.168.122.10", "desktop");
+ * await runDesktopDoctor("192.168.122.10");
  */
-async function runDesktopDoctor(address: string, profile: string): Promise<void> {
+async function runDesktopDoctor(address: string): Promise<void> {
     writeInfo("Running doctor...");
-    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV="${profile}" mise run doctor`;
+    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
     const result = await executeDesktopSsh(address, command);
     ensureSuccess(result, "doctor");
     const output = `${result.stdout}\n${result.stderr}`;
@@ -1034,13 +1033,13 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
         await provisionServer(name);
         writeInfo("Running bootstrap...");
         await bootstrapServer(name, profile, branch);
-        await runServerDoctor(name, profile);
+        await runServerDoctor(name);
         writeInfo("Rerunning bootstrap...");
         const output = await bootstrapServer(name, profile, branch);
         checkIdempotence(output);
-        await runServerDoctor(name, profile);
+        await runServerDoctor(name);
         await rebootServer(name);
-        await runServerDoctor(name, profile);
+        await runServerDoctor(name);
         reportConnection(profile, name);
         return await presentChecklist(profile);
     } finally {
@@ -1054,16 +1053,15 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
  * Runs doctor inside the server virtual machine.
  *
  * @param name - Virtual machine name.
- * @param profile - Active profile.
  *
  * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runServerDoctor("atelier-e2e-server", "server");
+ * await runServerDoctor("atelier-e2e-server");
  */
-async function runServerDoctor(name: string, profile: string): Promise<void> {
+async function runServerDoctor(name: string): Promise<void> {
     writeInfo("Running doctor...");
-    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV="${profile}" mise run doctor`;
+    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
     const result = await executeMultipass(name, command);
     ensureSuccess(result, "doctor");
     const output = `${result.stdout}\n${result.stderr}`;

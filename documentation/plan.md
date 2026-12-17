@@ -250,7 +250,7 @@ Testing expectations:
   - Uses server-specific guidance for the `server` profile.
 - `provisioning/source/scripts/setup-ssh-key.ts`
   - User command-line interface for desktop profiles.
-  - Creates an Ed25519 SSH key titled `atelier-<name>`.
+  - Creates the shared Ed25519 SSH key titled `atelier-personal`.
 - `provisioning/source/scripts/doctor.ts`
   - User command-line interface per profile.
   - Checks commands, tools, packages, symlinks, files, fonts, Docker, and desktop-only checks.

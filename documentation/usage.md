@@ -55,16 +55,16 @@ The tracked `~/.ssh/config` routes `Host *` to the agent.
 GitHub uses `gh`, not SSH.
 The server profile uses local keys.
 
-Create a new key:
+Create the shared key once:
 
 ```bash
 cd ~/.dotfiles
-mise run setup-ssh-key -- <name>
+mise run setup-ssh-key
 ```
 
-The key is Ed25519 and titled `atelier-<name>`.
-One key per machine covers all hosts.
-Set `SSH_KEY_VAULT` to override the `Personal` vault.
+The key is Ed25519 and titled `atelier-personal`.
+All desktops use it from the `Personal` vault.
+Set `SSH_KEY_VAULT` to override the vault.
 Add the public key to target hosts.
 
 ## Tasks
@@ -74,7 +74,7 @@ Run tasks from the checkout:
 ```bash
 cd ~/.dotfiles
 mise run setup-authentication
-mise run setup-ssh-key -- <name>
+mise run setup-ssh-key
 ```
 
 `setup-ssh-key` is desktop-only.

@@ -1,30 +1,30 @@
 #!/usr/bin/env bun
 
 import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
-import { requireCommands, runOrExit } from "../modules/command.ts";
-import { writeError, writeHeading, writeInfo, writeSuccess, writeUsage } from "../modules/terminal.ts";
+import { requireCommands, runCommand, runOrExit } from "../modules/command.ts";
+import { writeHeading, writeInfo, writeSuccess, writeUsage } from "../modules/terminal.ts";
 
 const DEFAULT_VAULT = "Personal";
-const EXIT_FAILURE = 1;
+const KEY_TITLE = "atelier-personal";
 const REQUIRED_COMMANDS = ["op"];
 
-const USAGE = `Usage: setup-ssh-key <NAME>
+const USAGE = `Usage: setup-ssh-key
 
-Create an Ed25519 SSH key in 1Password as atelier-<NAME>.
-
-Arguments:
-  NAME        Key name; title becomes atelier-<NAME>.
+Create the shared Ed25519 SSH key in 1Password as ${KEY_TITLE}.
 
 Options:
-  -h, --help  Show this help.`;
+  -h, --help  Show this help.
+
+Environment:
+  SSH_KEY_VAULT  Override the ${DEFAULT_VAULT} vault.`;
 
 /**
- * Creates an SSH key item in 1Password.
+ * Creates the shared SSH key item in 1Password.
  *
  * @param options - Item title and vault.
  *
  * @example
- * await createKey({ title: "atelier-host", vault: "Personal" });
+ * await createKey({ title: "atelier-personal", vault: "Personal" });
  */
 async function createKey(options: KeyOptions): Promise<void> {
     writeInfo("Creating SSH key in 1Password...");
@@ -47,6 +47,26 @@ async function createKey(options: KeyOptions): Promise<void> {
 }
 
 /**
+ * Checks whether the SSH key item already exists.
+ *
+ * @param options - Item title and vault.
+ *
+ * @returns Whether the item exists.
+ *
+ * @example
+ * const exists = await keyExists({ title: "atelier-personal", vault: "Personal" });
+ */
+async function keyExists(options: KeyOptions): Promise<boolean> {
+    const result = await runCommand({
+        commandArguments: ["op", "item", "get", options.title, "--vault", options.vault],
+    });
+
+    const exists = result.exitCode === 0;
+
+    return exists;
+}
+
+/**
  * Runs the SSH key setup.
  *
  * @example
@@ -61,42 +81,27 @@ async function main(): Promise<void> {
         return;
     }
 
-    const [name = ""] = commandArguments;
     requireCommands(REQUIRED_COMMANDS);
     writeHeading("SSH key setup");
     const vault = resolveVault();
-    const title = resolveTitle(name);
 
-    await createKey({
-        title,
+    const options = {
+        title: KEY_TITLE,
         vault,
-    });
+    };
 
-    writeSuccess(`SSH key created: ${title}`);
-    writeInfo(`Vault: ${vault}`);
-    writeInfo("Add the public key to target hosts.");
-}
+    const exists = await keyExists(options);
 
-/**
- * Resolves the SSH key item title.
- *
- * @param name - Requested key name.
- *
- * @returns Item title.
- *
- * @example
- * const title = resolveTitle("laptop");
- */
-function resolveTitle(name: string): string {
-    const missing = name === "";
-
-    if (missing) {
-        writeError("Missing SSH key name.");
-        writeError("Run setup-ssh-key --help for usage.");
-        process.exit(EXIT_FAILURE);
+    if (exists) {
+        writeSuccess(`SSH key already exists: ${KEY_TITLE}`);
+        writeInfo(`Vault: ${vault}`);
+        return;
     }
 
-    return `atelier-${name}`;
+    await createKey(options);
+    writeSuccess(`SSH key created: ${KEY_TITLE}`);
+    writeInfo(`Vault: ${vault}`);
+    writeInfo("Add the public key to target hosts.");
 }
 
 /**
