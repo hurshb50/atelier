@@ -37,6 +37,7 @@ RUN MISE_GITHUB_ATTESTATIONS=false \
       --from-dir ~/.dotfiles \
       --skip services \
       --force-dotfiles \
+      --save-env \
       --yes
 
 CMD ["bash"]

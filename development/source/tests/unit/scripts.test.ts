@@ -36,6 +36,7 @@ function buildEnvironment(binaryDirectory: string, home: string): Record<string,
         GITHUB_TOKEN_REFERENCE: "",
         HOME: home,
         MISE_ENV: "server",
+        OP_ITEM_GET_EXIT: "1",
         PATH: `${binaryDirectory}:${path}`,
         SSH_KEY_VAULT: "",
     };
@@ -51,7 +52,7 @@ async function createStubs(root: string): Promise<void> {
 
     await writeFile(
         opPath,
-        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; fi\n',
+        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; exit 0; fi\nif [ "$1" = "item" ] && [ "$2" = "get" ]; then exit "$OP_ITEM_GET_EXIT"; fi\n',
     );
 
     await writeFile(ghPath, "#!/bin/sh\nexit 0\n");
@@ -151,37 +152,50 @@ describe("setup-ssh-key", () => {
         expect(result.stdout).toContain("Usage: setup-ssh-key");
     });
 
-    it("rejects a missing name", async () => {
+    it("creates the shared Ed25519 SSH key", async () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_SSH_KEY, [], environment);
-            expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("Missing SSH key name.");
-            expect(result.stdout).toContain("SSH key setup");
-        });
-    });
-
-    it("creates an Ed25519 SSH key", async () => {
-        await withStubs(async (environment) => {
-            const result = await runScript(SETUP_SSH_KEY, ["laptop"], environment);
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("SSH key created: atelier-laptop");
+            expect(result.stdout).toContain("SSH key created: atelier-personal");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             const argumentsLines = argumentsText.trimEnd().split("\n");
 
             expect(argumentsLines).toEqual([
                 "item",
+                "get",
+                "atelier-personal",
+                "--vault",
+                "Personal",
+                "item",
                 "create",
                 "--category",
                 "SSH Key",
                 "--title",
-                "atelier-laptop",
+                "atelier-personal",
                 "--vault",
                 "Personal",
                 "--ssh-generate-key",
                 "ed25519",
             ]);
+        });
+    });
+
+    it("skips an existing key", async () => {
+        await withStubs(async (environment) => {
+            const existing = {
+                ...environment,
+                OP_ITEM_GET_EXIT: "0",
+            };
+
+            const result = await runScript(SETUP_SSH_KEY, [], existing);
+            expect(result.exitCode).toBe(0);
+            expect(result.stderr).toBe("");
+            expect(result.stdout).toContain("SSH key already exists: atelier-personal");
+            const argumentsPath = opArgumentsPath(environment);
+            const argumentsText = await Bun.file(argumentsPath).text();
+            expect(argumentsText).not.toContain("create");
         });
     });
 
@@ -192,13 +206,13 @@ describe("setup-ssh-key", () => {
                 SSH_KEY_VAULT: "Backup",
             };
 
-            const result = await runScript(SETUP_SSH_KEY, ["test"], overridden);
+            const result = await runScript(SETUP_SSH_KEY, [], overridden);
             expect(result.exitCode).toBe(0);
-            expect(result.stdout).toContain("SSH key created: atelier-test");
+            expect(result.stdout).toContain("SSH key created: atelier-personal");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             expect(argumentsText).toContain("--vault\nBackup");
-            expect(argumentsText).toContain("--title\natelier-test");
+            expect(argumentsText).toContain("--title\natelier-personal");
         });
     });
 });

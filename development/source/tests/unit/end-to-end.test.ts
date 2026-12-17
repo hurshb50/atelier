@@ -29,7 +29,9 @@ describe("end-to-end helpers", () => {
         expect(combined).toContain("Wallpaper");
         expect(combined).toContain("Zed");
         expect(combined).toContain("Brave");
-        expect(combined).toContain("1Password agent");
+        expect(combined).toContain("Profile is saved");
+        expect(combined).toContain("setup-ssh-key");
+        expect(combined).toContain("atelier-personal");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
     });
@@ -40,6 +42,8 @@ describe("end-to-end helpers", () => {
         expect(combined).toContain("Shell");
         expect(combined).toContain("1Password");
         expect(combined).toContain("GitHub");
+        expect(combined).toContain("Profile is saved");
+        expect(combined).toContain("op vault list");
         expect(combined).toContain("local keys");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");

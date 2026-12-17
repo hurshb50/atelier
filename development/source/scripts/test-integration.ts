@@ -69,7 +69,7 @@ let temporaryDirectory: null | string = null;
  * const output = await bootstrapVirtualMachine("atelier-integration-server", "server");
  */
 async function bootstrapVirtualMachine(name: string, profile: string): Promise<string> {
-    const command = `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "$HOME/atelier" --from-dir "$HOME/.dotfiles" --force-dotfiles --yes`;
+    const command = `export PATH="$HOME/.local/bin:$PATH" && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E "${profile}" bootstrap --from "$HOME/atelier" --from-dir "$HOME/.dotfiles" --force-dotfiles --save-env --yes`;
     const result = await executeVirtualMachine(name, command);
     ensureSuccess(result, "bootstrap");
 
@@ -469,16 +469,15 @@ async function runContainerCheck(): Promise<void> {
  * Runs doctor inside the virtual machine.
  *
  * @param name - Virtual machine name.
- * @param profile - Active profile.
  *
  * @throws {Error} When doctor fails or reports a failure.
  *
  * @example
- * await runDoctor("atelier-integration-server", "server");
+ * await runDoctor("atelier-integration-server");
  */
-async function runDoctor(name: string, profile: string): Promise<void> {
+async function runDoctor(name: string): Promise<void> {
     writeInfo("Running doctor...");
-    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && MISE_ENV="${profile}" mise run doctor`;
+    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
     const result = await executeVirtualMachine(name, command);
     ensureSuccess(result, "doctor");
     const output = `${result.stdout}\n${result.stderr}`;
@@ -532,11 +531,11 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         await copyWorkingTree(name);
         writeInfo("Running bootstrap...");
         await bootstrapVirtualMachine(name, profile);
-        await runDoctor(name, profile);
+        await runDoctor(name);
         writeInfo("Rerunning bootstrap...");
         const output = await bootstrapVirtualMachine(name, profile);
         checkIdempotence(output);
-        await runDoctor(name, profile);
+        await runDoctor(name);
         writeSuccess("Virtual machine integration check passed.");
     } catch (error) {
         const isError = error instanceof Error;

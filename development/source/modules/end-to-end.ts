@@ -9,14 +9,17 @@ const DESKTOP_CHECKLIST = [
     "Zed launches with expected settings and keymap.",
     "Brave launches with expected policies and extensions.",
     "Shell opens with expected prompt, completion, and aliases.",
-    "1Password app is signed in, with command-line interface and SSH agent enabled.",
-    "GitHub authentication works with `gh auth status`.",
+    "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows desktop.",
+    "1Password app is signed in with command-line interface and SSH agent enabled.",
+    "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
+    "SSH key works: `cd ~/.dotfiles && mise run setup-ssh-key`, then `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists `atelier-personal`.",
 ];
 
 const SERVER_CHECKLIST = [
     "Shell opens with expected prompt, completion, and aliases after reboot.",
-    "1Password command-line interface sign-in works.",
-    "GitHub authentication works with `gh auth status`.",
+    "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows server.",
+    "1Password command-line interface works: `op account add`, `eval $(op signin)`, `op vault list`.",
+    "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
 ];
 
 const DESKTOP_SECURE_SHELL_ITEM = "Secure Shell uses the 1Password agent.";

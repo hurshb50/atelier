@@ -10,10 +10,10 @@ const IMAGE = "atelier-integration-server";
 const PROFILE = "server";
 const BUILD_TIMEOUT = 900_000;
 const RUN_TIMEOUT = 300_000;
-const DOCTOR_COMMAND = "cd ~/.dotfiles && MISE_ENV=server mise run doctor";
+const DOCTOR_COMMAND = "cd ~/.dotfiles && mise run doctor";
 
 const RERUN_COMMAND =
-    "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --yes && MISE_ENV=server mise run doctor";
+    "cd ~/.dotfiles && MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false mise -E server bootstrap --from ~/atelier --from-dir ~/.dotfiles --skip services --force-dotfiles --save-env --yes && mise run doctor";
 
 async function buildImage(): Promise<void> {
     const dockerfile = join(REPOSITORY_ROOT, "development/Dockerfile");
