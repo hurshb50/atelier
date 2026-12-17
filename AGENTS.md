@@ -13,6 +13,7 @@ Current plan and status: `documentation/plan.md`.
 ## Layout
 
 ```text
+bootstrap.sh                   Fresh machine bootstrap
 mise/config.toml               Common configuration
 mise/desktop.toml              Shared desktop configuration
 mise/config.<profile>.toml     Profile configuration
