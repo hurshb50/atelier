@@ -633,6 +633,9 @@ async function prepareDesktopVirtualMachine(name: string): Promise<string> {
     const overlayPath = join(directory, "overlay.qcow2");
     const domainPath = join(directory, "domain.xml");
     await createDesktopOverlay(overlayPath);
+    const accessArguments = ["setfacl", "-m", "u:libvirt-qemu:rw-", overlayPath];
+    const accessResult = await runCommand({ commandArguments: accessArguments });
+    ensureSuccess(accessResult, "overlay permissions");
 
     const domainOptions = {
         name,
