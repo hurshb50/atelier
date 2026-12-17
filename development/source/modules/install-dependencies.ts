@@ -88,6 +88,8 @@ function buildBaseVirtualMachineArguments(options: BaseVirtualMachineOptions): A
         String(BASE_MEMORY_MEGABYTES),
         "--vcpus",
         String(BASE_VIRTUAL_CPUS),
+        "--osinfo",
+        "detect=on,name=linux2024",
         "--disk",
         diskOption,
         "--location",
