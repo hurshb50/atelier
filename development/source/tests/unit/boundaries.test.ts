@@ -4,6 +4,8 @@ import { readdir } from "node:fs/promises";
 const REPOSITORY_ROOT = new URL("../../../../", import.meta.url);
 const PROVISIONING_DIRECTORIES = ["provisioning/source/scripts", "provisioning/source/modules"];
 const DEVELOPMENT_IMPORT_PATTERN = /from\s+["'][^"']*(?:development|source)\//u;
+const RAW_ANSI_PATTERN = /\\u001B|\\x1B/u;
+const RAW_WRITER_PATTERN = /write(?:Heading|Info|Status|Success|Warning)\(/u;
 
 async function listFiles(directory: string, extension: string): Promise<Array<string>> {
     const url = new URL(`${directory}/`, REPOSITORY_ROOT);
@@ -50,6 +52,17 @@ describe("repository boundaries", () => {
 
         for (const text of texts) {
             expect(text).not.toMatch(DEVELOPMENT_IMPORT_PATTERN);
+        }
+    });
+
+    it("keeps provisioning scripts on the report renderer", async () => {
+        const files = await listFiles("provisioning/source/scripts", ".ts");
+        const reads = files.map(async (path) => readText(path));
+        const texts = await Promise.all(reads);
+
+        for (const text of texts) {
+            expect(text).not.toMatch(RAW_WRITER_PATTERN);
+            expect(text).not.toMatch(RAW_ANSI_PATTERN);
         }
     });
 });

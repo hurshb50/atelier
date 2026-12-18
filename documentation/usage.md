@@ -93,6 +93,13 @@ cd ~/.dotfiles
 mise run doctor
 ```
 
+Show every check:
+
+```bash
+cd ~/.dotfiles
+mise run doctor -- --verbose
+```
+
 ## Daily use
 
 ```bash

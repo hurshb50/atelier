@@ -183,11 +183,36 @@ describe("checkBootstrap", () => {
 
         const statuses = results.map((result) => result.status);
         expect(statuses).toEqual(["pass", "pass", "pass", "pass", "pass"]);
-        expect(results[0]?.message).toContain("1 installed");
-        expect(results[1]?.message).toContain("1 unchanged");
-        expect(results[2]?.message).toContain("1 current");
-        expect(results[3]?.message).toContain("1 active");
-        expect(results[4]?.message).toContain("1 installed");
+
+        expect(results[0]).toEqual({
+            label: "Packages",
+            status: "pass",
+            value: "1 installed",
+        });
+
+        expect(results[1]).toEqual({
+            label: "Files",
+            status: "pass",
+            value: "1 unchanged",
+        });
+
+        expect(results[2]).toEqual({
+            label: "Repositories",
+            status: "pass",
+            value: "1 current",
+        });
+
+        expect(results[3]).toEqual({
+            label: "Services",
+            status: "pass",
+            value: "1 active",
+        });
+
+        expect(results[4]).toEqual({
+            label: "Tools",
+            status: "pass",
+            value: "1 installed",
+        });
     });
 
     it("reports package, file, repository, service, and tool issues", async () => {
@@ -200,13 +225,38 @@ describe("checkBootstrap", () => {
             async () => checkBootstrap(OPTIONS),
         );
 
-        const statuses = results.map((result) => result.status);
-        expect(statuses).toEqual(["fail", "fail", "fail", "warn", "fail"]);
-        expect(results[0]?.message).toContain("gawk (missing)");
-        expect(results[1]?.message).toContain("mise.json (create)");
-        expect(results[2]?.message).toContain("conflict");
-        expect(results[3]?.message).toContain("docker (unknown)");
-        expect(results[4]?.message).toContain("gh (missing)");
+        expect(results).toEqual([
+            {
+                details: ["gawk (missing)"],
+                label: "Packages",
+                status: "fail",
+                value: "Missing packages",
+            },
+            {
+                details: ["/etc/brave/policies/managed/mise.json (create)"],
+                label: "Files",
+                status: "fail",
+                value: "Need attention",
+            },
+            {
+                details: ["~/.local/share/blesh (conflict)"],
+                label: "Repositories",
+                status: "fail",
+                value: "Need attention",
+            },
+            {
+                details: ["docker (unknown)"],
+                label: "Services",
+                status: "warn",
+                value: "Need attention",
+            },
+            {
+                details: ["gh (missing)"],
+                label: "Tools",
+                status: "fail",
+                value: "Need attention",
+            },
+        ]);
     });
 
     it("warns when file state is unknown", async () => {
@@ -219,8 +269,18 @@ describe("checkBootstrap", () => {
             async () => checkBootstrap(OPTIONS),
         );
 
-        expect(results[1]?.status).toBe("warn");
-        expect(results[1]?.message).toContain("/etc/example (unknown)");
+        expect(results[0]).toEqual({
+            label: "Packages",
+            status: "pass",
+            value: "0 installed",
+        });
+
+        expect(results[1]).toEqual({
+            details: ["/etc/example (unknown)"],
+            label: "Files",
+            status: "warn",
+            value: "Need attention",
+        });
     });
 
     it("fails on invalid output", async () => {
@@ -235,8 +295,9 @@ describe("checkBootstrap", () => {
 
         expect(results).toEqual([
             {
-                message: "bootstrap status: invalid output",
+                label: "Bootstrap",
                 status: "fail",
+                value: "Invalid status output",
             },
         ]);
     });
@@ -253,8 +314,10 @@ describe("checkBootstrap", () => {
 
         expect(results).toEqual([
             {
-                message: "bootstrap status failed: mise failed",
+                details: ["bootstrap status failed: mise failed"],
+                label: "Bootstrap",
                 status: "fail",
+                value: "Status check failed",
             },
         ]);
     });
@@ -272,8 +335,9 @@ describe("checkDotfiles", () => {
         );
 
         expect(result).toEqual({
-            message: "dotfiles: 2 entries applied",
+            label: "Dotfiles",
             status: "pass",
+            value: "2 entries applied",
         });
     });
 
@@ -287,8 +351,12 @@ describe("checkDotfiles", () => {
             async () => checkDotfiles(OPTIONS),
         );
 
-        expect(result.status).toBe("fail");
-        expect(result.message).toContain("2 entries; run mise dot apply");
+        expect(result).toEqual({
+            details: ["2 entries differ; run `mise dot apply`."],
+            label: "Dotfiles",
+            status: "fail",
+            value: "Need attention",
+        });
     });
 
     it("fails on invalid output", async () => {
@@ -302,8 +370,9 @@ describe("checkDotfiles", () => {
         );
 
         expect(result).toEqual({
-            message: "dot status: invalid output",
+            label: "Dotfiles",
             status: "fail",
+            value: "Invalid status output",
         });
     });
 });

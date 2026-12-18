@@ -11,4 +11,4 @@ curl -fsSL https://raw.githubusercontent.com/hurshb50/atelier/main/bootstrap.sh 
 Profiles: `desktop`, `server`.
 The script installs prerequisites and mise, then bootstraps the profile.
 
-See [usage](documentation/usage.md), [development](documentation/development.md), and [ideas](documentation/ideas.md).
+See [usage](documentation/usage.md), [development](documentation/development.md), [terminal style](documentation/terminal-style.md), and [ideas](documentation/ideas.md).

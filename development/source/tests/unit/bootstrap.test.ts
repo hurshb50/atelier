@@ -35,13 +35,15 @@ describe("bootstrap script", () => {
     it("rejects a missing profile", async () => {
         const result = await runBootstrap([]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown profile: missing");
+        expect(result.stderr).toContain("Error ----");
+        expect(result.stderr).toContain("Unknown profile: `missing`");
     });
 
     it("rejects an unknown profile", async () => {
         const result = await runBootstrap(["unknown"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown profile: unknown");
+        expect(result.stderr).toContain("Unknown profile: `unknown`");
+        expect(result.stderr).toContain("./bootstrap.sh desktop");
     });
 });
 
