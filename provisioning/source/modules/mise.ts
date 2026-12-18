@@ -27,8 +27,10 @@ async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>>
 
         return [
             {
-                message: detail,
+                details: [detail],
+                label: "Bootstrap",
                 status: "fail",
+                value: "Status check failed",
             },
         ];
     }
@@ -39,8 +41,9 @@ async function checkBootstrap(options: MiseOptions): Promise<Array<CheckResult>>
     if (invalid) {
         return [
             {
-                message: "bootstrap status: invalid output",
+                label: "Bootstrap",
                 status: "fail",
+                value: "Invalid status output",
             },
         ];
     }
@@ -74,8 +77,10 @@ async function checkDotfiles(options: MiseOptions): Promise<CheckResult> {
         const detail = hasMessage ? `dot status failed: ${message}` : "dot status failed";
 
         return {
-            message: detail,
+            details: [detail],
+            label: "Dotfiles",
             status: "fail",
+            value: "Status check failed",
         };
     }
 
@@ -85,8 +90,9 @@ async function checkDotfiles(options: MiseOptions): Promise<CheckResult> {
 
     if (invalid) {
         return {
-            message: "dot status: invalid output",
+            label: "Dotfiles",
             status: "fail",
+            value: "Invalid status output",
         };
     }
 
@@ -110,14 +116,17 @@ async function checkDotfiles(options: MiseOptions): Promise<CheckResult> {
 
     if (hasFailing) {
         return {
-            message: `dotfiles need attention: ${failing.length} entries; run mise dot apply`,
+            details: [`${failing.length} entries differ; run \`mise dot apply\`.`],
+            label: "Dotfiles",
             status: "fail",
+            value: "Need attention",
         };
     }
 
     return {
-        message: `dotfiles: ${states.length} entries applied`,
+        label: "Dotfiles",
         status: "pass",
+        value: `${states.length} entries applied`,
     };
 }
 
@@ -139,14 +148,17 @@ function checkPackages(packages: Array<BootstrapPackage>): CheckResult {
         const names = missing.map((item) => `${item.name} (${item.state})`).join(", ");
 
         return {
-            message: `bootstrap packages need attention: ${names}`,
+            details: [names],
+            label: "Packages",
             status: "fail",
+            value: "Missing packages",
         };
     }
 
     return {
-        message: `bootstrap packages: ${packages.length} installed`,
+        label: "Packages",
         status: "pass",
+        value: `${packages.length} installed`,
     };
 }
 
@@ -168,14 +180,17 @@ function checkRepositories(repositories: Array<BootstrapRepository>): CheckResul
         const details = stale.map((item) => `${item.name} (${item.state})`).join(", ");
 
         return {
-            message: `bootstrap repositories need attention: ${details}`,
+            details: [details],
+            label: "Repositories",
             status: "fail",
+            value: "Need attention",
         };
     }
 
     return {
-        message: `bootstrap repositories: ${repositories.length} current`,
+        label: "Repositories",
         status: "pass",
+        value: `${repositories.length} current`,
     };
 }
 
@@ -199,14 +214,17 @@ function checkResources(resources: Array<BootstrapResource>): CheckResult {
         const status = unknown ? "warn" : "fail";
 
         return {
-            message: `bootstrap files need attention: ${details}`,
+            details: [details],
+            label: "Files",
             status,
+            value: "Need attention",
         };
     }
 
     return {
-        message: `bootstrap files: ${resources.length} unchanged`,
+        label: "Files",
         status: "pass",
+        value: `${resources.length} unchanged`,
     };
 }
 
@@ -228,14 +246,17 @@ function checkServices(services: Array<BootstrapResource>): CheckResult {
         const details = changed.map((item) => `${item.name} (${item.action})`).join(", ");
 
         return {
-            message: `bootstrap services need attention: ${details}`,
+            details: [details],
+            label: "Services",
             status: "warn",
+            value: "Need attention",
         };
     }
 
     return {
-        message: `bootstrap services: ${services.length} active`,
+        label: "Services",
         status: "pass",
+        value: `${services.length} active`,
     };
 }
 
@@ -257,14 +278,17 @@ function checkTools(tools: Array<BootstrapTool>): CheckResult {
         const names = missing.map((item) => `${item.name} (${item.state})`).join(", ");
 
         return {
-            message: `bootstrap tools need attention: ${names}`,
+            details: [names],
+            label: "Tools",
             status: "fail",
+            value: "Need attention",
         };
     }
 
     return {
-        message: `bootstrap tools: ${tools.length} installed`,
+        label: "Tools",
         status: "pass",
+        value: `${tools.length} installed`,
     };
 }
 
@@ -665,10 +689,14 @@ interface BootstrapTool {
 }
 
 interface CheckResult {
-    /** Human-readable result. */
-    message: string;
+    /** Optional detail lines. */
+    details?: Array<string>;
+    /** Short row label. */
+    label: string;
     /** Result severity. */
     status: CheckStatus;
+    /** Readable value. */
+    value: string;
 }
 
 interface CommandResult {

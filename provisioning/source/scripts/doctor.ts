@@ -7,18 +7,47 @@ import { join, resolve } from "node:path";
 import { readCommandArguments, wantsHelp } from "../modules/arguments.ts";
 import { runCommand } from "../modules/command.ts";
 import { isSocket, pathExists } from "../modules/files.ts";
-import { checkBootstrap, checkDotfiles, type CheckResult } from "../modules/mise.ts";
+import { checkBootstrap, checkDotfiles, type CheckResult as MiseCheckResult } from "../modules/mise.ts";
 import { hasSession } from "../modules/session.ts";
-import { writeError, writeInfo, writeStatus, writeUsage } from "../modules/terminal.ts";
+import {
+    type ListItem,
+    type Report,
+    type Row,
+    type Section,
+    type Status,
+    type Summary,
+    writeErrorReport,
+    writeReport,
+    writeUsage,
+} from "../modules/terminal.ts";
 
+const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const DESKTOP_PROFILES = new Set<string>(["desktop"]);
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
-const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 const PROFILES: Array<string> = ["desktop", "server"];
-const COMMANDS = ["docker", "git", "mise", "op"];
-const DESKTOP_PROFILES = new Set<string>(["desktop"]);
+const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 
-const USAGE = `Usage: doctor <profile>
+const COMMANDS: Array<CommandItem> = [
+    {
+        command: "docker",
+        label: "Docker",
+    },
+    {
+        command: "git",
+        label: "Git",
+    },
+    {
+        command: "mise",
+        label: "Mise",
+    },
+    {
+        command: "op",
+        label: "1Password CLI",
+    },
+];
+
+const USAGE = `Usage: doctor <profile> [--verbose]
 
 Check machine state for a profile.
 
@@ -26,6 +55,7 @@ Arguments:
   profile  One of: ${PROFILES.join(", ")}
 
 Options:
+  --verbose   Show all checks.
   -h, --help  Show this help.`;
 
 /**
@@ -36,9 +66,9 @@ Options:
  * @returns Paths that must not exist.
  *
  * @example
- * const paths = absentFor({ home: "/home/me", profile: "server" });
+ * const items = absentFor({ home: "/home/me", profile: "server" });
  */
-function absentFor(context: ProfileContext): Array<string> {
+function absentFor(context: ProfileContext): Array<AbsentItem> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
 
     if (isDesktop) {
@@ -46,36 +76,135 @@ function absentFor(context: ProfileContext): Array<string> {
     }
 
     return [
-        join(context.home, ".config/zed"),
-        join(context.home, ".local/share/backgrounds"),
-        "/etc/brave/policies/managed",
+        {
+            label: "Zed config",
+            path: join(context.home, ".config/zed"),
+        },
+        {
+            label: "Wallpapers",
+            path: join(context.home, ".local/share/backgrounds"),
+        },
+        {
+            label: "Brave policies",
+            path: "/etc/brave/policies/managed",
+        },
     ];
+}
+
+/**
+ * Builds recovery steps for doctor issues.
+ *
+ * @param checks - Doctor checks.
+ * @param counts - Status counts.
+ *
+ * @returns Ordered next steps, or undefined when clean.
+ *
+ * @example
+ * const steps = buildNextSteps(checks, counts);
+ */
+function buildNextSteps(checks: Array<DoctorCheck>, counts: StatusCounts): Array<ListItem> | undefined {
+    const clean = counts.fail === 0 && counts.warn === 0;
+
+    if (clean) {
+        return undefined;
+    }
+
+    const issues = checks.filter((check) => check.status !== "pass");
+    const actions = issues.flatMap((check) => doctorSteps(check));
+    const hasActions = actions.length > 0;
+
+    const steps: Array<ListItem> =
+        hasActions ? actions : (
+            [
+                {
+                    kind: "text",
+                    text: "Resolve the issues above.",
+                },
+            ]
+        );
+
+    steps.push({
+        command: "mise run doctor",
+        kind: "command",
+    });
+
+    return steps;
+}
+
+/**
+ * Builds the doctor summary.
+ *
+ * @param counts - Status counts.
+ *
+ * @returns Summary object.
+ *
+ * @example
+ * const summary = buildSummary({ fail: 0, pass: 15, warn: 0 });
+ */
+function buildSummary(counts: StatusCounts): Summary {
+    const total = counts.pass + counts.warn + counts.fail;
+    const failureText = countPhrase(counts.fail, "failure");
+    const warningText = countPhrase(counts.warn, "warning");
+    const failures = counts.fail > 0;
+    const warnings = counts.warn > 0;
+    const both = failures && warnings;
+
+    if (both) {
+        return {
+            status: "fail",
+            text: `Doctor found ${failureText} and ${warningText}.`,
+        };
+    }
+
+    if (failures) {
+        return {
+            status: "fail",
+            text: `Doctor found ${failureText}.`,
+        };
+    }
+
+    if (warnings) {
+        return {
+            status: "warn",
+            text: `Doctor found ${warningText}.`,
+        };
+    }
+
+    return {
+        status: "pass",
+        text: `All ${total} checks passed.`,
+    };
 }
 
 /**
  * Checks that a path is absent.
  *
- * @param path - Path to inspect.
+ * @param item - Absent path item.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkAbsent("/etc/brave");
+ * const check = await checkAbsent({ label: "Zed config", path: "/home/me/.config/zed" });
  */
-async function checkAbsent(path: string): Promise<CheckResult> {
-    const exists = await pathExists(path);
+async function checkAbsent(item: AbsentItem): Promise<DoctorCheck> {
+    const exists = await pathExists(item.path);
     const missing = !exists;
 
     if (missing) {
         return {
-            message: `absent: ${path}`,
+            label: item.label,
+            section: "Server",
             status: "pass",
+            value: "Absent",
         };
     }
 
     return {
-        message: `unexpected: ${path}`,
+        details: ["Remove desktop artifacts from the server."],
+        label: item.label,
+        section: "Server",
         status: "warn",
+        value: "Present",
     };
 }
 
@@ -84,63 +213,73 @@ async function checkAbsent(path: string): Promise<CheckResult> {
  *
  * @param path - Agent socket path.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkAgentSocket("/home/me/.1password/agent.sock");
+ * const check = await checkAgentSocket("/home/me/.1password/agent.sock");
  */
-async function checkAgentSocket(path: string): Promise<CheckResult> {
+async function checkAgentSocket(path: string): Promise<DoctorCheck> {
     const present = await isSocket(path);
 
     if (present) {
         return {
-            message: "1Password agent socket",
+            label: "1Password agent",
+            section: "Desktop",
             status: "pass",
+            value: "Connected",
         };
     }
 
     return {
-        message: "1Password agent socket missing",
+        details: ["Enable the SSH agent in 1Password settings."],
+        label: "1Password agent",
+        section: "Desktop",
         status: "warn",
+        value: "Not connected",
     };
 }
 
 /**
  * Checks that a command exists on `PATH`.
  *
- * @param command - Command name.
+ * @param item - Command item.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = checkCommand("git");
+ * const check = checkCommand({ command: "git", label: "Git" });
  */
-function checkCommand(command: string): CheckResult {
-    const path = Bun.which(command);
+function checkCommand(item: CommandItem): DoctorCheck {
+    const path = Bun.which(item.command);
     const found = path !== null;
 
     if (found) {
         return {
-            message: `command: ${command}`,
+            label: item.label,
+            section: "Commands",
             status: "pass",
+            value: "Available",
         };
     }
 
     return {
-        message: `missing command: ${command}`,
+        details: [`Install \`${item.command}\`.`],
+        label: item.label,
+        section: "Commands",
         status: "fail",
+        value: "Missing",
     };
 }
 
 /**
  * Checks that the user belongs to the Docker group.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkDockerGroup();
+ * const check = await checkDockerGroup();
  */
-async function checkDockerGroup(): Promise<CheckResult> {
+async function checkDockerGroup(): Promise<DoctorCheck> {
     const result = await runCommand({
         commandArguments: ["id", "-nG"],
     });
@@ -150,96 +289,117 @@ async function checkDockerGroup(): Promise<CheckResult> {
 
     if (member) {
         return {
-            message: "docker group membership",
+            label: "Docker group",
+            section: "Configuration",
             status: "pass",
+            value: "Active",
         };
     }
 
     return {
-        message: "docker group missing; log out and back in",
+        details: ["Log out and back in."],
+        label: "Docker group",
+        section: "Configuration",
         status: "warn",
+        value: "Inactive",
     };
 }
 
 /**
  * Checks that a file exists.
  *
- * @param path - Path to inspect.
+ * @param item - File item.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkFile("/home/me/.ssh/config");
+ * const check = await checkFile({ label: "Zed launcher", path: "/home/me/zed.desktop" });
  */
-async function checkFile(path: string): Promise<CheckResult> {
-    const exists = await pathExists(path);
+async function checkFile(item: FileItem): Promise<DoctorCheck> {
+    const exists = await pathExists(item.path);
 
     if (exists) {
         return {
-            message: `file: ${path}`,
+            label: item.label,
+            section: "Desktop",
             status: "pass",
+            value: "Installed",
         };
     }
 
     return {
-        message: `missing file: ${path}`,
+        details: [`Missing \`${item.path}\`.`],
+        label: item.label,
+        section: "Desktop",
         status: "fail",
+        value: "Missing",
     };
 }
 
 /**
  * Checks that a font file is not an LFS pointer.
  *
- * @param path - Font path.
+ * @param item - Font item.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkFont("/home/me/font.otf");
+ * const check = await checkFont({ label: "Nerd Font", path: "/home/me/font.otf" });
  */
-async function checkFont(path: string): Promise<CheckResult> {
-    const exists = await pathExists(path);
+async function checkFont(item: FileItem): Promise<DoctorCheck> {
+    const exists = await pathExists(item.path);
     const missing = !exists;
 
     if (missing) {
         return {
-            message: `missing font: ${path}`,
+            details: [`Missing \`${item.path}\`.`],
+            label: item.label,
+            section: "Desktop",
             status: "fail",
+            value: "Missing",
         };
     }
 
-    const prefix = await readPrefix(path);
+    const prefix = await readPrefix(item.path);
     const pointer = prefix.startsWith("version https://git-lfs");
 
     if (pointer) {
         return {
-            message: `LFS pointer font: ${path}`,
+            details: ["Font file is an LFS pointer; run `git lfs pull`."],
+            label: item.label,
+            section: "Desktop",
             status: "fail",
+            value: "LFS pointer",
         };
     }
 
     return {
-        message: `font: ${path}`,
+        label: item.label,
+        section: "Desktop",
         status: "pass",
+        value: "Installed",
     };
 }
 
 /**
  * Checks one GNOME setting when a session is available.
  *
- * @returns Check result.
+ * @returns Doctor check.
  *
  * @example
- * const result = await checkGnome();
+ * const check = await checkGnome();
  */
-async function checkGnome(): Promise<CheckResult> {
+async function checkGnome(): Promise<DoctorCheck> {
     const session = await hasSession();
     const missing = !session;
 
     if (missing) {
         return {
-            message: "no D-Bus session; GNOME check skipped",
+            details: ["No D-Bus session."],
+            label: "GNOME theme",
+            section: "Desktop",
             status: "warn",
+            value: "Check skipped",
         };
     }
 
@@ -252,14 +412,19 @@ async function checkGnome(): Promise<CheckResult> {
 
     if (dark) {
         return {
-            message: "GNOME color scheme",
+            label: "GNOME theme",
+            section: "Desktop",
             status: "pass",
+            value: "Dark",
         };
     }
 
     return {
-        message: "GNOME color scheme not set",
+        details: ["Use a dark GNOME color scheme."],
+        label: "GNOME theme",
+        section: "Desktop",
         status: "warn",
+        value: "Not dark",
     };
 }
 
@@ -271,11 +436,11 @@ async function checkGnome(): Promise<CheckResult> {
  * @returns Check results in order.
  *
  * @example
- * const results = await collect({ check: checkCommand, items: ["git"] });
+ * const results = await collect({ check: checkCommand, items: [{ command: "git", label: "Git" }] });
  *
  * @template T - Item type.
  */
-async function collect<T>(options: CollectOptions<T>): Promise<Array<CheckResult>> {
+async function collect<T>(options: CollectOptions<T>): Promise<Array<DoctorCheck>> {
     const [item, ...remaining] = options.items;
     const exhausted = item === undefined;
 
@@ -294,27 +459,144 @@ async function collect<T>(options: CollectOptions<T>): Promise<Array<CheckResult
 }
 
 /**
+ * Converts one mise check result to a doctor check.
+ *
+ * @param section - Section title.
+ * @param result - Mise check result.
+ *
+ * @returns Doctor check.
+ *
+ * @example
+ * const check = convertMiseResult("Bootstrap", result);
+ */
+function convertMiseResult(section: string, result: MiseCheckResult): DoctorCheck {
+    const check: DoctorCheck = {
+        label: result.label,
+        section,
+        status: result.status,
+        value: result.value,
+    };
+
+    const details = result.details;
+    const hasDetails = details !== undefined;
+
+    if (hasDetails) {
+        check.details = details;
+    }
+
+    return check;
+}
+
+/**
+ * Converts mise check results to doctor checks.
+ *
+ * @param section - Section title.
+ * @param results - Mise check results.
+ *
+ * @returns Doctor checks.
+ *
+ * @example
+ * const checks = convertMiseResults("Bootstrap", results);
+ */
+function convertMiseResults(section: string, results: Array<MiseCheckResult>): Array<DoctorCheck> {
+    return results.map((result) => convertMiseResult(section, result));
+}
+
+/**
+ * Formats a counted noun phrase.
+ *
+ * @param count - Numeric count.
+ * @param singular - Singular noun.
+ *
+ * @returns Counted phrase.
+ *
+ * @example
+ * const phrase = countPhrase(2, "warning");
+ */
+function countPhrase(count: number, singular: string): string {
+    const word = numberWord(count);
+    const single = count === 1;
+    const plural = single ? singular : `${singular}s`;
+
+    return `${word} ${plural}`;
+}
+
+/**
  * Counts results by status.
  *
- * @param results - Check results.
+ * @param checks - Doctor checks.
  *
  * @returns Counts per status.
  *
  * @example
- * const counts = countStatuses(results);
+ * const counts = countStatuses(checks);
  */
-function countStatuses(results: Array<CheckResult>): StatusCounts {
+function countStatuses(checks: Array<DoctorCheck>): StatusCounts {
     const counts: StatusCounts = {
         fail: 0,
         pass: 0,
         warn: 0,
     };
 
-    for (const result of results) {
-        counts[result.status] += 1;
+    for (const check of checks) {
+        counts[check.status] += 1;
     }
 
     return counts;
+}
+
+/**
+ * Builds recovery steps for one doctor check.
+ *
+ * @param check - Doctor check.
+ *
+ * @returns List items.
+ *
+ * @example
+ * const steps = doctorSteps(check);
+ */
+function doctorSteps(check: DoctorCheck): Array<ListItem> {
+    const passing = check.status === "pass";
+
+    if (passing) {
+        return [];
+    }
+
+    const steps: Array<ListItem> = [];
+    const dockerGroup = check.label === "Docker group";
+    const dotfiles = check.label === "Dotfiles";
+    const agent = check.label === "1Password agent";
+    const gnome = check.label === "GNOME theme";
+
+    if (dockerGroup) {
+        steps.push({
+            kind: "text",
+            text: "Log out and back in.",
+        });
+    }
+
+    if (dotfiles) {
+        steps.push({
+            command: "mise dot apply",
+            kind: "command",
+        });
+    }
+
+    if (agent) {
+        steps.push({
+            command: "mise run setup-authentication",
+            kind: "command",
+        });
+    }
+
+    if (gnome) {
+        steps.push({
+            kind: "text",
+            text: "Use a dark GNOME color scheme.",
+        });
+    }
+
+    return steps;
 }
 
 /**
@@ -322,16 +604,21 @@ function countStatuses(results: Array<CheckResult>): StatusCounts {
  *
  * @param context - Profile and home directory.
  *
- * @returns Required file paths.
+ * @returns Required file items.
  *
  * @example
- * const paths = filesFor({ home: "/home/me", profile: "desktop" });
+ * const items = filesFor({ home: "/home/me", profile: "desktop" });
  */
-function filesFor(context: ProfileContext): Array<string> {
+function filesFor(context: ProfileContext): Array<FileItem> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
 
     if (isDesktop) {
-        return [join(context.home, ".local/share/applications/dev.zed.Zed.desktop")];
+        return [
+            {
+                label: "Zed launcher",
+                path: join(context.home, ".local/share/applications/dev.zed.Zed.desktop"),
+            },
+        ];
     }
 
     return [];
@@ -342,19 +629,57 @@ function filesFor(context: ProfileContext): Array<string> {
  *
  * @param context - Profile and home directory.
  *
- * @returns Required font paths.
+ * @returns Required font items.
  *
  * @example
- * const paths = fontsFor({ home: "/home/me", profile: "desktop" });
+ * const items = fontsFor({ home: "/home/me", profile: "desktop" });
  */
-function fontsFor(context: ProfileContext): Array<string> {
+function fontsFor(context: ProfileContext): Array<FileItem> {
     const isDesktop = DESKTOP_PROFILES.has(context.profile);
 
     if (isDesktop) {
-        return [join(context.home, ".local/share/fonts/nerd-fonts-symbols/symbols-nerd-font-regular.otf")];
+        return [
+            {
+                label: "Nerd Font",
+                path: join(context.home, ".local/share/fonts/nerd-fonts-symbols/symbols-nerd-font-regular.otf"),
+            },
+        ];
     }
 
     return [];
+}
+
+/**
+ * Groups visible checks into sections.
+ *
+ * @param checks - Doctor checks.
+ * @param verbose - Whether to include passing checks.
+ *
+ * @returns Report sections.
+ *
+ * @example
+ * const sections = groupChecks(checks, false);
+ */
+function groupChecks(checks: Array<DoctorCheck>, verbose: boolean): Array<Section> {
+    const visible = verbose ? checks : checks.filter((check) => check.status !== "pass");
+    const grouped = new Map<string, Array<Row>>();
+
+    for (const check of visible) {
+        const rows = grouped.getOrInsert(check.section, []);
+        const row = toRow(check);
+        rows.push(row);
+    }
+
+    const sections: Array<Section> = [];
+
+    for (const [title, rows] of grouped) {
+        sections.push({
+            rows,
+            title,
+        });
+    }
+
+    return sections;
 }
 
 /**
@@ -369,69 +694,110 @@ async function main(): Promise<void> {
 
     if (help) {
         writeUsage(USAGE);
+
         return;
     }
 
-    const profile = readProfile(commandArguments);
+    const options = readOptions(commandArguments);
+    const profile = options.profile;
 
     const context = {
         home: homedir(),
         profile,
     };
 
-    const options = {
+    const repositoryOptions = {
         profile,
         repositoryRoot: REPOSITORY_ROOT,
     };
 
     const isDesktop = DESKTOP_PROFILES.has(profile);
-    const results: Array<CheckResult> = [];
+    const checks: Array<DoctorCheck> = [];
 
-    const commandResults = await collect({
+    const commandChecks = await collect({
         check: checkCommand,
         items: COMMANDS,
     });
 
-    results.push(...commandResults);
-    const bootstrapResults = await checkBootstrap(options);
-    results.push(...bootstrapResults);
-    const dotfilesResult = await checkDotfiles(options);
-    results.push(dotfilesResult);
-    const groupResult = await checkDockerGroup();
-    results.push(groupResult);
-    const absent = absentFor(context);
+    checks.push(...commandChecks);
+    const bootstrapResults = await checkBootstrap(repositoryOptions);
+    const bootstrapChecks = convertMiseResults("Bootstrap", bootstrapResults);
+    checks.push(...bootstrapChecks);
+    const dotfilesResult = await checkDotfiles(repositoryOptions);
+    const dotfilesChecks = convertMiseResults("Configuration", [dotfilesResult]);
+    checks.push(...dotfilesChecks);
+    const groupCheck = await checkDockerGroup();
+    checks.push(groupCheck);
+    const absentItems = absentFor(context);
 
-    const absentResults = await collect({
+    const absentChecks = await collect({
         check: checkAbsent,
-        items: absent,
+        items: absentItems,
     });
 
-    results.push(...absentResults);
-    const files = filesFor(context);
+    checks.push(...absentChecks);
+    const fileItems = filesFor(context);
 
-    const fileResults = await collect({
+    const fileChecks = await collect({
         check: checkFile,
-        items: files,
+        items: fileItems,
     });
 
-    results.push(...fileResults);
-    const fonts = fontsFor(context);
+    checks.push(...fileChecks);
+    const fontItems = fontsFor(context);
 
-    const fontResults = await collect({
+    const fontChecks = await collect({
         check: checkFont,
-        items: fonts,
+        items: fontItems,
     });
 
-    results.push(...fontResults);
+    checks.push(...fontChecks);
 
     if (isDesktop) {
         const agentPath = join(context.home, ".1password/agent.sock");
-        const agentResult = await checkAgentSocket(agentPath);
-        const gnomeResult = await checkGnome();
-        results.push(agentResult, gnomeResult);
+        const agentCheck = await checkAgentSocket(agentPath);
+        const gnomeCheck = await checkGnome();
+        checks.push(agentCheck, gnomeCheck);
     }
 
-    report(results);
+    report(checks, options.verbose);
+}
+
+/**
+ * Converts counts to words.
+ *
+ * @param count - Numeric count.
+ *
+ * @returns Number word or digits.
+ *
+ * @example
+ * const word = numberWord(2);
+ */
+function numberWord(count: number): string {
+    const word = COUNT_WORDS[count];
+
+    return word ?? String(count);
+}
+
+/**
+ * Reads doctor options.
+ *
+ * @param commandArguments - Command-line arguments.
+ *
+ * @returns Parsed options.
+ *
+ * @example
+ * const options = readOptions(["desktop", "--verbose"]);
+ */
+function readOptions(commandArguments: Array<string>): Options {
+    const verbose = commandArguments.includes("--verbose");
+    const remaining = commandArguments.filter((argument) => argument !== "--verbose");
+    const profile = readProfile(remaining);
+
+    return {
+        profile,
+        verbose,
+    };
 }
 
 /**
@@ -480,20 +846,33 @@ function readProfile(commandArguments: Array<string>): string {
 }
 
 /**
- * Prints results and exits when a check failed.
+ * Writes and exits according to check results.
  *
- * @param results - Check results.
+ * @param checks - Doctor checks.
+ * @param verbose - Whether to include passing checks.
  *
  * @example
- * report(results);
+ * report(checks, false);
  */
-function report(results: Array<CheckResult>): void {
-    for (const result of results) {
-        writeStatus(result.status, result.message);
+function report(checks: Array<DoctorCheck>, verbose: boolean): void {
+    const counts = countStatuses(checks);
+    const sections = groupChecks(checks, verbose);
+    const summary = buildSummary(counts);
+    const nextSteps = buildNextSteps(checks, counts);
+
+    const output: Report = {
+        sections,
+        summary,
+        title: "Doctor",
+    };
+
+    const hasNextSteps = nextSteps !== undefined;
+
+    if (hasNextSteps) {
+        output.nextSteps = nextSteps;
     }
 
-    const counts = countStatuses(results);
-    writeInfo(`Doctor summary: ${counts.pass} pass, ${counts.warn} warn, ${counts.fail} fail`);
+    writeReport(output);
     const failed = counts.fail > 0;
 
     if (failed) {
@@ -511,24 +890,90 @@ function report(results: Array<CheckResult>): void {
  */
 function reportInvalidProfile(profile: string): never {
     const missing = profile === "";
+    const message = missing ? "Missing profile." : `Unknown profile: \`${profile}\``;
+    const expected = PROFILES.join(", ");
 
-    if (missing) {
-        writeError("Missing profile.");
-    } else {
-        writeError(`Unknown profile: ${profile}`);
+    writeErrorReport({
+        detail: `Expected one of: ${expected}.`,
+        message,
+    });
+
+    process.exit(EXIT_FAILURE);
+}
+
+/**
+ * Converts one doctor check to a row.
+ *
+ * @param check - Doctor check.
+ *
+ * @returns Report row.
+ *
+ * @example
+ * const row = toRow(check);
+ */
+function toRow(check: DoctorCheck): Row {
+    const row: Row = {
+        label: check.label,
+        status: check.status,
+        value: check.value,
+    };
+
+    const details = check.details;
+    const hasDetails = details !== undefined;
+
+    if (hasDetails) {
+        row.details = details;
     }
 
-    const expected = PROFILES.join(", ");
-    writeError(`Expected one of: ${expected}`);
-    writeError("Run doctor --help for usage.");
-    process.exit(EXIT_FAILURE);
+    return row;
+}
+
+interface AbsentItem {
+    /** Row label. */
+    label: string;
+    /** Path to check. */
+    path: string;
 }
 
 interface CollectOptions<T> {
     /** Check to run per item. */
-    check: (item: T) => CheckResult | Promise<CheckResult>;
+    check: (item: T) => DoctorCheck | Promise<DoctorCheck>;
     /** Items to check. */
     items: Array<T>;
+}
+
+interface CommandItem {
+    /** Command name. */
+    command: string;
+    /** Row label. */
+    label: string;
+}
+
+interface DoctorCheck {
+    /** Optional details. */
+    details?: Array<string>;
+    /** Row label. */
+    label: string;
+    /** Section title. */
+    section: string;
+    /** Result severity. */
+    status: Status;
+    /** Row value. */
+    value: string;
+}
+
+interface FileItem {
+    /** Row label. */
+    label: string;
+    /** File path. */
+    path: string;
+}
+
+interface Options {
+    /** Active profile. */
+    profile: string;
+    /** Whether to show all checks. */
+    verbose: boolean;
 }
 
 interface ProfileContext {

@@ -55,11 +55,17 @@ async function createStubs(root: string): Promise<void> {
         '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$HOME/op-arguments.txt"\nif [ "$1" = "read" ]; then printf \'token\\n\'; exit 0; fi\nif [ "$1" = "vault" ]; then exit "$OP_AUTH_EXIT"; fi\nif [ "$1" = "item" ] && [ "$2" = "get" ]; then exit "$OP_ITEM_GET_EXIT"; fi\n',
     );
 
-    await writeFile(ghPath, "#!/bin/sh\nexit 0\n");
+    await writeFile(ghPath, '#!/bin/sh\nprintf \'%s\\n\' "$*" >> "$HOME/gh-arguments.txt"\nexit 0\n');
     await writeFile(sshAddPath, "#!/bin/sh\nprintf '256 SHA256:test atelier-personal (ED25519)\\n'\n");
     await chmod(opPath, 0o755);
     await chmod(ghPath, 0o755);
     await chmod(sshAddPath, 0o755);
+}
+
+function ghArgumentsPath(environment: Record<string, string | undefined>): string {
+    const home = homeDirectory(environment);
+
+    return join(home, "gh-arguments.txt");
 }
 
 function homeDirectory(environment: Record<string, string | undefined>): string {
@@ -132,7 +138,9 @@ describe("setup-authentication", () => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], signedOut);
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("1Password sign-in required.");
+            expect(result.stdout).toContain("Authentication setup");
+            expect(result.stdout).toContain("1Password sign-in is required.");
+            expect(result.stdout).toContain("Not signed in");
             expect(result.stdout).toContain("Open 1Password and sign in.");
             expect(result.stdout).toContain("Enable system authentication");
             expect(result.stdout).toContain("enable CLI integration and SSH agent");
@@ -150,19 +158,42 @@ describe("setup-authentication", () => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], signedOut);
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("1Password sign-in required.");
+            expect(result.stdout).toContain("1Password sign-in is required.");
+            expect(result.stdout).toContain("Not signed in");
             expect(result.stdout).toContain("eval $(op account add --signin)");
         });
     });
 
-    it("prints only verification guidance for server profiles", async () => {
+    it("prints server success output and verifies GitHub", async () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], environment);
             expect(result.exitCode).toBe(0);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("Run `gh auth status` to verify.");
+
+            const expected = [
+                "Authentication setup",
+                "",
+                "Session ----",
+                "  + 1Password           Signed in",
+                "",
+                "GitHub ----",
+                "  + Account             Signed in",
+                "  + Git signing         Configured",
+                "",
+                "Summary ----",
+                "  + Authentication is ready.",
+                "",
+                "Next steps ----",
+                "  1. `mise run doctor`",
+                "",
+            ].join("\n");
+
+            expect(result.stdout).toBe(expected);
+            const argumentsPath = ghArgumentsPath(environment);
+            const argumentsFile = Bun.file(argumentsPath);
+            const argumentsText = await argumentsFile.text();
+            expect(argumentsText).toContain("auth status");
             expect(result.stdout).not.toContain("SSH key");
-            expect(result.stdout).not.toContain("Sign in to 1Password");
             expect(result.stdout).not.toContain("Docker group");
             expect(result.stdout).not.toContain("ssh -T git@github.com");
             expect(result.stdout).not.toContain("agent socket");
@@ -193,9 +224,10 @@ describe("setup-authentication", () => {
 
                 const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], desktop);
                 expect(result.exitCode).toBe(0);
-                expect(result.stdout).toContain("SSH key created: atelier-personal");
-                expect(result.stdout).toContain("1Password SSH agent socket found.");
-                expect(result.stdout).toContain("256 SHA256:test atelier-personal (ED25519)");
+                expect(result.stdout).toContain("Created `atelier-personal` in `Personal`");
+                expect(result.stdout).toContain("+ Agent               Running");
+                expect(result.stdout).toContain("+ Keys                One key loaded");
+                expect(result.stdout).toContain("Authentication is ready.");
             } finally {
                 listener.stop();
             }
@@ -212,7 +244,8 @@ describe("setup-authentication", () => {
 
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], existing);
             expect(result.exitCode).toBe(0);
-            expect(result.stdout).toContain("SSH key already exists: atelier-personal");
+            expect(result.stdout).toContain("Using `atelier-personal` in `Personal`");
+            expect(result.stdout).toContain("Authentication works, with one warning.");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             expect(argumentsText).not.toContain("create");
@@ -229,7 +262,7 @@ describe("setup-authentication", () => {
 
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], overridden);
             expect(result.exitCode).toBe(0);
-            expect(result.stdout).toContain("SSH key created: atelier-personal");
+            expect(result.stdout).toContain("Created `atelier-personal` in `Backup`");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             expect(argumentsText).toContain("--vault\nBackup");
@@ -241,8 +274,9 @@ describe("setup-authentication", () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_AUTHENTICATION, [], environment);
             expect(result.exitCode).toBe(1);
+            expect(result.stderr).toContain("Error ----");
             expect(result.stderr).toContain("Missing default GitHub token reference.");
-            expect(result.stdout).toContain("Authentication setup");
+            expect(result.stdout).toBe("");
         });
     });
 
@@ -250,7 +284,7 @@ describe("setup-authentication", () => {
         await withStubs(async (environment) => {
             const result = await runScript(SETUP_AUTHENTICATION, ["https://example.com/token"], environment);
             expect(result.exitCode).toBe(1);
-            expect(result.stderr).toContain("GitHub token reference must start with op://.");
+            expect(result.stderr).toContain("GitHub token reference must start with `op://`.");
         });
     });
 });
@@ -266,13 +300,15 @@ describe("doctor", () => {
     it("rejects an unknown profile", async () => {
         const result = await runScript(DOCTOR, ["unknown"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown profile: unknown");
+        expect(result.stderr).toContain("Unknown profile: `unknown`");
+        expect(result.stderr).toContain("Expected one of: desktop, server.");
     });
 
     it("rejects a missing profile", async () => {
         const result = await runScript(DOCTOR, []);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Missing profile.");
+        expect(result.stderr).toContain("Expected one of: desktop, server.");
     });
 });
 

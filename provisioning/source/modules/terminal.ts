@@ -1,22 +1,62 @@
 import { writeStderr, writeStdout } from "./log.ts";
 
-const ANSI_BOLD = "\u001B[1m";
-const ANSI_GREEN = "\u001B[32m";
-const ANSI_RED = "\u001B[31m";
+const ANSI_BOLD = 1;
+const ANSI_DIM = 2;
+const ANSI_GREEN = 32;
+const ANSI_RED = 31;
 const ANSI_RESET = "\u001B[0m";
-const ANSI_YELLOW = "\u001B[33m";
+const ANSI_YELLOW = 33;
+const LABEL_WIDTH = 18;
+const VALUE_INDENT = 24;
+const UTF8_PATTERN = /utf-?8/iu;
 
-const STATUS_LABELS: Record<Status, string> = {
-    fail: "FAIL",
-    pass: "PASS",
-    warn: "WARN",
-};
+const GLYPHS = {
+    ascii: {
+        bullet: "-",
+        fail: "x",
+        pass: "+",
+        rule: "----",
+        warn: "*",
+    },
+    unicode: {
+        bullet: "•",
+        fail: "×",
+        pass: "✓",
+        rule: "────",
+        warn: "*",
+    },
+} as const;
 
-const STATUS_TONES: Record<Status, string> = {
+const STATUS_COLORS: Record<Status, number> = {
     fail: ANSI_RED,
     pass: ANSI_GREEN,
     warn: ANSI_YELLOW,
 };
+
+/**
+ * Applies ANSI styles when enabled.
+ *
+ * @param text - Text to style.
+ * @param codes - ANSI SGR codes.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Styled or plain text.
+ *
+ * @example
+ * const text = applyStyle("Done", [1], { ansi: true, color: true, unicode: true });
+ */
+function applyStyle(text: string, codes: Array<number>, capabilities: Capabilities): string {
+    const enabled = capabilities.ansi && codes.length > 0;
+    const disabled = !enabled;
+
+    if (disabled) {
+        return text;
+    }
+
+    const codeText = codes.join(";");
+
+    return `\u001B[${codeText}m${text}${ANSI_RESET}`;
+}
 
 /**
  * Applies color only to interactive streams without `NO_COLOR`.
@@ -28,10 +68,11 @@ const STATUS_TONES: Record<Status, string> = {
  * @returns Styled or plain text.
  *
  * @example
- * const text = colorize("done", ANSI_GREEN, true);
+ * const text = colorize("done", "\u001B[32m", true);
  */
 function colorize(text: string, tone: string, isTty: boolean | undefined): string {
-    const noColor = process.env.NO_COLOR !== undefined;
+    const noColorValue = process.env.NO_COLOR ?? "";
+    const noColor = noColorValue !== "";
     const enabled = isTty === true && !noColor;
     const disabled = !enabled;
 
@@ -43,20 +84,399 @@ function colorize(text: string, tone: string, isTty: boolean | undefined): strin
 }
 
 /**
- * Formats a status line for doctor output.
+ * Detects ANSI, color, and Unicode support for a stream.
  *
- * @param status - Status severity.
- * @param message - Human-readable message.
+ * @param stream - Output stream or stream-like object.
+ * @param environment - Environment variables.
  *
- * @returns Plain status line.
+ * @returns Output capabilities.
  *
  * @example
- * const line = formatStatus("pass", "command: git");
+ * const capabilities = detectCapabilities(process.stdout, process.env);
  */
-function formatStatus(status: Status, message: string): string {
-    const label = STATUS_LABELS[status];
+function detectCapabilities(
+    stream: StreamLike,
+    environment: Record<string, string | undefined> = process.env,
+): Capabilities {
+    const term = environment.TERM ?? "";
+    const dumb = term === "dumb";
+    const tty = stream.isTTY === true;
+    const ansi = tty && !dumb;
+    const noColorValue = environment.NO_COLOR ?? "";
+    const noColor = noColorValue !== "";
+    const color = ansi && !noColor;
+    const utf8 = isUtf8Locale(environment);
+    const unicode = ansi && term !== "linux" && utf8;
 
-    return `${label}  ${message}`;
+    return {
+        ansi,
+        color,
+        unicode,
+    };
+}
+
+/**
+ * Formats an error report.
+ *
+ * @param report - Error report content.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted error report.
+ *
+ * @example
+ * const text = formatErrorReport({ message: "Unknown profile" }, capabilities);
+ */
+function formatErrorReport(report: ErrorReport, capabilities: Capabilities): string {
+    const glyph = glyphFor("fail", capabilities);
+    const coloredGlyph = paintGlyph(glyph, "fail", capabilities);
+    const lines = [`  ${coloredGlyph} ${report.message}`];
+    const detail = report.detail;
+    const hasDetail = detail !== undefined;
+
+    if (hasDetail) {
+        lines.push(`    ${detail}`);
+    }
+
+    const heading = formatSectionHeading("Error", capabilities);
+    const lineText = lines.join("\n");
+    const blocks = [`${heading}\n${lineText}`];
+    const nextSteps = report.nextSteps;
+    const hasNextSteps = nextSteps !== undefined;
+
+    if (hasNextSteps) {
+        const listLines = formatList(
+            {
+                items: nextSteps,
+                ordered: true,
+            },
+            capabilities,
+        );
+
+        const nextHeading = formatSectionHeading("Next steps", capabilities);
+        const listText = listLines.join("\n");
+        blocks.push(`${nextHeading}\n${listText}`);
+    }
+
+    return `${blocks.join("\n\n")}\n`;
+}
+
+/**
+ * Formats a list of items.
+ *
+ * @param list - List definition.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Rendered list lines.
+ *
+ * @example
+ * const lines = formatList({ items: [{ kind: "text", text: "Done." }] }, capabilities);
+ */
+function formatList(list: List, capabilities: Capabilities): Array<string> {
+    const lines: Array<string> = [];
+
+    for (const [index, item] of list.items.entries()) {
+        const marker = listIndicator(list.ordered === true, index, capabilities);
+        const indent = `  ${marker}`;
+        const itemLines = formatListItem(item, indent);
+        lines.push(...itemLines);
+    }
+
+    return lines;
+}
+
+/**
+ * Formats one list item.
+ *
+ * @param item - List item.
+ * @param indent - Marker and indentation prefix.
+ *
+ * @returns Rendered lines.
+ *
+ * @example
+ * const lines = formatListItem({ kind: "text", text: "Done." }, "  1. ");
+ */
+function formatListItem(item: ListItem, indent: string): Array<string> {
+    const command = item.kind === "command";
+
+    if (command) {
+        return [`${indent}\`${item.command}\``];
+    }
+
+    const text = item.kind === "text";
+
+    if (text) {
+        return [`${indent}${item.text}`];
+    }
+
+    const continuation = " ".repeat(indent.length);
+    const codeLines = item.lines.map((line) => `${continuation}${line}`);
+
+    return [`${indent}\`\`\``, ...codeLines, `${continuation}\`\`\``];
+}
+
+/**
+ * Formats a report.
+ *
+ * @param report - Report content.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted report.
+ *
+ * @example
+ * const text = formatReport({ title: "Doctor" }, capabilities);
+ */
+function formatReport(report: Report, capabilities: Capabilities): string {
+    const blocks: Array<string> = [formatTitle(report.title, capabilities)];
+    const sections = report.sections ?? [];
+
+    for (const section of sections) {
+        const sectionText = formatSection(section, capabilities);
+        blocks.push(sectionText);
+    }
+
+    const summary = report.summary;
+    const hasSummary = summary !== undefined;
+
+    if (hasSummary) {
+        const summaryBlock = formatSummary(summary, capabilities);
+        blocks.push(summaryBlock);
+    }
+
+    const nextSteps = report.nextSteps;
+    const hasNextSteps = nextSteps !== undefined;
+
+    if (hasNextSteps) {
+        const listLines = formatList(
+            {
+                items: nextSteps,
+                ordered: true,
+            },
+            capabilities,
+        );
+
+        const nextHeading = formatSectionHeading("Next steps", capabilities);
+        const listText = listLines.join("\n");
+        blocks.push(`${nextHeading}\n${listText}`);
+    }
+
+    return `${blocks.join("\n\n")}\n`;
+}
+
+/**
+ * Formats one status row.
+ *
+ * @param row - Row content.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Rendered row lines.
+ *
+ * @example
+ * const lines = formatRow({ label: "Git", status: "pass", value: "Installed" }, capabilities);
+ */
+function formatRow(row: Row, capabilities: Capabilities): Array<string> {
+    const glyph = rowGlyph(row.status, capabilities);
+    const label = row.label.padEnd(LABEL_WIDTH);
+    const lines = [`  ${glyph} ${label}  ${row.value}`];
+    const details = row.details ?? [];
+    const indent = " ".repeat(VALUE_INDENT);
+
+    for (const detail of details) {
+        const styled = applyStyle(detail, [ANSI_DIM], capabilities);
+        lines.push(`${indent}${styled}`);
+    }
+
+    return lines;
+}
+
+/**
+ * Formats one section.
+ *
+ * @param section - Section content.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted section.
+ *
+ * @example
+ * const text = formatSection({ title: "System" }, capabilities);
+ */
+function formatSection(section: Section, capabilities: Capabilities): string {
+    const lines = [formatSectionHeading(section.title, capabilities)];
+    const rows = section.rows ?? [];
+
+    for (const row of rows) {
+        const rowLines = formatRow(row, capabilities);
+        lines.push(...rowLines);
+    }
+
+    const lists = section.lists ?? [];
+
+    for (const list of lists) {
+        const listLines = formatList(list, capabilities);
+        lines.push(...listLines);
+    }
+
+    return lines.join("\n");
+}
+
+/**
+ * Formats a section heading with its rule.
+ *
+ * @param title - Section title.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted heading line.
+ *
+ * @example
+ * const text = formatSectionHeading("System", capabilities);
+ */
+function formatSectionHeading(title: string, capabilities: Capabilities): string {
+    const heading = applyStyle(title, [ANSI_BOLD], capabilities);
+    const ruleGlyph = glyphFor("rule", capabilities);
+    const rule = applyStyle(ruleGlyph, [ANSI_DIM], capabilities);
+
+    return `${heading} ${rule}`;
+}
+
+/**
+ * Formats a summary section.
+ *
+ * @param summary - Summary content.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted summary section.
+ *
+ * @example
+ * const text = formatSummary({ status: "pass", text: "All checks passed." }, capabilities);
+ */
+function formatSummary(summary: Summary, capabilities: Capabilities): string {
+    const summaryGlyph = glyphFor(summary.status, capabilities);
+    const glyph = paintGlyph(summaryGlyph, summary.status, capabilities);
+    const text = applyStyle(summary.text, [ANSI_BOLD], capabilities);
+    const line = `  ${glyph} ${text}`;
+    const heading = formatSectionHeading("Summary", capabilities);
+
+    return `${heading}\n${line}`;
+}
+
+/**
+ * Formats a document title.
+ *
+ * @param title - Document title.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted title.
+ *
+ * @example
+ * const text = formatTitle("Doctor", capabilities);
+ */
+function formatTitle(title: string, capabilities: Capabilities): string {
+    return applyStyle(title, [ANSI_BOLD], capabilities);
+}
+
+/**
+ * Selects a glyph for a capability set.
+ *
+ * @param name - Glyph name.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Selected glyph.
+ *
+ * @example
+ * const glyph = glyphFor("pass", capabilities);
+ */
+function glyphFor(name: GlyphName, capabilities: Capabilities): string {
+    if (capabilities.unicode) {
+        return GLYPHS.unicode[name];
+    }
+
+    return GLYPHS.ascii[name];
+}
+
+/**
+ * Checks whether the environment uses a UTF-8 locale.
+ *
+ * @param environment - Environment variables.
+ *
+ * @returns Whether the locale is UTF-8.
+ *
+ * @example
+ * const utf8 = isUtf8Locale(process.env);
+ */
+function isUtf8Locale(environment: Record<string, string | undefined>): boolean {
+    const locale = environment.LC_ALL ?? environment.LC_CTYPE ?? environment.LANG ?? "";
+    const missing = locale === "";
+
+    if (missing) {
+        return true;
+    }
+
+    return UTF8_PATTERN.test(locale);
+}
+
+/**
+ * Formats a list marker.
+ *
+ * @param ordered - Whether the list is ordered.
+ * @param index - Zero-based item index.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns List marker text.
+ *
+ * @example
+ * const marker = listIndicator(true, 0, capabilities);
+ */
+function listIndicator(ordered: boolean, index: number, capabilities: Capabilities): string {
+    if (ordered) {
+        return `${index + 1}. `;
+    }
+
+    return `${glyphFor("bullet", capabilities)} `;
+}
+
+/**
+ * Paints a glyph with its status color.
+ *
+ * @param glyph - Glyph text.
+ * @param status - Status severity.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Styled or plain glyph.
+ *
+ * @example
+ * const glyph = paintGlyph("✓", "pass", capabilities);
+ */
+function paintGlyph(glyph: string, status: Status, capabilities: Capabilities): string {
+    const code = STATUS_COLORS[status];
+    const plain = !capabilities.color;
+
+    if (plain) {
+        return glyph;
+    }
+
+    return applyStyle(glyph, [code], capabilities);
+}
+
+/**
+ * Formats a status glyph for a row.
+ *
+ * @param status - Optional status severity.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Styled glyph or a blank cell.
+ *
+ * @example
+ * const glyph = rowGlyph("pass", capabilities);
+ */
+function rowGlyph(status: Status | undefined, capabilities: Capabilities): string {
+    const neutral = status === undefined;
+
+    if (neutral) {
+        return " ";
+    }
+
+    const glyph = glyphFor(status, capabilities);
+
+    return paintGlyph(glyph, status, capabilities);
 }
 
 /**
@@ -68,8 +488,25 @@ function formatStatus(status: Status, message: string): string {
  * writeError("Failed.");
  */
 function writeError(message: string): void {
-    const text = colorize(message, ANSI_RED, process.stderr.isTTY);
+    const text = colorize(message, "\u001B[31m", process.stderr.isTTY);
     writeStderr(text);
+}
+
+/**
+ * Writes an error report to a stream.
+ *
+ * @param report - Error report content.
+ * @param target - Output stream.
+ *
+ * @example
+ * writeErrorReport({ message: "Unknown profile" });
+ */
+function writeErrorReport(report: ErrorReport, target: "stderr" | "stdout" = "stderr"): void {
+    const toStderr = target === "stderr";
+    const stream = toStderr ? process.stderr : process.stdout;
+    const capabilities = detectCapabilities(stream, process.env);
+    const text = formatErrorReport(report, capabilities);
+    stream.write(text);
 }
 
 /**
@@ -81,7 +518,7 @@ function writeError(message: string): void {
  * writeHeading("Setup");
  */
 function writeHeading(message: string): void {
-    const text = colorize(message, ANSI_BOLD, process.stdout.isTTY);
+    const text = colorize(message, "\u001B[1m", process.stdout.isTTY);
     writeStdout(text);
 }
 
@@ -98,19 +535,20 @@ function writeInfo(message: string): void {
 }
 
 /**
- * Writes a doctor status line to standard output.
+ * Writes a report to a stream.
  *
- * @param status - Status severity.
- * @param message - Human-readable message.
+ * @param report - Report content.
+ * @param target - Output stream.
  *
  * @example
- * writeStatus("pass", "command: git");
+ * writeReport({ title: "Doctor" });
  */
-function writeStatus(status: Status, message: string): void {
-    const line = formatStatus(status, message);
-    const tone = STATUS_TONES[status];
-    const text = colorize(line, tone, process.stdout.isTTY);
-    writeStdout(text);
+function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): void {
+    const toStderr = target === "stderr";
+    const stream = toStderr ? process.stderr : process.stdout;
+    const capabilities = detectCapabilities(stream, process.env);
+    const text = formatReport(report, capabilities);
+    stream.write(text);
 }
 
 /**
@@ -122,7 +560,7 @@ function writeStatus(status: Status, message: string): void {
  * writeSuccess("Done.");
  */
 function writeSuccess(message: string): void {
-    const text = colorize(message, ANSI_GREEN, process.stdout.isTTY);
+    const text = colorize(message, "\u001B[32m", process.stdout.isTTY);
     writeStdout(text);
 }
 
@@ -147,10 +585,116 @@ function writeUsage(usage: string): void {
  * writeWarning("Skipped.");
  */
 function writeWarning(message: string): void {
-    const text = colorize(message, ANSI_YELLOW, process.stdout.isTTY);
+    const text = colorize(message, "\u001B[33m", process.stdout.isTTY);
     writeStdout(text);
 }
 
+interface Capabilities {
+    /** Whether ANSI styling is allowed. */
+    ansi: boolean;
+    /** Whether color is allowed. */
+    color: boolean;
+    /** Whether Unicode glyphs are allowed. */
+    unicode: boolean;
+}
+
+interface CodeListItem {
+    /** List item kind. */
+    kind: "code";
+    /** Lines inside the code block. */
+    lines: Array<string>;
+}
+
+interface CommandListItem {
+    /** Command shown in backticks. */
+    command: string;
+    /** List item kind. */
+    kind: "command";
+}
+
+interface ErrorReport {
+    /** Optional detail line. */
+    detail?: string;
+    /** Error message. */
+    message: string;
+    /** Optional recovery steps. */
+    nextSteps?: Array<ListItem>;
+}
+
+interface List {
+    /** List items. */
+    items: Array<ListItem>;
+    /** List item kind. */
+    ordered?: boolean;
+}
+
+interface Report {
+    /** Optional ordered next steps. */
+    nextSteps?: Array<ListItem>;
+    /** Report sections. */
+    sections?: Array<Section>;
+    /** Final summary. */
+    summary?: Summary;
+    /** Report title. */
+    title: string;
+}
+
+interface Row {
+    /** Optional aligned details. */
+    details?: Array<string>;
+    /** Row label. */
+    label: string;
+    /** Optional status severity. */
+    status?: Status;
+    /** Row value. */
+    value: string;
+}
+
+interface Section {
+    /** Lists rendered in the section. */
+    lists?: Array<List>;
+    /** Status rows. */
+    rows?: Array<Row>;
+    /** Section title. */
+    title: string;
+}
+
+interface StreamLike {
+    /** Whether the stream is a terminal. */
+    isTTY?: boolean;
+}
+
+interface Summary {
+    /** Summary severity. */
+    status: Status;
+    /** Summary sentence. */
+    text: string;
+}
+
+interface TextListItem {
+    /** List item kind. */
+    kind: "text";
+    /** Item text. */
+    text: string;
+}
+
+type GlyphName = "bullet" | "fail" | "pass" | "rule" | "warn";
+
+type ListItem = CodeListItem | CommandListItem | TextListItem;
+
 type Status = "fail" | "pass" | "warn";
 
-export { formatStatus, writeError, writeHeading, writeInfo, writeStatus, writeSuccess, writeUsage, writeWarning };
+export {
+    detectCapabilities,
+    formatErrorReport,
+    formatReport,
+    writeError,
+    writeErrorReport,
+    writeHeading,
+    writeInfo,
+    writeReport,
+    writeSuccess,
+    writeUsage,
+    writeWarning,
+};
+export type { ErrorReport, List, ListItem, Report, Row, Section, Status, Summary };

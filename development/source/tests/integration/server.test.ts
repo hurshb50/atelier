@@ -71,8 +71,9 @@ describe("server profile integration", () => {
             const result = await runContainer(DOCTOR_COMMAND);
             const output = `${result.stdout}\n${result.stderr}`;
             expect(result.exitCode).toBe(0);
-            expect(output).toContain("Doctor summary:");
-            expect(output).toContain("0 fail");
+            expect(output).toContain("Doctor");
+            expect(output).toContain("Summary ----");
+            expect(output).toContain("Doctor found one warning.");
         },
         { timeout: RUN_TIMEOUT },
     );
@@ -87,8 +88,8 @@ describe("server profile integration", () => {
             expect(output).toContain("already converged");
             expect(output).toContain("all files are applied");
             expect(output).toContain("all tools are installed");
-            expect(output).toContain("Doctor summary:");
-            expect(output).toContain("0 fail");
+            expect(output).toContain("Summary ----");
+            expect(output).toContain("Doctor found one warning.");
         },
         { timeout: RUN_TIMEOUT },
     );
