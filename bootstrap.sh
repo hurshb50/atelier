@@ -55,7 +55,8 @@ function print_next_steps() {
 Next steps:
 1. Sign in to 1Password.
 2. In 1Password, enable command-line interface integration and SSH agent.
-3. Open a new terminal, then run:
+3. Run:
+   export PATH="$HOME/.local/bin:$PATH"
    cd ~/.dotfiles
    mise run setup-authentication
    mise run doctor
@@ -63,11 +64,11 @@ EOF
     else
         cat <<'EOF'
 Next steps:
-1. Start a new shell: exec bash
-2. Sign in to 1Password command-line interface:
+1. Sign in to 1Password command-line interface:
    eval $(op account add --signin)
    op vault list
-3. Run:
+2. Run:
+   export PATH="$HOME/.local/bin:$PATH"
    cd ~/.dotfiles
    mise run setup-authentication
    mise run doctor
