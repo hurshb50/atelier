@@ -53,12 +53,9 @@ function print_next_steps() {
     if [[ "$profile" == "desktop" ]]; then
         cat <<'EOF'
 Next steps:
-1. Start a new shell: exec "$SHELL" -l
-2. Sign in to the 1Password app.
-3. Enable system authentication in Settings -> Security.
-4. In Settings -> Developer, enable command-line interface integration and SSH agent.
-5. Keep 1Password in the system tray.
-6. Run:
+1. Sign in to 1Password.
+2. In 1Password, enable command-line interface integration and SSH agent.
+3. Open a new terminal, then run:
    cd ~/.dotfiles
    mise run setup-authentication
    mise run doctor
