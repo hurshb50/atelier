@@ -20,32 +20,48 @@ Options:
 EOF
 }
 
+function ui_init() {
+    local fd
+    local locale
+
+    UI_ANSI=(0 0 0)
+    UI_COLOR=(0 0 0)
+    UI_UNICODE=(0 0 0)
+    locale="${LC_ALL:-${LC_CTYPE:-${LANG-}}}"
+
+    for fd in 1 2; do
+        if [[ -t "$fd" ]] && [[ "${TERM-}" != "dumb" ]]; then
+            UI_ANSI[fd]=1
+
+            if [[ -z "${NO_COLOR-}" ]]; then
+                UI_COLOR[fd]=1
+            fi
+
+            if [[ "${TERM-}" != "linux" ]]; then
+                if [[ -z "$locale" || "$locale" == *[Uu][Tt][Ff]* ]]; then
+                    UI_UNICODE[fd]=1
+                fi
+            fi
+        fi
+    done
+}
+
 function ui_ansi_enabled() {
     local fd="$1"
 
-    [[ -t "$fd" ]] || return 1
-    [[ "${TERM-}" != "dumb" ]] || return 1
-
-    return 0
+    [[ "${UI_ANSI[$fd]:-0}" == "1" ]]
 }
 
 function ui_color_enabled() {
     local fd="$1"
 
-    ui_ansi_enabled "$fd" || return 1
-    [[ -z "${NO_COLOR-}" ]] || return 1
-
-    return 0
+    [[ "${UI_COLOR[$fd]:-0}" == "1" ]]
 }
 
 function ui_unicode_enabled() {
     local fd="$1"
-    local locale
 
-    ui_ansi_enabled "$fd" || return 1
-    [[ "${TERM-}" != "linux" ]] || return 1
-    locale="${LC_ALL:-${LC_CTYPE:-${LANG-}}}"
-    [[ -z "$locale" || "$locale" == *[Uu][Tt][Ff]* ]]
+    [[ "${UI_UNICODE[$fd]:-0}" == "1" ]]
 }
 
 function ui_style() {
@@ -262,6 +278,8 @@ function print_next_steps() {
 
 function main() {
     local profile="${1:-}"
+
+    ui_init
 
     if [[ "$profile" == "-h" || "$profile" == "--help" ]]; then
         usage
