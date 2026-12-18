@@ -391,8 +391,8 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;34mDoctor\u001B[0m");
-        expect(output).toContain("\u001B[1;34mSystem\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;91mDoctor\u001B[0m");
+        expect(output).toContain("\u001B[1;91mSystem\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[32m✓\u001B[0m");
         expect(output).toContain("\u001B[1mOS");
     });
@@ -406,12 +406,12 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;34mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;91mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[1mOS");
         expect(output).toContain("\u001B[33m*\u001B[0m");
         expect(output).toContain("\u001B[33mThree packages are available\u001B[0m");
-        expect(output).toContain("\u001B[91m×\u001B[0m");
-        expect(output).toContain("\u001B[91mNot signed in\u001B[0m");
+        expect(output).toContain("\u001B[31m×\u001B[0m");
+        expect(output).toContain("\u001B[31mNot signed in\u001B[0m");
         expect(output).toContain("\u001B[2mGit over HTTPS cannot authenticate.\u001B[0m");
     });
 
@@ -450,7 +450,7 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;34mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;91mNext steps\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[33m1.\u001B[0m \u001B[34m`mise run doctor`\u001B[0m");
         expect(output).toContain("\u001B[33m2.\u001B[0m Edit \u001B[34m`~/.dotfiles`\u001B[0m.");
         expect(output).toContain("\u001B[33m3.\u001B[0m \u001B[2m```\u001B[0m");
@@ -564,15 +564,15 @@ describe("formatErrorReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;91mError\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[91m×\u001B[0m");
-        expect(output).toContain("\u001B[1;91mUnknown profile: \u001B[0m\u001B[34m`laptop`\u001B[0m");
+        expect(output).toContain("\u001B[1;31mError\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[31m×\u001B[0m");
+        expect(output).toContain("\u001B[1;31mUnknown profile: \u001B[0m\u001B[34m`laptop`\u001B[0m");
 
         expect(output).toContain(
             "\u001B[2mChoose \u001B[0m\u001B[34m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[34m`server`\u001B[0m\u001B[2m.\u001B[0m",
         );
 
-        expect(output).toContain("\u001B[1;34mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;91mNext steps\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[33m1.\u001B[0m \u001B[34m`./bootstrap.sh desktop`\u001B[0m");
     });
 });

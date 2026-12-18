@@ -647,7 +647,6 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         ],
     };
 
-    writeInfo("");
     writeReport(report);
 }
 

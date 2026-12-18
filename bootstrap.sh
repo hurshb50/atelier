@@ -109,7 +109,7 @@ function ui_glyph() {
     case "$name" in
         fail)
             if ui_color_enabled "$fd"; then
-                ui_style "$fd" 91 "$glyph"
+                ui_style "$fd" 31 "$glyph"
                 return 0
             fi
             ;;
@@ -167,7 +167,7 @@ function ui_title() {
     local text="$1"
 
     if ui_color_enabled 1; then
-        ui_style 1 "1;34" "$text"
+        ui_style 1 "1;91" "$text"
     else
         ui_style 1 1 "$text"
     fi
@@ -177,7 +177,7 @@ function ui_title() {
 function ui_section() {
     local fd="$1"
     local title="$2"
-    local tone="${3:-34}"
+    local tone="${3:-91}"
     local heading
     local rule
 
@@ -198,11 +198,11 @@ function print_error() {
 
     glyph="$(ui_glyph 2 fail)"
     if ui_color_enabled 2; then
-        message="$(ui_style 2 "1;91" "Unknown profile: \`${profile}\`")"
+        message="$(ui_style 2 "1;31" "Unknown profile: \`${profile}\`")"
     else
         message="$(ui_style 2 1 "Unknown profile: \`${profile}\`")"
     fi
-    ui_section 2 "Error" 91
+    ui_section 2 "Error" 31
     printf '  %s %s\n' "$glyph" "$message" >&2
     printf '    %s\n' "$(ui_style 2 2 "Choose \`desktop\` or \`server\`.")" >&2
     printf '\n' >&2
@@ -272,6 +272,7 @@ function main() {
         print_error "${profile:-missing}"
     fi
 
+    printf '\n'
     ui_title "Bootstrap"
     printf '\n'
     install_prerequisites

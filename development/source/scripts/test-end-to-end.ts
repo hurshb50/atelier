@@ -1056,7 +1056,6 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
             ],
         };
 
-        writeInfo("");
         writeReport(report);
         return await presentChecklist(profile);
     } finally {
@@ -1131,7 +1130,6 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
             ],
         };
 
-        writeInfo("");
         writeReport(report);
         return await presentChecklist(profile);
     } finally {

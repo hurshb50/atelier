@@ -5,6 +5,7 @@ const ANSI_BLUE = 34;
 const ANSI_DIM = 2;
 const ANSI_GREEN = 32;
 const ANSI_LIGHT_RED = 91;
+const ANSI_RED = 31;
 const ANSI_RESET = "\u001B[0m";
 const ANSI_YELLOW = 33;
 const INLINE_CODE_PATTERN = /(`[^`]+`)/u;
@@ -30,7 +31,7 @@ const GLYPHS = {
 } as const;
 
 const STATUS_COLORS: Record<Status, number> = {
-    fail: ANSI_LIGHT_RED,
+    fail: ANSI_RED,
     pass: ANSI_GREEN,
     warn: ANSI_YELLOW,
 };
@@ -128,7 +129,7 @@ function detectCapabilities(
 function formatErrorReport(report: ErrorReport, capabilities: Capabilities): string {
     const glyph = glyphFor("fail", capabilities);
     const coloredGlyph = paintGlyph(glyph, "fail", capabilities);
-    const messageCodes = colorCodes([ANSI_BOLD], ANSI_LIGHT_RED, capabilities);
+    const messageCodes = colorCodes([ANSI_BOLD], ANSI_RED, capabilities);
     const message = styleText(report.message, messageCodes, capabilities);
     const lines = [`  ${coloredGlyph} ${message}`];
     const detail = report.detail;
@@ -139,7 +140,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
         lines.push(`    ${styled}`);
     }
 
-    const heading = formatSectionHeading("Error", capabilities, ANSI_LIGHT_RED);
+    const heading = formatSectionHeading("Error", capabilities, ANSI_RED);
     const lineText = lines.join("\n");
     const blocks = [`${heading}\n${lineText}`];
     const nextSteps = report.nextSteps;
@@ -154,7 +155,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_BLUE);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_LIGHT_RED);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -305,7 +306,7 @@ function formatReport(report: Report, capabilities: Capabilities): string {
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_BLUE);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_LIGHT_RED);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -362,7 +363,7 @@ function formatRow(row: Row, capabilities: Capabilities): Array<string> {
  * const text = formatSection({ title: "System" }, capabilities);
  */
 function formatSection(section: Section, capabilities: Capabilities): string {
-    const lines = [formatSectionHeading(section.title, capabilities, ANSI_BLUE)];
+    const lines = [formatSectionHeading(section.title, capabilities, ANSI_LIGHT_RED)];
     const rows = section.rows ?? [];
 
     for (const row of rows) {
@@ -390,7 +391,7 @@ function formatSection(section: Section, capabilities: Capabilities): string {
  * @returns Formatted heading line.
  *
  * @example
- * const text = formatSectionHeading("System", capabilities, ANSI_BLUE);
+ * const text = formatSectionHeading("System", capabilities, ANSI_LIGHT_RED);
  */
 function formatSectionHeading(title: string, capabilities: Capabilities, tone: number): string {
     const headingCodes = colorCodes([ANSI_BOLD], tone, capabilities);
@@ -413,7 +414,7 @@ function formatSectionHeading(title: string, capabilities: Capabilities, tone: n
  * const text = formatTitle("Doctor", capabilities);
  */
 function formatTitle(title: string, capabilities: Capabilities): string {
-    const codes = colorCodes([ANSI_BOLD], ANSI_BLUE, capabilities);
+    const codes = colorCodes([ANSI_BOLD], ANSI_LIGHT_RED, capabilities);
 
     return applyStyle(title, codes, capabilities);
 }
@@ -622,7 +623,7 @@ function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): vo
     const stream = toStderr ? process.stderr : process.stdout;
     const capabilities = detectCapabilities(stream, process.env);
     const text = formatReport(report, capabilities);
-    stream.write(text);
+    stream.write(`\n${text}`);
 }
 
 /**
@@ -635,7 +636,7 @@ function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): vo
  */
 function writeSectionHeading(title: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
-    const text = formatSectionHeading(title, capabilities, ANSI_BLUE);
+    const text = formatSectionHeading(title, capabilities, ANSI_LIGHT_RED);
     writeStdout(text);
 }
 

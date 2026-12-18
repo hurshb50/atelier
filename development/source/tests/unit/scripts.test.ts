@@ -169,6 +169,7 @@ describe("setup-authentication", () => {
             expect(result.stderr).toBe("");
 
             const expected = [
+                "",
                 "Authentication setup",
                 "",
                 "Session ----",

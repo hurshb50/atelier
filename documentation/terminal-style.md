@@ -5,7 +5,7 @@ Terminal output uses one shared visual language. Scripts build structured output
 ## Titles and Sections
 
 - Document titles are bold, sentence case.
-- Start scripts with a document title before progress or results.
+- Start scripts with a blank line, then a document title.
 - Section headings are bold, sentence case, followed by one space and a rule.
 - Rules use `────`; plain output uses `----`.
 - One blank line separates blocks.
@@ -38,13 +38,13 @@ Plain output uses `+`, `x`, and `*`.
 
 ## Tones
 
-- Bold blue: document titles and section headings.
+- Bold light red: document titles and section headings.
 - Bold default: row labels.
 - Yellow: list markers, prompt numbers, progress bullets, and warnings.
 - Blue: commands, code blocks, and inline code.
 - Dim: section rules and row details.
 - Green: pass glyphs and success lines.
-- Light red: failure glyphs, failure values, error headings, and messages.
+- Red: failure glyphs, failure values, error headings, and messages.
 - Default: values and body prose.
 - Color carries meaning; avoid decoration.
 
