@@ -72,6 +72,17 @@ function ui_tone() {
     fi
 }
 
+function ui_marker() {
+    local fd="$1"
+    local text="$2"
+
+    if ui_color_enabled "$fd"; then
+        ui_style "$fd" "1;34" "$text"
+    else
+        ui_style "$fd" 1 "$text"
+    fi
+}
+
 function ui_glyph() {
     local fd="$1"
     local name="$2"
@@ -131,7 +142,7 @@ function ui_list_item() {
     local text="$3"
     local marker
 
-    marker="$(ui_tone "$fd" 36 "${index}.")"
+    marker="$(ui_marker "$fd" "${index}.")"
     printf '  %s %s\n' "$marker" "$text" >&"$fd"
 }
 
@@ -143,7 +154,7 @@ function ui_code_block() {
     local line
 
     fence="$(ui_style "$fd" 2 '```')"
-    printf '  %s %s\n' "$(ui_tone "$fd" 36 "${index}.")" "$fence" >&"$fd"
+    printf '  %s %s\n' "$(ui_marker "$fd" "${index}.")" "$fence" >&"$fd"
 
     for line in "$@"; do
         printf '     %s\n' "$(ui_tone "$fd" 36 "$line")" >&"$fd"
@@ -156,7 +167,7 @@ function ui_title() {
     local text="$1"
 
     if ui_color_enabled 1; then
-        ui_style 1 "1;36" "$text"
+        ui_style 1 "1;35" "$text"
     else
         ui_style 1 1 "$text"
     fi
@@ -166,7 +177,7 @@ function ui_title() {
 function ui_section() {
     local fd="$1"
     local title="$2"
-    local tone="${3:-36}"
+    local tone="${3:-35}"
     local heading
     local rule
 

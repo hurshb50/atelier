@@ -12,6 +12,7 @@ import {
     type ErrorReport,
     writeErrorReport,
     writeInfo,
+    writeProgress,
     writeSectionHeading,
     writeSuccess,
     writeUsage,
@@ -241,7 +242,7 @@ async function ensureBaseImageAccess(): Promise<void> {
         return;
     }
 
-    writeInfo("Updating base image permissions...");
+    writeProgress("Updating base image permissions...");
     await validatePrivileges();
     const user = userInfo();
     const username = user.username;
@@ -270,7 +271,7 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
 
     if (keepExisting) {
         await ensureBaseImageAccess();
-        writeInfo(`Using existing desktop base image: ${BASE_IMAGE_PATH}`);
+        writeProgress(`Using existing desktop base image: \`${BASE_IMAGE_PATH}\`.`);
 
         return;
     }
@@ -293,7 +294,7 @@ async function ensureBaseVirtualMachine(publicKey: string, force: boolean): Prom
 
     try {
         await buildBaseVirtualMachine(temporaryDirectory, publicKey);
-        writeSuccess(`Desktop base virtual machine created: ${BASE_IMAGE_PATH}`);
+        writeSuccess(`Desktop base virtual machine created: \`${BASE_IMAGE_PATH}\`.`);
     } catch (error) {
         await cleanupBuilderDomain();
         await rm(BASE_IMAGE_PATH, { force: true });
@@ -327,11 +328,11 @@ async function ensureBaseVirtualMachineStopped(): Promise<void> {
         throw new Error(`Unexpected desktop base virtual machine state: ${state}`);
     }
 
-    writeInfo("Waiting for the installed desktop system...");
+    writeProgress("Waiting for the installed desktop system...");
     const address = await waitForBaseSsh();
-    writeInfo("Configuring the desktop session...");
+    writeProgress("Configuring the desktop session...");
     await configureBaseVirtualMachine(address);
-    writeInfo("Shutting down the installed desktop system...");
+    writeProgress("Shutting down the installed desktop system...");
     const destination = `${TEST_USER_NAME}@${address}`;
     const shutdownArguments = ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, destination, "sudo", "poweroff"];
     await runCommand({ commandArguments: shutdownArguments });
@@ -377,13 +378,13 @@ async function ensureDesktopImage(): Promise<void> {
     const imageExists = await pathExists(DESKTOP_IMAGE_PATH);
 
     if (imageExists) {
-        writeInfo(`Using cached desktop image: ${DESKTOP_IMAGE_PATH}`);
+        writeProgress(`Using cached desktop image: \`${DESKTOP_IMAGE_PATH}\`.`);
 
         return;
     }
 
     await mkdir(IMAGE_CACHE_DIRECTORY, { recursive: true });
-    writeInfo("Downloading Ubuntu Desktop image...");
+    writeProgress("Downloading Ubuntu Desktop image...");
     const downloadArguments = ["curl", "-fL", "--output", DESKTOP_IMAGE_PATH, DESKTOP_IMAGE_URL];
 
     const result = await runCommand({
@@ -423,7 +424,7 @@ async function ensureLibvirtGroup(): Promise<void> {
     const inGroup = groups.includes(LIBVIRT_GROUP);
 
     if (inGroup) {
-        writeInfo("User is already in the libvirt group.");
+        writeProgress("User is already in the libvirt group.");
 
         return;
     }
@@ -481,7 +482,7 @@ async function ensureMultipass(): Promise<void> {
     const multipassInstalled = Bun.which("multipass") !== null;
 
     if (multipassInstalled) {
-        writeInfo("Multipass is already installed.");
+        writeProgress("Multipass is already installed.");
 
         return;
     }
@@ -517,7 +518,7 @@ async function ensureSshKey(): Promise<string> {
     if (keyMissing) {
         const keyArguments = ["ssh-keygen", "-t", "ed25519", "-N", "", "-f", SSH_KEY_PATH];
         await runOrExit({ commandArguments: keyArguments });
-        writeInfo(`Created SSH key: ${SSH_KEY_PATH}`);
+        writeProgress(`Created SSH key: \`${SSH_KEY_PATH}\`.`);
     }
 
     const publicKeyExists = await pathExists(SSH_PUBLIC_KEY_PATH);
@@ -548,7 +549,7 @@ async function ensureVirtualMachineDirectory(): Promise<void> {
         return;
     }
 
-    writeInfo("Preparing libvirt image directory...");
+    writeProgress("Preparing libvirt image directory...");
     await validatePrivileges();
     const user = userInfo();
     const username = user.username;
@@ -668,13 +669,13 @@ async function installHostPackages(): Promise<void> {
     const hasInstalled = !hasMissing;
 
     if (hasInstalled) {
-        writeInfo("Host packages are already installed.");
+        writeProgress("Host packages are already installed.");
 
         return;
     }
 
-    const names = missing.join(", ");
-    writeInfo(`Installing host packages: ${names}`);
+    const names = missing.map((name) => `\`${name}\``).join(", ");
+    writeProgress(`Installing host packages: ${names}.`);
     await runPrivilegedOrExit(["apt-get", "update"], true);
     const installArguments = ["apt-get", "install", "-y", "--no-install-recommends", ...missing];
     await runPrivilegedOrExit(installArguments, true);
@@ -741,7 +742,7 @@ async function migrateLegacyBaseImage(): Promise<void> {
         return;
     }
 
-    writeInfo("Moving existing desktop base image...");
+    writeProgress("Moving existing desktop base image...");
     await ensureVirtualMachineDirectory();
     await validatePrivileges();
     const moveArguments = ["mv", LEGACY_BASE_IMAGE_PATH, BASE_IMAGE_PATH];
@@ -899,6 +900,7 @@ async function runSetup(): Promise<void> {
 
     const force = commandArguments.includes("--force");
     process.chdir(DEVELOPMENT_DIRECTORY);
+    writeInfo("");
     writeSectionHeading("Installing development dependencies");
     await installDevelopmentDependencies();
     writeSuccess("Development dependencies installed.");
@@ -954,7 +956,7 @@ async function runVirsh(commandArguments: Array<string>): Promise<CommandResult>
         return directResult;
     }
 
-    writeInfo("Administrator access is required for libvirt.");
+    writeProgress("Administrator access is required for libvirt.");
     await validatePrivileges();
     return runPrivileged(argumentsList);
 }

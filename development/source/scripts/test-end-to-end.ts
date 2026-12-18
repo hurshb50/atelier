@@ -19,6 +19,7 @@ import {
     type Row,
     writeErrorReport,
     writeInfo,
+    writeProgress,
     writeReport,
     writeSectionHeading,
     writeSuccess,
@@ -221,7 +222,7 @@ async function cleanupDesktopDomain(name: string): Promise<void> {
         return;
     }
 
-    writeInfo(`Removing ${name}...`);
+    writeProgress(`Removing \`${name}\`...`);
     await runVirsh(["destroy", name]);
     await runVirsh(["undefine", name]);
 }
@@ -242,7 +243,7 @@ async function cleanupMultipassVirtualMachine(name: string): Promise<void> {
         return;
     }
 
-    writeInfo(`Removing ${name}...`);
+    writeProgress(`Removing \`${name}\`...`);
     await runMultipass(["delete", "--purge", name]);
 }
 
@@ -319,7 +320,7 @@ function connectionRows(profile: string, target: string): Array<Row> {
  * await copyDesktopBootstrapScript("192.168.122.10", "#!/usr/bin/env bash");
  */
 async function copyDesktopBootstrapScript(address: string, scriptContent: string): Promise<void> {
-    writeInfo("Copying bootstrap script...");
+    writeProgress("Copying bootstrap script...");
 
     const result = await runCommand({
         commandArguments: [
@@ -348,7 +349,7 @@ async function copyDesktopBootstrapScript(address: string, scriptContent: string
  * await copyServerBootstrapScript("atelier-end-to-end-server", "#!/usr/bin/env bash");
  */
 async function copyServerBootstrapScript(name: string, scriptContent: string): Promise<void> {
-    writeInfo("Copying bootstrap script...");
+    writeProgress("Copying bootstrap script...");
     const temporaryParent = homedir();
     const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
     const directory = await mkdtemp(temporaryPrefix);
@@ -659,7 +660,7 @@ function instructionItems(profile: string, bootstrapCommand: string): Array<List
  * await launchMultipassVirtualMachine("atelier-end-to-end-server");
  */
 async function launchMultipassVirtualMachine(name: string): Promise<void> {
-    writeInfo(`Launching ${name}...`);
+    writeProgress(`Launching \`${name}\`...`);
 
     const commandArguments = [
         "launch",
@@ -763,7 +764,7 @@ async function main(): Promise<void> {
  * const address = await prepareDesktopVirtualMachine("atelier-end-to-end-desktop");
  */
 async function prepareDesktopVirtualMachine(name: string): Promise<string> {
-    writeInfo("Preparing desktop virtual machine...");
+    writeProgress("Preparing desktop virtual machine...");
     const temporaryParent = tmpdir();
     const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
     const directory = await mkdtemp(temporaryPrefix);
@@ -838,15 +839,14 @@ async function presentChecklist(profile: string): Promise<boolean> {
  * Reads one checklist answer.
  *
  * @param reader - Checklist input reader.
- * @param prompt - Formatted prompt text.
  *
  * @returns Checklist answer.
  *
  * @example
- * const answer = await readChecklistAnswer(reader, "  1. Shell works.");
+ * const answer = await readChecklistAnswer(reader);
  */
-async function readChecklistAnswer(reader: ChecklistReader, prompt: string): Promise<ChecklistAnswer> {
-    const answerText = await askQuestion(reader, `${prompt} [y/n/s]: `);
+async function readChecklistAnswer(reader: ChecklistReader): Promise<ChecklistAnswer> {
+    const answerText = await askQuestion(reader, "     [y/n/s]: ");
     const trimmed = answerText.trim();
     const normalized = trimmed.toLowerCase();
     const isPass = normalized === "y";
@@ -869,7 +869,7 @@ async function readChecklistAnswer(reader: ChecklistReader, prompt: string): Pro
 
     writeWarning("Answer y, n, or s.");
 
-    return readChecklistAnswer(reader, prompt);
+    return readChecklistAnswer(reader);
 }
 
 /**
@@ -899,7 +899,8 @@ async function readChecklistAnswers(
     }
 
     const prompt = formatPrompt(index, item, capabilities);
-    const answer = await readChecklistAnswer(reader, prompt);
+    writeInfo(prompt);
+    const answer = await readChecklistAnswer(reader);
     const rest = await readChecklistAnswers(reader, remaining, capabilities, index + 1);
 
     return [answer, ...rest];
@@ -1016,6 +1017,7 @@ async function removeTemporaryArtifacts(): Promise<void> {
  */
 async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    writeInfo("");
     const removedStale = await ensureDesktopDomainAbsent(name);
     activeDesktopDomainName = name;
     process.once("SIGINT", handleInterrupt);
@@ -1059,6 +1061,7 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
+        writeInfo("");
         await cleanupResources();
     }
 }
@@ -1092,6 +1095,7 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  */
 async function runServerCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    writeInfo("");
     await ensureMultipassVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
     process.once("SIGINT", handleInterrupt);
@@ -1134,6 +1138,7 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
+        writeInfo("");
         await cleanupResources();
     }
 }

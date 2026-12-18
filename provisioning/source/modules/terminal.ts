@@ -1,9 +1,11 @@
 import { writeStdout } from "./log.ts";
 
 const ANSI_BOLD = 1;
+const ANSI_BLUE = 34;
 const ANSI_CYAN = 36;
 const ANSI_DIM = 2;
 const ANSI_GREEN = 32;
+const ANSI_MAGENTA = 35;
 const ANSI_RED = 31;
 const ANSI_RESET = "\u001B[0m";
 const ANSI_YELLOW = 33;
@@ -154,7 +156,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_CYAN);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_MAGENTA);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -227,6 +229,26 @@ function formatListItem(item: ListItem, indent: string, capabilities: Capabiliti
 }
 
 /**
+ * Formats a progress line with a bullet marker.
+ *
+ * @param message - Progress message.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted progress line.
+ *
+ * @example
+ * const line = formatProgress("Launching server...", capabilities);
+ */
+function formatProgress(message: string, capabilities: Capabilities): string {
+    const codes = colorCodes([ANSI_BOLD], ANSI_BLUE, capabilities);
+    const glyph = glyphFor("bullet", capabilities);
+    const marker = applyStyle(glyph, codes, capabilities);
+    const styled = styleText(message, [], capabilities);
+
+    return `  ${marker} ${styled}`;
+}
+
+/**
  * Formats an interactive prompt with a numbered marker.
  *
  * @param index - Zero-based prompt index.
@@ -277,7 +299,7 @@ function formatReport(report: Report, capabilities: Capabilities): string {
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_CYAN);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_MAGENTA);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -298,9 +320,8 @@ function formatReport(report: Report, capabilities: Capabilities): string {
  */
 function formatRow(row: Row, capabilities: Capabilities): Array<string> {
     const glyph = rowGlyph(row.status, capabilities);
-    const labelCodes = colorCodes([], ANSI_CYAN, capabilities);
     const padded = row.label.padEnd(LABEL_WIDTH);
-    const label = applyStyle(padded, labelCodes, capabilities);
+    const label = applyStyle(padded, [ANSI_BOLD], capabilities);
     const status = row.status;
     let valueCodes: Array<number> = [];
     const highlighted = status === "warn" || status === "fail";
@@ -335,7 +356,7 @@ function formatRow(row: Row, capabilities: Capabilities): Array<string> {
  * const text = formatSection({ title: "System" }, capabilities);
  */
 function formatSection(section: Section, capabilities: Capabilities): string {
-    const lines = [formatSectionHeading(section.title, capabilities, ANSI_CYAN)];
+    const lines = [formatSectionHeading(section.title, capabilities, ANSI_MAGENTA)];
     const rows = section.rows ?? [];
 
     for (const row of rows) {
@@ -363,7 +384,7 @@ function formatSection(section: Section, capabilities: Capabilities): string {
  * @returns Formatted heading line.
  *
  * @example
- * const text = formatSectionHeading("System", capabilities, ANSI_CYAN);
+ * const text = formatSectionHeading("System", capabilities, ANSI_MAGENTA);
  */
 function formatSectionHeading(title: string, capabilities: Capabilities, tone: number): string {
     const headingCodes = colorCodes([ANSI_BOLD], tone, capabilities);
@@ -386,7 +407,7 @@ function formatSectionHeading(title: string, capabilities: Capabilities, tone: n
  * const text = formatTitle("Doctor", capabilities);
  */
 function formatTitle(title: string, capabilities: Capabilities): string {
-    const codes = colorCodes([ANSI_BOLD], ANSI_CYAN, capabilities);
+    const codes = colorCodes([ANSI_BOLD], ANSI_MAGENTA, capabilities);
 
     return applyStyle(title, codes, capabilities);
 }
@@ -444,7 +465,7 @@ function isUtf8Locale(environment: Record<string, string | undefined>): boolean 
  * const marker = listIndicator(true, 0, capabilities);
  */
 function listIndicator(ordered: boolean, index: number, capabilities: Capabilities): string {
-    const codes = colorCodes([], ANSI_CYAN, capabilities);
+    const codes = colorCodes([ANSI_BOLD], ANSI_BLUE, capabilities);
 
     if (ordered) {
         const marker = `${index + 1}.`;
@@ -568,6 +589,20 @@ function writeInfo(message: string): void {
 }
 
 /**
+ * Writes a progress line to standard output.
+ *
+ * @param message - Progress message.
+ *
+ * @example
+ * writeProgress("Launching server...");
+ */
+function writeProgress(message: string): void {
+    const capabilities = detectCapabilities(process.stdout, process.env);
+    const text = formatProgress(message, capabilities);
+    writeStdout(text);
+}
+
+/**
  * Writes a report to a stream.
  *
  * @param report - Report content.
@@ -594,7 +629,7 @@ function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): vo
  */
 function writeSectionHeading(title: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
-    const text = formatSectionHeading(title, capabilities, ANSI_CYAN);
+    const text = formatSectionHeading(title, capabilities, ANSI_MAGENTA);
     writeStdout(text);
 }
 
@@ -609,7 +644,7 @@ function writeSectionHeading(title: string): void {
 function writeSuccess(message: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
     const codes = colorCodes([], ANSI_GREEN, capabilities);
-    const text = applyStyle(message, codes, capabilities);
+    const text = styleText(message, codes, capabilities);
     writeStdout(text);
 }
 
@@ -636,7 +671,7 @@ function writeUsage(usage: string): void {
 function writeWarning(message: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
     const codes = colorCodes([], ANSI_YELLOW, capabilities);
-    const text = applyStyle(message, codes, capabilities);
+    const text = styleText(message, codes, capabilities);
     writeStdout(text);
 }
 
@@ -729,10 +764,12 @@ type Status = "fail" | "pass" | "warn";
 export {
     detectCapabilities,
     formatErrorReport,
+    formatProgress,
     formatPrompt,
     formatReport,
     writeErrorReport,
     writeInfo,
+    writeProgress,
     writeReport,
     writeSectionHeading,
     writeSuccess,

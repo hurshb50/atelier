@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
     detectCapabilities,
     formatErrorReport,
+    formatProgress,
     formatPrompt,
     formatReport,
     type Row,
@@ -201,12 +202,21 @@ describe("detectCapabilities", () => {
     });
 });
 
+describe("formatProgress", () => {
+    it("formats bullet progress lines", () => {
+        const plain = formatProgress("Launching `server`...", PLAIN);
+        const rich = formatProgress("Launching `server`...", RICH);
+        expect(plain).toBe("  - Launching `server`...");
+        expect(rich).toBe("  \u001B[1;34m•\u001B[0m Launching \u001B[36m`server`\u001B[0m...");
+    });
+});
+
 describe("formatPrompt", () => {
     it("formats numbered prompts", () => {
         const plain = formatPrompt(0, "Run `mise doctor`?", PLAIN);
         const rich = formatPrompt(1, "Run `mise doctor`?", RICH);
         expect(plain).toBe("  1. Run `mise doctor`?");
-        expect(rich).toContain("\u001B[36m2.\u001B[0m Run \u001B[36m`mise doctor`\u001B[0m?");
+        expect(rich).toContain("\u001B[1;34m2.\u001B[0m Run \u001B[36m`mise doctor`\u001B[0m?");
     });
 });
 
@@ -381,10 +391,10 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;36mDoctor\u001B[0m");
-        expect(output).toContain("\u001B[1;36mSystem\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;35mDoctor\u001B[0m");
+        expect(output).toContain("\u001B[1;35mSystem\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[32m✓\u001B[0m");
-        expect(output).toContain("\u001B[36mOS");
+        expect(output).toContain("\u001B[1mOS");
     });
 
     it("styles rows, values, and details in rich mode", () => {
@@ -396,8 +406,8 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;36mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[36mOS");
+        expect(output).toContain("\u001B[1;35mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1mOS");
         expect(output).toContain("\u001B[33m*\u001B[0m");
         expect(output).toContain("\u001B[33mThree packages are available\u001B[0m");
         expect(output).toContain("\u001B[31m×\u001B[0m");
@@ -440,10 +450,10 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;36mNext steps\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[36m1.\u001B[0m \u001B[36m`mise run doctor`\u001B[0m");
-        expect(output).toContain("\u001B[36m2.\u001B[0m Edit \u001B[36m`~/.dotfiles`\u001B[0m.");
-        expect(output).toContain("\u001B[36m3.\u001B[0m \u001B[2m```\u001B[0m");
+        expect(output).toContain("\u001B[1;35mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;34m1.\u001B[0m \u001B[36m`mise run doctor`\u001B[0m");
+        expect(output).toContain("\u001B[1;34m2.\u001B[0m Edit \u001B[36m`~/.dotfiles`\u001B[0m.");
+        expect(output).toContain("\u001B[1;34m3.\u001B[0m \u001B[2m```\u001B[0m");
         expect(output).toContain("\u001B[36mmise run setup-authentication\u001B[0m");
     });
 
@@ -475,6 +485,8 @@ describe("formatReport", () => {
         expect(output).not.toContain("\u001B[31m");
         expect(output).not.toContain("\u001B[32m");
         expect(output).not.toContain("\u001B[33m");
+        expect(output).not.toContain("\u001B[34m");
+        expect(output).not.toContain("\u001B[35m");
         expect(output).not.toContain("\u001B[36m");
     });
 
@@ -536,7 +548,7 @@ describe("formatErrorReport", () => {
             "\u001B[2mChoose \u001B[0m\u001B[36m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[36m`server`\u001B[0m\u001B[2m.\u001B[0m",
         );
 
-        expect(output).toContain("\u001B[1;36mNext steps\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[36m1.\u001B[0m \u001B[36m`./bootstrap.sh desktop`\u001B[0m");
+        expect(output).toContain("\u001B[1;35mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;34m1.\u001B[0m \u001B[36m`./bootstrap.sh desktop`\u001B[0m");
     });
 });

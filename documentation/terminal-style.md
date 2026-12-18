@@ -4,7 +4,7 @@ Terminal output uses one shared visual language. Scripts build structured output
 
 ## Titles and Sections
 
-- Document titles are plain, bold, sentence case.
+- Document titles are bold, sentence case.
 - Section headings are bold, sentence case, followed by one space and a rule.
 - Rules use `────`; plain output uses `----`.
 - One blank line separates blocks.
@@ -37,13 +37,15 @@ Plain output uses `+`, `x`, and `*`.
 
 ## Tones
 
-- Bold: titles and headings.
+- Bold magenta: document titles and section headings.
+- Bold default: row labels.
+- Blue: list markers, prompt numbers, and progress bullets.
+- Cyan: commands, code blocks, and inline code.
 - Dim: section rules and row details.
-- Cyan: titles, headings, labels, markers, prompts, commands, and inline code.
 - Green: pass glyphs and success lines.
 - Yellow: warning glyphs, warning values, and warning lines.
 - Red: failure glyphs, failure values, error headings, and messages.
-- Body prose uses default foreground.
+- Default: values and body prose.
 - Color carries meaning; avoid decoration.
 
 ## Lists and Commands
@@ -89,19 +91,25 @@ Next steps ────
 
 ## Progress and Prompts
 
-- Long-running steps may print one plain progress line.
-- Progress lines use sentence case and end with `...`.
+- Long-running steps use indented blue-bullet progress lines.
+- Progress lines use sentence case; ongoing steps end with `...`.
+- Separate progress blocks from reports with a blank line.
 - Sections outside reports use the same heading style.
 - State accepted answers once above the prompts.
+- Interactive prompts use one numbered line per item.
+- Answer prompts sit indented below each item.
 - Invalid answers print one warning line.
 - Completion prints one success line or error report.
 
 ```text
+  • Preparing virtual machine...
+  • Copying setup files...
+
 Manual checklist ────
 Answer y for pass, n for fail, or s to skip.
 
-  1. Wallpaper appears in light and dark modes. [y/n/s]:
-  2. Profile settings persist after restart. [y/n/s]:
+  1. Wallpaper appears in light and dark modes.
+     [y/n/s]:
 ```
 
 ## Errors
@@ -134,5 +142,6 @@ Next steps ────
 - Rendering lives in `provisioning/source/modules/terminal.ts`.
 - Scripts build `Report` objects and call `writeReport`.
 - Errors use `writeErrorReport`.
+- Progress uses `writeProgress`.
 - Prompts use `formatPrompt` and `writeSectionHeading`.
 - Renderer tests pin layout and tones.

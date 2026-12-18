@@ -14,6 +14,7 @@ import {
     type Row,
     writeErrorReport,
     writeInfo,
+    writeProgress,
     writeReport,
     writeUsage,
 } from "../../../provisioning/source/modules/terminal.ts";
@@ -118,7 +119,7 @@ function checkIdempotence(output: string): void {
  * await copyWorkingTree("atelier-integration-server");
  */
 async function copyWorkingTree(name: string): Promise<void> {
-    writeInfo("Copying the working tree...");
+    writeProgress("Copying the working tree...");
     const temporaryParent = homedir();
     const temporaryPrefix = join(temporaryParent, "atelier-integration-");
     const directory = await mkdtemp(temporaryPrefix);
@@ -170,7 +171,7 @@ async function deleteVirtualMachine(name: string): Promise<void> {
         return;
     }
 
-    writeInfo(`Removing ${name}...`);
+    writeProgress(`Removing \`${name}\`...`);
     await runMultipass(["delete", "--purge", name]);
 }
 
@@ -343,7 +344,7 @@ function handleTerminate(): void {
  * await launchVirtualMachine("atelier-integration-server");
  */
 async function launchVirtualMachine(name: string): Promise<void> {
-    writeInfo(`Launching ${name}...`);
+    writeProgress(`Launching \`${name}\`...`);
 
     const commandArguments = [
         "launch",
@@ -423,7 +424,7 @@ async function main(): Promise<void> {
  * await provisionVirtualMachine("atelier-integration-server");
  */
 async function provisionVirtualMachine(name: string): Promise<void> {
-    writeInfo("Installing prerequisites and mise...");
+    writeProgress("Installing prerequisites and mise...");
 
     const command =
         "sudo apt-get update && sudo apt-get install -y --no-install-recommends ca-certificates curl git tar && curl -fsSL https://mise.run | sh";
@@ -507,6 +508,7 @@ async function removeTemporaryArtifacts(): Promise<void> {
  */
 async function runContainerCheck(): Promise<void> {
     writeReport({ title: "Container integration check" });
+    writeInfo("");
 
     await runOrExit({
         commandArguments: [process.execPath, "test", INTEGRATION_TEST_DIRECTORY],
@@ -525,7 +527,7 @@ async function runContainerCheck(): Promise<void> {
  * await runDoctor("atelier-integration-server");
  */
 async function runDoctor(name: string): Promise<void> {
-    writeInfo("Running doctor...");
+    writeProgress("Running doctor...");
     const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
     const result = await executeVirtualMachine(name, command);
     ensureSuccess(result, "doctor");
@@ -557,6 +559,7 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  */
 async function runVirtualMachineCommand(profile: string): Promise<void> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    writeInfo("");
     await ensureVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
     process.once("SIGINT", handleInterrupt);
@@ -567,10 +570,10 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         await launchVirtualMachine(name);
         await provisionVirtualMachine(name);
         await copyWorkingTree(name);
-        writeInfo("Running bootstrap...");
+        writeProgress("Running bootstrap...");
         await bootstrapVirtualMachine(name, profile);
         await runDoctor(name);
-        writeInfo("Rerunning bootstrap...");
+        writeProgress("Rerunning bootstrap...");
         const output = await bootstrapVirtualMachine(name, profile);
         checkIdempotence(output);
         await runDoctor(name);
@@ -580,6 +583,7 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
+        writeInfo("");
         await removeTemporaryArtifacts();
         await deleteVirtualMachine(name);
         activeVirtualMachineName = null;
@@ -589,6 +593,7 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
     const failureMessage = failure ?? "Check failed.";
 
     if (failed) {
+        writeInfo("");
         exitWithError({ message: failureMessage });
     }
 
