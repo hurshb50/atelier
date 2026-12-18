@@ -426,7 +426,7 @@ async function copyServerBootstrapScript(name: string, scriptContent: null | str
         return;
     }
 
-    const temporaryParent = tmpdir();
+    const temporaryParent = homedir();
     const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
     const directory = await mkdtemp(temporaryPrefix);
 
