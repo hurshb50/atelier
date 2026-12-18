@@ -207,7 +207,7 @@ describe("formatProgress", () => {
         const plain = formatProgress("Launching `server`...", PLAIN);
         const rich = formatProgress("Launching `server`...", RICH);
         expect(plain).toBe("  - Launching `server`...");
-        expect(rich).toBe("  \u001B[34m•\u001B[0m Launching \u001B[91m`server`\u001B[0m...");
+        expect(rich).toBe("  \u001B[33m•\u001B[0m Launching \u001B[34m`server`\u001B[0m...");
     });
 });
 
@@ -216,7 +216,7 @@ describe("formatPrompt", () => {
         const plain = formatPrompt(0, "Run `mise doctor`?", PLAIN);
         const rich = formatPrompt(1, "Run `mise doctor`?", RICH);
         expect(plain).toBe("  1. Run `mise doctor`?");
-        expect(rich).toContain("\u001B[34m2.\u001B[0m Run \u001B[91m`mise doctor`\u001B[0m?");
+        expect(rich).toContain("\u001B[33m2.\u001B[0m Run \u001B[34m`mise doctor`\u001B[0m?");
     });
 });
 
@@ -424,7 +424,7 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("Created \u001B[91m`atelier-personal`\u001B[0m in \u001B[91m`Personal`\u001B[0m");
+        expect(output).toContain("Created \u001B[34m`atelier-personal`\u001B[0m in \u001B[34m`Personal`\u001B[0m");
         expect(output).toContain("\u001B[2mAdd the public key to target hosts.\u001B[0m");
     });
 
@@ -451,10 +451,10 @@ describe("formatReport", () => {
         );
 
         expect(output).toContain("\u001B[1;32mNext steps\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[34m1.\u001B[0m \u001B[91m`mise run doctor`\u001B[0m");
-        expect(output).toContain("\u001B[34m2.\u001B[0m Edit \u001B[91m`~/.dotfiles`\u001B[0m.");
-        expect(output).toContain("\u001B[34m3.\u001B[0m \u001B[2m```\u001B[0m");
-        expect(output).toContain("\u001B[91mmise run setup-authentication\u001B[0m");
+        expect(output).toContain("\u001B[33m1.\u001B[0m \u001B[34m`mise run doctor`\u001B[0m");
+        expect(output).toContain("\u001B[33m2.\u001B[0m Edit \u001B[34m`~/.dotfiles`\u001B[0m.");
+        expect(output).toContain("\u001B[33m3.\u001B[0m \u001B[2m```\u001B[0m");
+        expect(output).toContain("\u001B[34mmise run setup-authentication\u001B[0m");
     });
 
     it("keeps bold and dim while removing color", () => {
@@ -566,13 +566,13 @@ describe("formatErrorReport", () => {
 
         expect(output).toContain("\u001B[1;31mError\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[31m×\u001B[0m");
-        expect(output).toContain("\u001B[1;31mUnknown profile: \u001B[0m\u001B[91m`laptop`\u001B[0m");
+        expect(output).toContain("\u001B[1;31mUnknown profile: \u001B[0m\u001B[34m`laptop`\u001B[0m");
 
         expect(output).toContain(
-            "\u001B[2mChoose \u001B[0m\u001B[91m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[91m`server`\u001B[0m\u001B[2m.\u001B[0m",
+            "\u001B[2mChoose \u001B[0m\u001B[34m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[34m`server`\u001B[0m\u001B[2m.\u001B[0m",
         );
 
         expect(output).toContain("\u001B[1;32mNext steps\u001B[0m \u001B[2m────\u001B[0m");
-        expect(output).toContain("\u001B[34m1.\u001B[0m \u001B[91m`./bootstrap.sh desktop`\u001B[0m");
+        expect(output).toContain("\u001B[33m1.\u001B[0m \u001B[34m`./bootstrap.sh desktop`\u001B[0m");
     });
 });
