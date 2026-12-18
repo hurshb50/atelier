@@ -72,8 +72,8 @@ describe("server profile integration", () => {
             const output = `${result.stdout}\n${result.stderr}`;
             expect(result.exitCode).toBe(0);
             expect(output).toContain("Doctor");
-            expect(output).toContain("Summary ----");
-            expect(output).toContain("Doctor found one warning.");
+            expect(output).toContain("  * ");
+            expect(output).toContain("Next steps ----");
         },
         { timeout: RUN_TIMEOUT },
     );
@@ -88,8 +88,8 @@ describe("server profile integration", () => {
             expect(output).toContain("already converged");
             expect(output).toContain("all files are applied");
             expect(output).toContain("all tools are installed");
-            expect(output).toContain("Summary ----");
-            expect(output).toContain("Doctor found one warning.");
+            expect(output).toContain("  * ");
+            expect(output).toContain("Next steps ----");
         },
         { timeout: RUN_TIMEOUT },
     );

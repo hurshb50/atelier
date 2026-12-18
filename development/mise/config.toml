@@ -1,35 +1,35 @@
 [tasks.format-fix]
 description = "Format code"
-run = "bun fmt source ../provisioning"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun fmt source ../provisioning"
 
 [tasks.format-check]
 description = "Check code formatting"
-run = "bun fmt --check source ../provisioning"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun fmt --check source ../provisioning"
 
 [tasks.install-dependencies]
 description = "Install development dependencies"
-run = "bun source/scripts/install-dependencies.ts"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun source/scripts/install-dependencies.ts"
 
 [tasks.lint-fix]
 description = "Fix lint issues"
-run = "bun lint --fix source ../provisioning"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun lint --fix source ../provisioning"
 
 [tasks.lint-check]
 description = "Check lint issues"
-run = "bun lint source ../provisioning"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun lint source ../provisioning"
 
 [tasks.type-check]
 description = "Check types"
-run = "bun check"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun check"
 
 [tasks.test-unit]
 description = "Run unit tests"
-run = "bun test source/tests/unit"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun test source/tests/unit"
 
 [tasks.test-integration]
 description = "Run integration checks"
-run = "bun source/scripts/test-integration.ts"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun source/scripts/test-integration.ts"
 
 [tasks.test-end-to-end]
 description = "Run manual end-to-end check"
-run = "bun source/scripts/test-end-to-end.ts"
+run = "{{ mise_bin | quote }} x http:bun@canary -- bun source/scripts/test-end-to-end.ts"

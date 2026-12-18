@@ -1,4 +1,4 @@
-import { writeError } from "./terminal.ts";
+import { writeErrorReport } from "./terminal.ts";
 
 const EXIT_FAILURE = 1;
 const TEXT_ENCODER = new TextEncoder();
@@ -76,8 +76,13 @@ function requireCommands(commands: Array<string>): void {
     const hasMissing = missing.length > 0;
 
     if (hasMissing) {
-        const names = missing.join(", ");
-        writeError(`Missing required commands: ${names}`);
+        const names = missing.map((command) => `\`${command}\``).join(", ");
+
+        writeErrorReport({
+            detail: "Install the missing tools and ensure they are on your `PATH`.",
+            message: `Missing required commands: ${names}`,
+        });
+
         process.exit(EXIT_FAILURE);
     }
 }
@@ -208,11 +213,8 @@ async function runOrExit(options: CommandOptions): Promise<void> {
 
     const message = result.stderr.trim();
     const hasMessage = message !== "";
-
-    if (hasMessage) {
-        writeError(message);
-    }
-
+    const reportMessage = hasMessage ? message : "Command failed.";
+    writeErrorReport({ message: reportMessage });
     process.exit(EXIT_FAILURE);
 }
 

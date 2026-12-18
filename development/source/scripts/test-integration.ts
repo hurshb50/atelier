@@ -8,16 +8,25 @@ import { fileURLToPath } from "node:url";
 import { readCommandArguments, wantsHelp } from "../../../provisioning/source/modules/arguments.ts";
 import { runCommand, runOrExit } from "../../../provisioning/source/modules/command.ts";
 import {
-    writeError,
-    writeHeading,
+    type ErrorReport,
+    type ListItem,
+    type Report,
+    type Row,
+    writeErrorReport,
     writeInfo,
-    writeSuccess,
+    writeReport,
     writeUsage,
 } from "../../../provisioning/source/modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const EXIT_INTERRUPT = 130;
 const EXIT_TERMINATE = 143;
+
+const HELP_STEP: ListItem = {
+    command: "test-integration --help",
+    kind: "command",
+};
+
 const INTEGRATION_TEST_URL = new URL("../tests/integration/", import.meta.url);
 const INTEGRATION_TEST_DIRECTORY = fileURLToPath(INTEGRATION_TEST_URL);
 const REPOSITORY_URL = new URL("../../../", import.meta.url);
@@ -92,7 +101,6 @@ function checkIdempotence(output: string): void {
 
     if (hasMissing) {
         const names = missing.join(", ");
-        writeInfo(output);
         throw new Error(`Bootstrap rerun was not idempotent: missing ${names}`);
     }
 }
@@ -177,8 +185,16 @@ function ensureMultipass(): void {
     const missingMultipass = !hasMultipass;
 
     if (missingMultipass) {
-        writeError("multipass is required.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: "Install Multipass, then rerun.",
+            message: "Multipass is required.",
+            nextSteps: [
+                {
+                    command: "sudo snap install multipass",
+                    kind: "command",
+                },
+            ],
+        });
     }
 }
 
@@ -195,9 +211,12 @@ function ensureNoRemainingArguments(remaining: Array<string>): void {
 
     if (hasRemaining) {
         const unexpected = remaining.join(" ");
-        writeError(`Unexpected arguments: ${unexpected}`);
-        writeError("Run test-integration --help for usage.");
-        process.exit(EXIT_FAILURE);
+
+        exitWithError({
+            detail: "Provide no arguments for the container check.",
+            message: `Unexpected arguments: \`${unexpected}\``,
+            nextSteps: [HELP_STEP],
+        });
     }
 }
 
@@ -233,9 +252,16 @@ async function ensureVirtualMachineAbsent(name: string): Promise<void> {
     const exists = await virtualMachineExists(name);
 
     if (exists) {
-        writeError(`Multipass virtual machine already exists: ${name}`);
-        writeError(`Delete it with: multipass delete --purge ${name}`);
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `A virtual machine named \`${name}\` already exists.`,
+            message: "Multipass virtual machine already exists.",
+            nextSteps: [
+                {
+                    command: `multipass delete --purge ${name}`,
+                    kind: "command",
+                },
+            ],
+        });
     }
 }
 
@@ -252,6 +278,19 @@ async function ensureVirtualMachineAbsent(name: string): Promise<void> {
  */
 async function executeVirtualMachine(name: string, command: string): Promise<CommandResult> {
     return runMultipass(["exec", name, "--", "bash", "-lc", command]);
+}
+
+/**
+ * Writes an error report and exits.
+ *
+ * @param report - Error report content.
+ *
+ * @example
+ * exitWithError({ message: "Check failed." });
+ */
+function exitWithError(report: ErrorReport): never {
+    writeErrorReport(report);
+    process.exit(EXIT_FAILURE);
 }
 
 /**
@@ -342,9 +381,11 @@ async function main(): Promise<void> {
     const missingCommand = command === undefined;
 
     if (missingCommand) {
-        writeError("Missing command.");
-        writeError("Run test-integration --help for usage.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: "Choose `container` or `virtual-machine`.",
+            message: "Missing command.",
+            nextSteps: [HELP_STEP],
+        });
     }
 
     const containerCommand = command === "container";
@@ -364,9 +405,11 @@ async function main(): Promise<void> {
         return;
     }
 
-    writeError(`Unknown command: ${command}`);
-    writeError("Run test-integration --help for usage.");
-    process.exit(EXIT_FAILURE);
+    exitWithError({
+        detail: "Choose `container` or `virtual-machine`.",
+        message: `Unknown command: \`${command}\``,
+        nextSteps: [HELP_STEP],
+    });
 }
 
 /**
@@ -402,31 +445,37 @@ async function provisionVirtualMachine(name: string): Promise<void> {
 function readProfile(commandArguments: Array<string>): string {
     const [profile = "", ...remaining] = commandArguments;
     const hasRemaining = remaining.length > 0;
+    const expected = PROFILES.map((name) => `\`${name}\``).join(", ");
 
     if (hasRemaining) {
         const unexpected = remaining.join(" ");
-        writeError(`Unexpected arguments: ${unexpected}`);
-        writeError("Run test-integration --help for usage.");
-        process.exit(EXIT_FAILURE);
+
+        exitWithError({
+            detail: "Provide exactly one profile.",
+            message: `Unexpected arguments: \`${unexpected}\``,
+            nextSteps: [HELP_STEP],
+        });
     }
 
     const missingProfile = profile === "";
 
     if (missingProfile) {
-        writeError("Missing profile.");
-        writeError("Run test-integration --help for usage.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected one of: ${expected}.`,
+            message: "Missing profile.",
+            nextSteps: [HELP_STEP],
+        });
     }
 
     const valid = PROFILES.includes(profile);
     const invalid = !valid;
 
     if (invalid) {
-        const expected = PROFILES.join(", ");
-        writeError(`Unknown profile: ${profile}`);
-        writeError(`Expected one of: ${expected}`);
-        writeError("Run test-integration --help for usage.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected one of: ${expected}.`,
+            message: `Unknown profile: \`${profile}\``,
+            nextSteps: [HELP_STEP],
+        });
     }
 
     return profile;
@@ -457,7 +506,7 @@ async function removeTemporaryArtifacts(): Promise<void> {
  * await runContainerCheck();
  */
 async function runContainerCheck(): Promise<void> {
-    writeHeading("Container integration check");
+    writeReport({ title: "Container integration check" });
 
     await runOrExit({
         commandArguments: [process.execPath, "test", INTEGRATION_TEST_DIRECTORY],
@@ -470,7 +519,7 @@ async function runContainerCheck(): Promise<void> {
  *
  * @param name - Virtual machine name.
  *
- * @throws {Error} When doctor fails or reports a failure.
+ * @throws {Error} When doctor fails.
  *
  * @example
  * await runDoctor("atelier-integration-server");
@@ -480,16 +529,6 @@ async function runDoctor(name: string): Promise<void> {
     const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
     const result = await executeVirtualMachine(name, command);
     ensureSuccess(result, "doctor");
-    const output = `${result.stdout}\n${result.stderr}`;
-    const hasSummary = output.includes("Doctor summary:");
-    const clean = output.includes("0 fail");
-    const valid = hasSummary && clean;
-    const invalid = !valid;
-
-    if (invalid) {
-        writeInfo(output);
-        throw new Error("Doctor did not report a clean result.");
-    }
 }
 
 /**
@@ -522,10 +561,9 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
     activeVirtualMachineName = name;
     process.once("SIGINT", handleInterrupt);
     process.once("SIGTERM", handleTerminate);
-    let failed = false;
+    let failure: null | string = null;
 
     try {
-        writeHeading(`${profile} virtual machine integration check`);
         await launchVirtualMachine(name);
         await provisionVirtualMachine(name);
         await copyWorkingTree(name);
@@ -536,12 +574,9 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         const output = await bootstrapVirtualMachine(name, profile);
         checkIdempotence(output);
         await runDoctor(name);
-        writeSuccess("Virtual machine integration check passed.");
     } catch (error) {
         const isError = error instanceof Error;
-        const message = isError ? error.message : String(error);
-        writeError(message);
-        failed = true;
+        failure = isError ? error.message : String(error);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
@@ -550,9 +585,66 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         activeVirtualMachineName = null;
     }
 
+    const failed = failure !== null;
+    const failureMessage = failure ?? "Check failed.";
+
     if (failed) {
-        process.exit(EXIT_FAILURE);
+        exitWithError({ message: failureMessage });
     }
+
+    const desktop = profile === "desktop";
+    const label = desktop ? "Desktop" : "Server";
+
+    const rows: Array<Row> = [
+        {
+            label: "Launch",
+            status: "pass",
+            value: "Ready",
+        },
+        {
+            label: "Provision",
+            status: "pass",
+            value: "Complete",
+        },
+        {
+            label: "Working tree",
+            status: "pass",
+            value: "Copied",
+        },
+        {
+            label: "Bootstrap",
+            status: "pass",
+            value: "Passed",
+        },
+        {
+            label: "Doctor",
+            status: "pass",
+            value: "Passed",
+        },
+        {
+            label: "Rerun",
+            status: "pass",
+            value: "Idempotent",
+        },
+        {
+            label: "Final doctor",
+            status: "pass",
+            value: "Passed",
+        },
+    ];
+
+    const report: Report = {
+        sections: [
+            {
+                rows,
+                title: "Checks",
+            },
+        ],
+        title: `${label} virtual machine integration check`,
+    };
+
+    writeInfo("");
+    writeReport(report);
 }
 
 /**

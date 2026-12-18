@@ -10,9 +10,17 @@ import { readCommandArguments, wantsHelp } from "../../../provisioning/source/mo
 import { runCommand } from "../../../provisioning/source/modules/command.ts";
 import { pathExists } from "../../../provisioning/source/modules/files.ts";
 import {
-    writeError,
-    writeHeading,
+    type Capabilities,
+    detectCapabilities,
+    type ErrorReport,
+    formatPrompt,
+    type ListItem,
+    type Report,
+    type Row,
+    writeErrorReport,
     writeInfo,
+    writeReport,
+    writeSectionHeading,
     writeSuccess,
     writeUsage,
     writeWarning,
@@ -148,6 +156,56 @@ async function buildManualBootstrapScript(branch: string): Promise<string> {
 }
 
 /**
+ * Builds setup status rows for a check.
+ *
+ * @param branch - Pushed branch name.
+ * @param name - Virtual machine name.
+ * @param staleRemoved - Whether a stale domain was removed.
+ *
+ * @returns Setup rows.
+ *
+ * @example
+ * const rows = buildSetupRows("main", "atelier-end-to-end-server", false);
+ */
+function buildSetupRows(branch: string, name: string, staleRemoved: boolean): Array<Row> {
+    const rows: Array<Row> = [
+        {
+            label: "Host tools",
+            status: "pass",
+            value: "Ready",
+        },
+        {
+            label: "Repository",
+            status: "pass",
+            value: `\`${branch}\``,
+        },
+    ];
+
+    if (staleRemoved) {
+        rows.push({
+            label: "Stale domain",
+            status: "warn",
+            value: "Removed",
+        });
+    }
+
+    rows.push(
+        {
+            label: "Virtual machine",
+            status: "pass",
+            value: `\`${name}\``,
+        },
+        {
+            label: "Bootstrap script",
+            status: "pass",
+            value: "Copied",
+        },
+    );
+
+    return rows;
+}
+
+/**
  * Removes a desktop libvirt domain.
  *
  * @param name - Domain name.
@@ -212,6 +270,41 @@ async function cleanupResources(): Promise<void> {
     }
 
     await removeTemporaryArtifacts();
+}
+
+/**
+ * Builds connection rows for the virtual machine.
+ *
+ * @param profile - Active profile.
+ * @param target - SSH address or virtual machine name.
+ *
+ * @returns Connection rows.
+ *
+ * @example
+ * const rows = connectionRows("server", "atelier-end-to-end-server");
+ */
+function connectionRows(profile: string, target: string): Array<Row> {
+    const desktop = isDesktopProfile(profile);
+
+    if (desktop) {
+        return [
+            {
+                details: [`\`ssh -i ${SSH_KEY_PATH} ${DESKTOP_SSH_USER}@${target}\``],
+                label: "SSH",
+                status: "pass",
+                value: "Ready",
+            },
+        ];
+    }
+
+    return [
+        {
+            details: [`\`multipass shell ${target}\``],
+            label: "Shell",
+            status: "pass",
+            value: "Ready",
+        },
+    ];
 }
 
 /**
@@ -313,16 +406,19 @@ async function desktopDomainExists(name: string): Promise<boolean> {
  *
  * @param name - Domain name.
  *
+ * @returns Whether a stale domain was removed.
+ *
  * @example
- * await ensureDesktopDomainAbsent("atelier-end-to-end-desktop");
+ * const removed = await ensureDesktopDomainAbsent("atelier-end-to-end-desktop");
  */
-async function ensureDesktopDomainAbsent(name: string): Promise<void> {
+async function ensureDesktopDomainAbsent(name: string): Promise<boolean> {
     const exists = await desktopDomainExists(name);
 
     if (exists) {
-        writeWarning(`Removing stale libvirt domain: ${name}`);
         await cleanupDesktopDomain(name);
     }
+
+    return exists;
 }
 
 /**
@@ -336,18 +432,32 @@ async function ensureDesktopHostArtifacts(): Promise<void> {
     const baseMissing = !baseExists;
 
     if (baseMissing) {
-        writeError(`Desktop base image is missing: ${BASE_IMAGE_PATH}`);
-        writeError("See documentation/development.md for base virtual machine setup.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected \`${BASE_IMAGE_PATH}\`.`,
+            message: "Desktop base image is missing.",
+            nextSteps: [
+                {
+                    kind: "text",
+                    text: "Follow the base virtual machine setup in `documentation/development.md`.",
+                },
+            ],
+        });
     }
 
     const keyExists = await pathExists(SSH_KEY_PATH);
     const keyMissing = !keyExists;
 
     if (keyMissing) {
-        writeError(`Desktop SSH key is missing: ${SSH_KEY_PATH}`);
-        writeError("See documentation/development.md for base virtual machine setup.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected \`${SSH_KEY_PATH}\`.`,
+            message: "Desktop SSH key is missing.",
+            nextSteps: [
+                {
+                    kind: "text",
+                    text: "Follow the base virtual machine setup in `documentation/development.md`.",
+                },
+            ],
+        });
     }
 }
 
@@ -366,16 +476,32 @@ async function ensureHostTools(profile: string): Promise<void> {
     const hasMissing = missing.length > 0;
 
     if (hasMissing) {
-        const names = missing.join(", ");
-        writeError(`Missing required commands: ${names}`);
+        const names = missing.map((command) => `\`${command}\``).join(", ");
 
-        const instruction =
+        const nextSteps: Array<ListItem> =
             desktop ?
-                "Install them with: sudo apt install git libvirt-daemon-system qemu-system-x86 qemu-utils openssh-client virt-viewer"
-            :   "Install git with sudo apt install git and Multipass with sudo snap install multipass";
+                [
+                    {
+                        command:
+                            "sudo apt install git libvirt-daemon-system qemu-system-x86 qemu-utils openssh-client virt-viewer",
+                        kind: "command",
+                    },
+                ]
+            :   [
+                    {
+                        command: "sudo apt install git",
+                        kind: "command",
+                    },
+                    {
+                        command: "sudo snap install multipass",
+                        kind: "command",
+                    },
+                ];
 
-        writeError(instruction);
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            message: `Missing required commands: ${names}`,
+            nextSteps,
+        });
     }
 
     if (desktop) {
@@ -395,9 +521,16 @@ async function ensureMultipassVirtualMachineAbsent(name: string): Promise<void> 
     const exists = await virtualMachineExists(name);
 
     if (exists) {
-        writeError(`Multipass virtual machine already exists: ${name}`);
-        writeError(`Delete it with: multipass delete --purge ${name}`);
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `A virtual machine named \`${name}\` already exists.`,
+            message: "Multipass virtual machine already exists.",
+            nextSteps: [
+                {
+                    command: `multipass delete --purge ${name}`,
+                    kind: "command",
+                },
+            ],
+        });
     }
 }
 
@@ -436,6 +569,19 @@ async function executeDesktopSsh(address: string, command: string): Promise<Comm
     return runCommand({
         commandArguments: ["ssh", "-i", SSH_KEY_PATH, ...SSH_OPTIONS, `${DESKTOP_SSH_USER}@${address}`, command],
     });
+}
+
+/**
+ * Writes an error report and exits.
+ *
+ * @param report - Error report content.
+ *
+ * @example
+ * exitWithError({ message: "Setup failed." });
+ */
+function exitWithError(report: ErrorReport): never {
+    writeErrorReport(report);
+    process.exit(EXIT_FAILURE);
 }
 
 /**
@@ -478,6 +624,31 @@ function handleTerminate(): void {
 }
 
 /**
+ * Converts manual setup instructions into list items.
+ *
+ * @param profile - Active profile.
+ * @param bootstrapCommand - Bootstrap command shown for manual setup.
+ *
+ * @returns Ordered list items.
+ *
+ * @example
+ * const items = instructionItems("server", "bash /tmp/atelier-bootstrap.sh server");
+ */
+function instructionItems(profile: string, bootstrapCommand: string): Array<ListItem> {
+    const instructions = instructionsFor(profile, bootstrapCommand);
+    const items: Array<ListItem> = [];
+
+    for (const text of instructions) {
+        items.push({
+            kind: "text",
+            text,
+        });
+    }
+
+    return items;
+}
+
+/**
  * Launches the server virtual machine.
  *
  * @param name - Virtual machine name.
@@ -508,25 +679,29 @@ async function launchMultipassVirtualMachine(name: string): Promise<void> {
 }
 
 /**
- * Opens the graphical viewer or prints a fallback command.
+ * Opens the graphical viewer or reports a manual connection.
  *
  * @param name - Domain name.
  *
+ * @returns Viewer status row.
+ *
  * @example
- * launchViewer("atelier-end-to-end-desktop");
+ * const row = launchViewer("atelier-end-to-end-desktop");
  */
-function launchViewer(name: string): void {
+function launchViewer(name: string): Row {
     const command = `virt-viewer --connect ${LIBVIRT_CONNECTION} ${name}`;
+    const detail = `\`${command}\``;
     const hasViewer = Bun.which("virt-viewer") !== null;
     const missing = !hasViewer;
 
     if (missing) {
-        writeWarning("virt-viewer is not installed; connect manually.");
-        writeInfo(command);
-        return;
+        return {
+            details: [detail],
+            label: "Viewer",
+            status: "warn",
+            value: "Connect manually",
+        };
     }
-
-    writeInfo("Opening virtual machine viewer...");
 
     const viewer = Bun.spawn(["virt-viewer", "--connect", LIBVIRT_CONNECTION, name], {
         stderr: "ignore",
@@ -535,6 +710,13 @@ function launchViewer(name: string): void {
     });
 
     viewer.unref();
+
+    return {
+        details: [detail],
+        label: "Viewer",
+        status: "pass",
+        value: "Open",
+    };
 }
 
 /**
@@ -564,8 +746,7 @@ async function main(): Promise<void> {
     } catch (error) {
         const isError = error instanceof Error;
         const message = isError ? error.message : String(error);
-        writeError(message);
-        process.exit(EXIT_FAILURE);
+        exitWithError({ message });
     }
 }
 
@@ -614,14 +795,13 @@ async function prepareDesktopVirtualMachine(name: string): Promise<string> {
  * Presents the manual checklist.
  *
  * @param profile - Active profile.
- * @param bootstrapCommand - Bootstrap command shown for manual setup.
  *
  * @returns Whether every answered item passed.
  *
  * @example
- * const passed = await presentChecklist("server", "bash /tmp/atelier-bootstrap.sh server");
+ * const passed = await presentChecklist("server");
  */
-async function presentChecklist(profile: string, bootstrapCommand: string): Promise<boolean> {
+async function presentChecklist(profile: string): Promise<boolean> {
     const items = checklistFor(profile);
 
     const reader = createInterface({
@@ -629,25 +809,23 @@ async function presentChecklist(profile: string, bootstrapCommand: string): Prom
         output: process.stdout,
     });
 
-    const instructions = instructionsFor(profile, bootstrapCommand);
-    writeHeading("Manual setup");
-
-    for (const instruction of instructions) {
-        writeInfo(`- ${instruction}`);
-    }
-
-    writeHeading("Manual checklist");
+    const capabilities = detectCapabilities(process.stdout, process.env);
+    writeInfo("");
+    writeSectionHeading("Manual checklist");
     writeInfo("Answer y for pass, n for fail, or s to skip.");
-    const results = await readChecklistAnswers(reader, items);
+    writeInfo("");
+    const results = await readChecklistAnswers(reader, items, capabilities);
     reader.close();
-    const passedCount = results.filter((answer) => answer === "pass").length;
     const failedCount = results.filter((answer) => answer === "fail").length;
-    const skippedCount = results.filter((answer) => answer === "skip").length;
-    writeInfo(`Checklist summary: ${passedCount} pass, ${failedCount} fail, ${skippedCount} skip`);
     const failed = failedCount > 0;
+    writeInfo("");
 
     if (failed) {
-        writeError("Manual checklist failed.");
+        writeErrorReport({
+            detail: "Review the failed items and rerun.",
+            message: "Manual checklist failed.",
+        });
+
         return false;
     }
 
@@ -660,15 +838,15 @@ async function presentChecklist(profile: string, bootstrapCommand: string): Prom
  * Reads one checklist answer.
  *
  * @param reader - Checklist input reader.
- * @param item - Checklist item.
+ * @param prompt - Formatted prompt text.
  *
  * @returns Checklist answer.
  *
  * @example
- * const answer = await readChecklistAnswer(reader, "Shell works.");
+ * const answer = await readChecklistAnswer(reader, "  1. Shell works.");
  */
-async function readChecklistAnswer(reader: ChecklistReader, item: string): Promise<ChecklistAnswer> {
-    const answerText = await askQuestion(reader, `${item} [y/n/s]: `);
+async function readChecklistAnswer(reader: ChecklistReader, prompt: string): Promise<ChecklistAnswer> {
+    const answerText = await askQuestion(reader, `${prompt} [y/n/s]: `);
     const trimmed = answerText.trim();
     const normalized = trimmed.toLowerCase();
     const isPass = normalized === "y";
@@ -689,9 +867,9 @@ async function readChecklistAnswer(reader: ChecklistReader, item: string): Promi
         return "skip";
     }
 
-    writeInfo("Answer y, n, or s.");
+    writeWarning("Answer y, n, or s.");
 
-    return readChecklistAnswer(reader, item);
+    return readChecklistAnswer(reader, prompt);
 }
 
 /**
@@ -699,13 +877,20 @@ async function readChecklistAnswer(reader: ChecklistReader, item: string): Promi
  *
  * @param reader - Checklist input reader.
  * @param items - Remaining checklist items.
+ * @param capabilities - Output capabilities.
+ * @param index - Current prompt index.
  *
  * @returns Checklist answers.
  *
  * @example
- * const answers = await readChecklistAnswers(reader, items);
+ * const answers = await readChecklistAnswers(reader, items, capabilities);
  */
-async function readChecklistAnswers(reader: ChecklistReader, items: Array<string>): Promise<Array<ChecklistAnswer>> {
+async function readChecklistAnswers(
+    reader: ChecklistReader,
+    items: Array<string>,
+    capabilities: Capabilities,
+    index = 0,
+): Promise<Array<ChecklistAnswer>> {
     const [item, ...remaining] = items;
     const missing = item === undefined;
 
@@ -713,8 +898,9 @@ async function readChecklistAnswers(reader: ChecklistReader, items: Array<string
         return [];
     }
 
-    const answer = await readChecklistAnswer(reader, item);
-    const rest = await readChecklistAnswers(reader, remaining);
+    const prompt = formatPrompt(index, item, capabilities);
+    const answer = await readChecklistAnswer(reader, prompt);
+    const rest = await readChecklistAnswers(reader, remaining, capabilities, index + 1);
 
     return [answer, ...rest];
 }
@@ -732,31 +918,44 @@ async function readChecklistAnswers(reader: ChecklistReader, items: Array<string
 function readProfile(commandArguments: Array<string>): string {
     const [profile = "", ...remaining] = commandArguments;
     const hasRemaining = remaining.length > 0;
+    const expected = PROFILES.map((name) => `\`${name}\``).join(", ");
+
+    const helpSteps: Array<ListItem> = [
+        {
+            command: "test-end-to-end --help",
+            kind: "command",
+        },
+    ];
 
     if (hasRemaining) {
         const unexpected = remaining.join(" ");
-        writeError(`Unexpected arguments: ${unexpected}`);
-        writeError("Run test-end-to-end --help for usage.");
-        process.exit(EXIT_FAILURE);
+
+        exitWithError({
+            detail: "Provide exactly one profile.",
+            message: `Unexpected arguments: \`${unexpected}\``,
+            nextSteps: helpSteps,
+        });
     }
 
     const missingProfile = profile === "";
 
     if (missingProfile) {
-        writeError("Missing profile.");
-        writeError("Run test-end-to-end --help for usage.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected one of: ${expected}.`,
+            message: "Missing profile.",
+            nextSteps: helpSteps,
+        });
     }
 
     const valid = PROFILES.includes(profile);
     const invalid = !valid;
 
     if (invalid) {
-        const expected = PROFILES.join(", ");
-        writeError(`Unknown profile: ${profile}`);
-        writeError(`Expected one of: ${expected}`);
-        writeError("Run test-end-to-end --help for usage.");
-        process.exit(EXIT_FAILURE);
+        exitWithError({
+            detail: `Expected one of: ${expected}.`,
+            message: `Unknown profile: \`${profile}\``,
+            nextSteps: helpSteps,
+        });
     }
 
     return profile;
@@ -805,27 +1004,6 @@ async function removeTemporaryArtifacts(): Promise<void> {
 }
 
 /**
- * Prints how to connect to the end-to-end virtual machine.
- *
- * @param profile - Active profile.
- * @param target - SSH address or virtual machine name.
- *
- * @example
- * reportConnection("server", "atelier-end-to-end-server");
- */
-function reportConnection(profile: string, target: string): void {
-    const desktop = isDesktopProfile(profile);
-
-    if (desktop) {
-        writeInfo(`Viewer command: virt-viewer --connect ${LIBVIRT_CONNECTION} ${target}`);
-        writeInfo(`SSH command: ssh -i ${SSH_KEY_PATH} ${DESKTOP_SSH_USER}@${target}`);
-        return;
-    }
-
-    writeInfo(`Connect with: multipass shell ${target}`);
-}
-
-/**
  * Runs the desktop end-to-end check.
  *
  * @param profile - Active profile.
@@ -838,20 +1016,46 @@ function reportConnection(profile: string, target: string): void {
  */
 async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
-    await ensureDesktopDomainAbsent(name);
+    const removedStale = await ensureDesktopDomainAbsent(name);
     activeDesktopDomainName = name;
     process.once("SIGINT", handleInterrupt);
     process.once("SIGTERM", handleTerminate);
 
     try {
-        writeHeading(`${profile} end-to-end check`);
         const address = await prepareDesktopVirtualMachine(name);
         const script = await buildManualBootstrapScript(branch);
         await copyDesktopBootstrapScript(address, script);
         const bootstrapCommand = buildManualBootstrapCommand(profile);
-        launchViewer(name);
-        reportConnection(profile, address);
-        return await presentChecklist(profile, bootstrapCommand);
+        const viewer = launchViewer(name);
+        const connections = [viewer, ...connectionRows(profile, address)];
+        const setup = buildSetupRows(branch, name, removedStale);
+
+        const report: Report = {
+            sections: [
+                {
+                    rows: setup,
+                    title: "Setup",
+                },
+                {
+                    rows: connections,
+                    title: "Connection",
+                },
+                {
+                    lists: [
+                        {
+                            items: instructionItems(profile, bootstrapCommand),
+                            ordered: true,
+                        },
+                    ],
+                    title: "Manual setup",
+                },
+            ],
+            title: "Desktop end-to-end check",
+        };
+
+        writeInfo("");
+        writeReport(report);
+        return await presentChecklist(profile);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
@@ -894,13 +1098,39 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
     process.once("SIGTERM", handleTerminate);
 
     try {
-        writeHeading(`${profile} end-to-end check`);
         await launchMultipassVirtualMachine(name);
         const script = await buildManualBootstrapScript(branch);
         await copyServerBootstrapScript(name, script);
         const bootstrapCommand = buildManualBootstrapCommand(profile);
-        reportConnection(profile, name);
-        return await presentChecklist(profile, bootstrapCommand);
+        const connections = connectionRows(profile, name);
+        const setup = buildSetupRows(branch, name, false);
+
+        const report: Report = {
+            sections: [
+                {
+                    rows: setup,
+                    title: "Setup",
+                },
+                {
+                    rows: connections,
+                    title: "Connection",
+                },
+                {
+                    lists: [
+                        {
+                            items: instructionItems(profile, bootstrapCommand),
+                            ordered: true,
+                        },
+                    ],
+                    title: "Manual setup",
+                },
+            ],
+            title: "Server end-to-end check",
+        };
+
+        writeInfo("");
+        writeReport(report);
+        return await presentChecklist(profile);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
@@ -944,8 +1174,6 @@ async function stopAfterSignal(signal: NodeJS.Signals): Promise<void> {
  *
  * @returns Current branch name.
  *
- * @throws {Error} When the tree or branch state is not ready.
- *
  * @example
  * const branch = await verifyRepositoryState();
  */
@@ -957,14 +1185,21 @@ async function verifyRepositoryState(): Promise<string> {
     const statusFailed = statusResult.exitCode !== 0;
 
     if (statusFailed) {
-        const message = failedMessage(statusResult, "git status");
-        throw new Error(message);
+        const detail = failedMessage(statusResult, "git status");
+
+        exitWithError({
+            detail,
+            message: "Working tree status check failed.",
+        });
     }
 
     const dirty = statusResult.stdout.trim() !== "";
 
     if (dirty) {
-        throw new Error("Working tree is not clean. Commit or stash changes, then rerun.");
+        exitWithError({
+            detail: "Commit or stash changes, then rerun.",
+            message: "Working tree is not clean.",
+        });
     }
 
     const branchResult = await runCommand({
@@ -974,7 +1209,10 @@ async function verifyRepositoryState(): Promise<string> {
     const branchFailed = branchResult.exitCode !== 0;
 
     if (branchFailed) {
-        throw new Error("HEAD is detached. Check out a branch and push it.");
+        exitWithError({
+            detail: "Check out a branch and push it.",
+            message: "HEAD is detached.",
+        });
     }
 
     const branch = branchResult.stdout.trim();
@@ -982,7 +1220,10 @@ async function verifyRepositoryState(): Promise<string> {
     const invalidBranch = !validBranch;
 
     if (invalidBranch) {
-        throw new Error(`Branch name is not supported: ${branch}`);
+        exitWithError({
+            detail: "Use letters, numbers, dots, slashes, underscores, or hyphens.",
+            message: `Branch name is not supported: \`${branch}\``,
+        });
     }
 
     const remoteResult = await runCommand({
@@ -992,15 +1233,27 @@ async function verifyRepositoryState(): Promise<string> {
     const remoteFailed = remoteResult.exitCode !== 0;
 
     if (remoteFailed) {
-        const message = failedMessage(remoteResult, "git ls-remote");
-        throw new Error(message);
+        const detail = failedMessage(remoteResult, "git ls-remote");
+
+        exitWithError({
+            detail,
+            message: "Remote branch check failed.",
+        });
     }
 
     const remoteLine = remoteResult.stdout.trim();
     const remoteMissing = remoteLine === "";
 
     if (remoteMissing) {
-        throw new Error(`Branch ${branch} is not on origin. Push it with: git push -u origin ${branch}`);
+        exitWithError({
+            message: `Branch \`${branch}\` is not on origin.`,
+            nextSteps: [
+                {
+                    command: `git push -u origin ${branch}`,
+                    kind: "command",
+                },
+            ],
+        });
     }
 
     const remoteCommit = remoteLine.split(WHITESPACE_PATTERN)[0] ?? "";
@@ -1012,15 +1265,22 @@ async function verifyRepositoryState(): Promise<string> {
     const headFailed = headResult.exitCode !== 0;
 
     if (headFailed) {
-        const message = failedMessage(headResult, "git rev-parse");
-        throw new Error(message);
+        const detail = failedMessage(headResult, "git rev-parse");
+
+        exitWithError({
+            detail,
+            message: "Local commit check failed.",
+        });
     }
 
     const localCommit = headResult.stdout.trim();
     const mismatch = localCommit !== remoteCommit;
 
     if (mismatch) {
-        throw new Error(`Local commit does not match origin/${branch}. Push or pull first.`);
+        exitWithError({
+            detail: "Push or pull first.",
+            message: `Local commit does not match \`origin/${branch}\`.`,
+        });
     }
 
     return branch;

@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { readCommandArguments } from "../modules/arguments.ts";
 import { runCommand } from "../modules/command.ts";
 import { pathExists } from "../modules/files.ts";
-import { writeError } from "../modules/terminal.ts";
+import { writeErrorReport } from "../modules/terminal.ts";
 
 const EXIT_FAILURE = 1;
 const FILE_MODE = 0o644;
@@ -100,7 +100,11 @@ async function main(): Promise<void> {
     const notExecutable = !executable;
 
     if (notExecutable) {
-        writeError(`Zed binary is not executable: ${zedBinary}`);
+        writeErrorReport({
+            detail: `Expected an executable at \`${zedBinary}\`.`,
+            message: "Zed binary is not executable.",
+        });
+
         process.exit(EXIT_FAILURE);
     }
 
@@ -111,7 +115,11 @@ async function main(): Promise<void> {
     const sourceMissing = !sourceExists;
 
     if (sourceMissing) {
-        writeError(`Zed desktop file not found: ${desktopSource}`);
+        writeErrorReport({
+            detail: `Expected \`${desktopSource}\`.`,
+            message: "Zed desktop file not found.",
+        });
+
         process.exit(EXIT_FAILURE);
     }
 

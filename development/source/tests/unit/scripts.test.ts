@@ -139,7 +139,6 @@ describe("setup-authentication", () => {
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toBe("");
             expect(result.stdout).toContain("Authentication setup");
-            expect(result.stdout).toContain("1Password sign-in is required.");
             expect(result.stdout).toContain("Not signed in");
             expect(result.stdout).toContain("Open 1Password and sign in.");
             expect(result.stdout).toContain("Enable system authentication");
@@ -158,7 +157,6 @@ describe("setup-authentication", () => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], signedOut);
             expect(result.exitCode).toBe(1);
             expect(result.stderr).toBe("");
-            expect(result.stdout).toContain("1Password sign-in is required.");
             expect(result.stdout).toContain("Not signed in");
             expect(result.stdout).toContain("eval $(op account add --signin)");
         });
@@ -179,9 +177,6 @@ describe("setup-authentication", () => {
                 "GitHub ----",
                 "  + Account             Signed in",
                 "  + Git signing         Configured",
-                "",
-                "Summary ----",
-                "  + Authentication is ready.",
                 "",
                 "Next steps ----",
                 "  1. `mise run doctor`",
@@ -227,7 +222,6 @@ describe("setup-authentication", () => {
                 expect(result.stdout).toContain("Created `atelier-personal` in `Personal`");
                 expect(result.stdout).toContain("+ Agent               Running");
                 expect(result.stdout).toContain("+ Keys                One key loaded");
-                expect(result.stdout).toContain("Authentication is ready.");
             } finally {
                 listener.stop();
             }
@@ -245,7 +239,6 @@ describe("setup-authentication", () => {
             const result = await runScript(SETUP_AUTHENTICATION, ["op://Personal/GitHub/token"], existing);
             expect(result.exitCode).toBe(0);
             expect(result.stdout).toContain("Using `atelier-personal` in `Personal`");
-            expect(result.stdout).toContain("Authentication works, with one warning.");
             const argumentsPath = opArgumentsPath(environment);
             const argumentsText = await Bun.file(argumentsPath).text();
             expect(argumentsText).not.toContain("create");
@@ -323,7 +316,7 @@ describe("install-dependencies", () => {
     it("rejects unexpected arguments", async () => {
         const result = await runScript(INSTALL_DEPENDENCIES, ["extra"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unexpected arguments: extra");
+        expect(result.stderr).toContain("Unexpected arguments: `extra`");
     });
 });
 
@@ -344,13 +337,13 @@ describe("test-integration", () => {
     it("rejects an unknown command", async () => {
         const result = await runScript(TEST_INTEGRATION, ["unknown"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown command: unknown");
+        expect(result.stderr).toContain("Unknown command: `unknown`");
     });
 
     it("rejects extra container arguments", async () => {
         const result = await runScript(TEST_INTEGRATION, ["container", "server"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unexpected arguments: server");
+        expect(result.stderr).toContain("Unexpected arguments: `server`");
     });
 
     it("rejects a missing virtual machine profile", async () => {
@@ -362,7 +355,7 @@ describe("test-integration", () => {
     it("rejects an unknown virtual machine profile", async () => {
         const result = await runScript(TEST_INTEGRATION, ["virtual-machine", "unknown"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown profile: unknown");
+        expect(result.stderr).toContain("Unknown profile: `unknown`");
     });
 });
 
@@ -383,19 +376,19 @@ describe("test-end-to-end", () => {
     it("rejects an unknown profile", async () => {
         const result = await runScript(TEST_END_TO_END, ["unknown"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unknown profile: unknown");
+        expect(result.stderr).toContain("Unknown profile: `unknown`");
     });
 
     it("rejects extra arguments", async () => {
         const result = await runScript(TEST_END_TO_END, ["server", "extra"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unexpected arguments: extra");
+        expect(result.stderr).toContain("Unexpected arguments: `extra`");
     });
 
     it("rejects the removed no-bootstrap flag", async () => {
         const result = await runScript(TEST_END_TO_END, ["server", "--no-bootstrap"]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain("Unexpected arguments: --no-bootstrap");
+        expect(result.stderr).toContain("Unexpected arguments: `--no-bootstrap`");
     });
 });
 

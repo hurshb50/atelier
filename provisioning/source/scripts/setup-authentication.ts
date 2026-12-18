@@ -11,7 +11,6 @@ import {
     type Report,
     type Row,
     type Section,
-    type Summary,
     writeErrorReport,
     writeReport,
     writeUsage,
@@ -48,15 +47,12 @@ async function buildAuthenticatedReport(reference: string, isDesktop: boolean): 
     const profileSections = isDesktop ? await buildDesktopSections(reference) : await buildServerSections(reference);
     const sections = [buildSessionSection(), ...profileSections];
     const warningRows = warningRowsFrom(sections);
-    const warningCount = warningRows.length;
-    const hasWarnings = warningCount > 0;
-    const summary = buildSummary(warningCount);
+    const hasWarnings = warningRows.length > 0;
     const nextSteps = hasWarnings ? buildWarningNextSteps(warningRows) : buildDoctorNextSteps();
 
     return {
         nextSteps,
         sections,
-        summary,
         title: "Authentication setup",
     };
 }
@@ -178,40 +174,7 @@ function buildSignedOutReport(isDesktop: boolean): Report {
                 title: "Session",
             },
         ],
-        summary: {
-            status: "fail",
-            text: "1Password sign-in is required.",
-        },
         title: "Authentication setup",
-    };
-}
-
-/**
- * Builds the authentication summary.
- *
- * @param warningCount - Number of warning rows.
- *
- * @returns Summary object.
- *
- * @example
- * const summary = buildSummary(1);
- */
-function buildSummary(warningCount: number): Summary {
-    const clean = warningCount === 0;
-
-    if (clean) {
-        return {
-            status: "pass",
-            text: "Authentication is ready.",
-        };
-    }
-
-    const singular = warningCount === 1;
-    const noun = singular ? "warning" : "warnings";
-
-    return {
-        status: "warn",
-        text: `Authentication works, with ${numberWord(warningCount)} ${noun}.`,
     };
 }
 

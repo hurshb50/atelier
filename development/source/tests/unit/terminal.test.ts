@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
     detectCapabilities,
     formatErrorReport,
+    formatPrompt,
     formatReport,
     type Row,
     type Section,
@@ -17,6 +18,12 @@ const PLAIN = {
 const RICH = {
     ansi: true,
     color: true,
+    unicode: true,
+};
+
+const ANSI_ONLY = {
+    ansi: true,
+    color: false,
     unicode: true,
 };
 
@@ -194,6 +201,15 @@ describe("detectCapabilities", () => {
     });
 });
 
+describe("formatPrompt", () => {
+    it("formats numbered prompts", () => {
+        const plain = formatPrompt(0, "Run `mise doctor`?", PLAIN);
+        const rich = formatPrompt(1, "Run `mise doctor`?", RICH);
+        expect(plain).toBe("  1. Run `mise doctor`?");
+        expect(rich).toContain("\u001B[36m2.\u001B[0m Run \u001B[36m`mise doctor`\u001B[0m?");
+    });
+});
+
 describe("formatReport", () => {
     it("formats authentication output in plain mode", () => {
         const output = formatReport(
@@ -205,10 +221,6 @@ describe("formatReport", () => {
                     },
                 ],
                 sections: AUTH_SECTIONS,
-                summary: {
-                    status: "pass",
-                    text: "Authentication is ready.",
-                },
                 title: "Authentication setup",
             },
             PLAIN,
@@ -232,9 +244,6 @@ describe("formatReport", () => {
             "  + Agent               Running",
             "  + Keys                One key loaded",
             "",
-            "Summary ----",
-            "  + Authentication is ready.",
-            "",
             "Next steps ----",
             "  1. `mise run doctor`",
             "",
@@ -257,10 +266,6 @@ describe("formatReport", () => {
                     },
                 ],
                 sections: DOCTOR_SECTIONS,
-                summary: {
-                    status: "fail",
-                    text: "Doctor found one failure and one warning.",
-                },
                 title: "Doctor",
             },
             PLAIN,
@@ -277,9 +282,6 @@ describe("formatReport", () => {
             "  + 1Password           Signed in",
             "  x GitHub              Not signed in",
             "                        Git over HTTPS cannot authenticate.",
-            "",
-            "Summary ----",
-            "  x Doctor found one failure and one warning.",
             "",
             "Next steps ----",
             "  1. `mise run setup-authentication`",
@@ -362,35 +364,123 @@ describe("formatReport", () => {
     it("uses Unicode glyphs and ANSI styles in rich mode", () => {
         const output = formatReport(
             {
-                summary: {
-                    status: "pass",
-                    text: "All checks passed.",
-                },
+                sections: [
+                    {
+                        rows: [
+                            {
+                                label: "OS",
+                                status: "pass",
+                                value: "Ubuntu 24.04",
+                            },
+                        ],
+                        title: "System",
+                    },
+                ],
                 title: "Doctor",
             },
             RICH,
         );
 
-        expect(output).toContain("\u001B[1mDoctor\u001B[0m");
-        expect(output).toContain("\u001B[1mSummary\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;36mDoctor\u001B[0m");
+        expect(output).toContain("\u001B[1;36mSystem\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[32m✓\u001B[0m");
-        expect(output).toContain("\u001B[1mAll checks passed.\u001B[0m");
+        expect(output).toContain("\u001B[36mOS");
+    });
+
+    it("styles rows, values, and details in rich mode", () => {
+        const output = formatReport(
+            {
+                sections: DOCTOR_SECTIONS,
+                title: "Doctor",
+            },
+            RICH,
+        );
+
+        expect(output).toContain("\u001B[1;36mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[36mOS");
+        expect(output).toContain("\u001B[33m*\u001B[0m");
+        expect(output).toContain("\u001B[33mThree packages are available\u001B[0m");
+        expect(output).toContain("\u001B[31m×\u001B[0m");
+        expect(output).toContain("\u001B[31mNot signed in\u001B[0m");
+        expect(output).toContain("\u001B[2mGit over HTTPS cannot authenticate.\u001B[0m");
+    });
+
+    it("highlights inline code in rich mode", () => {
+        const output = formatReport(
+            {
+                sections: AUTH_SECTIONS,
+                title: "Authentication setup",
+            },
+            RICH,
+        );
+
+        expect(output).toContain("Created \u001B[36m`atelier-personal`\u001B[0m in \u001B[36m`Personal`\u001B[0m");
+        expect(output).toContain("\u001B[2mAdd the public key to target hosts.\u001B[0m");
+    });
+
+    it("styles list markers, commands, and code blocks in rich mode", () => {
+        const output = formatReport(
+            {
+                nextSteps: [
+                    {
+                        command: "mise run doctor",
+                        kind: "command",
+                    },
+                    {
+                        kind: "text",
+                        text: "Edit `~/.dotfiles`.",
+                    },
+                    {
+                        kind: "code",
+                        lines: ["mise run setup-authentication"],
+                    },
+                ],
+                title: "Bootstrap",
+            },
+            RICH,
+        );
+
+        expect(output).toContain("\u001B[1;36mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[36m1.\u001B[0m \u001B[36m`mise run doctor`\u001B[0m");
+        expect(output).toContain("\u001B[36m2.\u001B[0m Edit \u001B[36m`~/.dotfiles`\u001B[0m.");
+        expect(output).toContain("\u001B[36m3.\u001B[0m \u001B[2m```\u001B[0m");
+        expect(output).toContain("\u001B[36mmise run setup-authentication\u001B[0m");
+    });
+
+    it("keeps bold and dim while removing color", () => {
+        const output = formatReport(
+            {
+                sections: [
+                    {
+                        rows: [
+                            {
+                                details: ["Details."],
+                                label: "OS",
+                                status: "pass",
+                                value: "Ubuntu 24.04",
+                            },
+                        ],
+                        title: "System",
+                    },
+                ],
+                title: "Doctor",
+            },
+            ANSI_ONLY,
+        );
+
+        expect(output).toContain("\u001B[1mDoctor\u001B[0m");
+        expect(output).toContain("\u001B[1mSystem\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("  ✓ ");
+        expect(output).toContain("\u001B[2mDetails.\u001B[0m");
+        expect(output).not.toContain("\u001B[31m");
+        expect(output).not.toContain("\u001B[32m");
+        expect(output).not.toContain("\u001B[33m");
+        expect(output).not.toContain("\u001B[36m");
     });
 
     it("formats clean doctor output", () => {
-        const output = formatReport(
-            {
-                summary: {
-                    status: "pass",
-                    text: "All 15 checks passed.",
-                },
-                title: "Doctor",
-            },
-            PLAIN,
-        );
-
-        const expected = ["Doctor", "", "Summary ----", "  + All 15 checks passed.", ""].join("\n");
-        expect(output).toBe(expected);
+        const output = formatReport({ title: "Doctor" }, PLAIN);
+        expect(output).toBe("Doctor\n");
     });
 });
 
@@ -426,12 +516,27 @@ describe("formatErrorReport", () => {
     it("uses Unicode and color in rich mode", () => {
         const output = formatErrorReport(
             {
-                message: "Unknown profile.",
+                detail: "Choose `desktop` or `server`.",
+                message: "Unknown profile: `laptop`",
+                nextSteps: [
+                    {
+                        command: "./bootstrap.sh desktop",
+                        kind: "command",
+                    },
+                ],
             },
             RICH,
         );
 
-        expect(output).toContain("\u001B[1mError\u001B[0m");
+        expect(output).toContain("\u001B[1;31mError\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[31m×\u001B[0m");
+        expect(output).toContain("\u001B[1;31mUnknown profile: \u001B[0m\u001B[36m`laptop`\u001B[0m");
+
+        expect(output).toContain(
+            "\u001B[2mChoose \u001B[0m\u001B[36m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[36m`server`\u001B[0m\u001B[2m.\u001B[0m",
+        );
+
+        expect(output).toContain("\u001B[1;36mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[36m1.\u001B[0m \u001B[36m`./bootstrap.sh desktop`\u001B[0m");
     });
 });

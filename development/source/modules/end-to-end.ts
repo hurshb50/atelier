@@ -4,10 +4,14 @@ const ADDRESS_PATTERN = /ipv4\s+(\d{1,3}(?:\.\d{1,3}){3})\//u;
 
 const DESKTOP_INSTRUCTIONS = [
     "Sign in to 1Password.",
+    "Enable system authentication in Settings -> Security.",
     "In 1Password, enable command-line interface integration and SSH agent.",
 ];
 
 const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `eval $(op account add --signin)`, then `op vault list`."];
+
+const DESKTOP_AUTHENTICATION_CHECK =
+    "Run and confirm authentication: `cd ~/.dotfiles && mise run setup-authentication` creates `atelier-personal` and lists agent keys; `gh auth status` passes.";
 
 const DESKTOP_CHECKLIST = [
     "GNOME settings persisted after reboot: dark theme, accent color, dock, and keyboard options.",
@@ -17,7 +21,6 @@ const DESKTOP_CHECKLIST = [
     "Brave launches with expected policies and extensions.",
     "Shell opens with expected prompt, completion, and aliases.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows desktop.",
-    "Authentication works: `cd ~/.dotfiles && mise run setup-authentication` creates `atelier-personal` and lists agent keys; `gh auth status` passes.",
 ];
 
 const SERVER_CHECKLIST = [
@@ -26,16 +29,14 @@ const SERVER_CHECKLIST = [
     "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
 ];
 
-const DESKTOP_SECURE_SHELL_ITEM =
-    "After `mise run setup-authentication`, Secure Shell works through 1Password: `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -L >> ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.";
-
 const SERVER_SECURE_SHELL_ITEM =
     'Secure Shell works with local keys: `mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.';
 
-const DOCTOR_CHECK = "Doctor passes: `cd ~/.dotfiles && mise run doctor` reports 0 fail.";
+const DOCTOR_CHECK =
+    "Doctor passes: `cd ~/.dotfiles && mise run doctor` reports no failures and one expected Docker group warning before reboot.";
 
 const REBOOT_CHECK =
-    "Reboot works: reboot the virtual machine, then confirm `cd ~/.dotfiles && mise run doctor` reports 0 fail.";
+    "Reboot works: reboot the virtual machine, then confirm `cd ~/.dotfiles && mise run doctor` reports all checks passed.";
 
 /**
  * Builds a libvirt domain configuration for a disposable overlay.
@@ -106,11 +107,13 @@ function buildDesktopDomainConfiguration(options: DesktopDomainOptions): string 
  */
 function checklistFor(profile: string): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
-    const base = isDesktop ? DESKTOP_CHECKLIST : SERVER_CHECKLIST;
-    const secureShellItem = isDesktop ? DESKTOP_SECURE_SHELL_ITEM : SERVER_SECURE_SHELL_ITEM;
     const rerunItem = `Bootstrap rerun is idempotent: \`bash /tmp/atelier-bootstrap.sh ${profile}\` reports converged state.`;
 
-    return [DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...base, secureShellItem];
+    if (isDesktop) {
+        return [DESKTOP_AUTHENTICATION_CHECK, DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...DESKTOP_CHECKLIST];
+    }
+
+    return [DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...SERVER_CHECKLIST, SERVER_SECURE_SHELL_ITEM];
 }
 
 /**
@@ -146,7 +149,7 @@ function escapeXml(value: string): string {
 function instructionsFor(profile: string, bootstrapCommand: string): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
     const instructions = isDesktop ? DESKTOP_INSTRUCTIONS : SERVER_INSTRUCTIONS;
-    const bootstrapInstruction = `Run bootstrap in the virtual machine:\n  ${bootstrapCommand}`;
+    const bootstrapInstruction = `Run bootstrap in the virtual machine: \`${bootstrapCommand}\`.`;
 
     return [bootstrapInstruction, ...instructions];
 }

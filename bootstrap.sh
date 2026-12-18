@@ -60,6 +60,18 @@ function ui_style() {
     fi
 }
 
+function ui_tone() {
+    local fd="$1"
+    local color="$2"
+    local text="$3"
+
+    if ui_color_enabled "$fd"; then
+        ui_style "$fd" "$color" "$text"
+    else
+        printf '%s' "$text"
+    fi
+}
+
 function ui_glyph() {
     local fd="$1"
     local name="$2"
@@ -113,48 +125,78 @@ function ui_glyph() {
     printf '%s' "$glyph"
 }
 
+function ui_list_item() {
+    local fd="$1"
+    local index="$2"
+    local text="$3"
+    local marker
+
+    marker="$(ui_tone "$fd" 36 "${index}.")"
+    printf '  %s %s\n' "$marker" "$text" >&"$fd"
+}
+
+function ui_code_block() {
+    local fd="$1"
+    local index="$2"
+    shift 2
+    local fence
+    local line
+
+    fence="$(ui_style "$fd" 2 '```')"
+    printf '  %s %s\n' "$(ui_tone "$fd" 36 "${index}.")" "$fence" >&"$fd"
+
+    for line in "$@"; do
+        printf '     %s\n' "$(ui_tone "$fd" 36 "$line")" >&"$fd"
+    done
+
+    printf '     %s\n' "$fence" >&"$fd"
+}
+
 function ui_title() {
     local text="$1"
 
-    ui_style 1 1 "$text"
+    if ui_color_enabled 1; then
+        ui_style 1 "1;36" "$text"
+    else
+        ui_style 1 1 "$text"
+    fi
     printf '\n'
 }
 
 function ui_section() {
     local fd="$1"
     local title="$2"
+    local tone="${3:-36}"
     local heading
     local rule
 
-    heading="$(ui_style "$fd" 1 "$title")"
+    if ui_color_enabled "$fd"; then
+        heading="$(ui_style "$fd" "1;${tone}" "$title")"
+    else
+        heading="$(ui_style "$fd" 1 "$title")"
+    fi
     rule="$(ui_glyph "$fd" rule)"
 
     printf '%s %s\n' "$heading" "$rule" >&"$fd"
 }
 
-function ui_summary() {
-    local status="$1"
-    local text="$2"
-    local glyph
-    local styled
-
-    glyph="$(ui_glyph 1 "$status")"
-    styled="$(ui_style 1 1 "$text")"
-
-    printf '  %s %s\n' "$glyph" "$styled"
-}
-
 function print_error() {
     local profile="$1"
     local glyph
+    local message
 
     glyph="$(ui_glyph 2 fail)"
-    ui_section 2 "Error"
-    printf '  %s %s\n' "$glyph" "Unknown profile: \`${profile}\`" >&2
-    printf '    %s\n' "Choose \`desktop\` or \`server\`." >&2
+    if ui_color_enabled 2; then
+        message="$(ui_style 2 "1;31" "Unknown profile: \`${profile}\`")"
+    else
+        message="$(ui_style 2 1 "Unknown profile: \`${profile}\`")"
+    fi
+    ui_section 2 "Error" 31
+    printf '  %s %s\n' "$glyph" "$message" >&2
+    printf '    %s\n' "$(ui_style 2 2 "Choose \`desktop\` or \`server\`.")" >&2
     printf '\n' >&2
     ui_section 2 "Next steps"
-    printf '  1. %s\n' "\`./bootstrap.sh desktop\`" >&2
+    ui_list_item 2 1 "$(ui_tone 2 36 "\`./bootstrap.sh desktop\`")"
     exit 1
 }
 
@@ -178,19 +220,6 @@ function install_mise() {
     export PATH="${HOME}/.local/bin:${PATH}"
 }
 
-function print_summary() {
-    local profile="$1"
-
-    printf '\n'
-    ui_section 1 "Summary"
-
-    if [[ "$profile" == "desktop" ]]; then
-        ui_summary pass "Desktop setup is complete."
-    else
-        ui_summary pass "Server setup is complete."
-    fi
-}
-
 function print_next_steps() {
     local profile="$1"
 
@@ -198,31 +227,25 @@ function print_next_steps() {
     ui_section 1 "Next steps"
 
     if [[ "$profile" == "desktop" ]]; then
-        cat <<'EOF'
-  1. Sign in to 1Password.
-  2. Enable CLI integration and the SSH agent.
-  3. ```
-     export PATH="$HOME/.local/bin:$PATH"
-     cd ~/.dotfiles
-     mise run setup-authentication
-     mise run doctor
-     ```
-  4. Reboot the machine.
-EOF
+        ui_list_item 1 1 "Sign in to 1Password."
+        ui_list_item 1 2 "Enable system authentication in Settings -> Security."
+        ui_list_item 1 3 "Enable CLI integration and the SSH agent."
+        ui_code_block 1 4 \
+            'export PATH="$HOME/.local/bin:$PATH"' \
+            'cd ~/.dotfiles' \
+            'mise run setup-authentication' \
+            'mise run doctor'
+        ui_list_item 1 5 "Reboot the machine."
     else
-        cat <<'EOF'
-  1. ```
-     eval $(op account add --signin)
-     op vault list
-     ```
-  2. ```
-     export PATH="$HOME/.local/bin:$PATH"
-     cd ~/.dotfiles
-     mise run setup-authentication
-     mise run doctor
-     ```
-  3. Reboot the machine.
-EOF
+        ui_code_block 1 1 \
+            'eval $(op account add --signin)' \
+            'op vault list'
+        ui_code_block 1 2 \
+            'export PATH="$HOME/.local/bin:$PATH"' \
+            'cd ~/.dotfiles' \
+            'mise run setup-authentication' \
+            'mise run doctor'
+        ui_list_item 1 3 "Reboot the machine."
     fi
 }
 
@@ -250,7 +273,6 @@ function main() {
         --save-env \
         --yes
 
-    print_summary "$profile"
     print_next_steps "$profile"
 }
 

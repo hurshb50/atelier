@@ -15,13 +15,11 @@ import {
     type Row,
     type Section,
     type Status,
-    type Summary,
     writeErrorReport,
     writeReport,
     writeUsage,
 } from "../modules/terminal.ts";
 
-const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const DESKTOP_PROFILES = new Set<string>(["desktop"]);
 const EXIT_FAILURE = 1;
 const PREFIX_BYTES = 64;
@@ -129,51 +127,6 @@ function buildNextSteps(checks: Array<DoctorCheck>, counts: StatusCounts): Array
     });
 
     return steps;
-}
-
-/**
- * Builds the doctor summary.
- *
- * @param counts - Status counts.
- *
- * @returns Summary object.
- *
- * @example
- * const summary = buildSummary({ fail: 0, pass: 15, warn: 0 });
- */
-function buildSummary(counts: StatusCounts): Summary {
-    const total = counts.pass + counts.warn + counts.fail;
-    const failureText = countPhrase(counts.fail, "failure");
-    const warningText = countPhrase(counts.warn, "warning");
-    const failures = counts.fail > 0;
-    const warnings = counts.warn > 0;
-    const both = failures && warnings;
-
-    if (both) {
-        return {
-            status: "fail",
-            text: `Doctor found ${failureText} and ${warningText}.`,
-        };
-    }
-
-    if (failures) {
-        return {
-            status: "fail",
-            text: `Doctor found ${failureText}.`,
-        };
-    }
-
-    if (warnings) {
-        return {
-            status: "warn",
-            text: `Doctor found ${warningText}.`,
-        };
-    }
-
-    return {
-        status: "pass",
-        text: `All ${total} checks passed.`,
-    };
 }
 
 /**
@@ -503,25 +456,6 @@ function convertMiseResults(section: string, results: Array<MiseCheckResult>): A
 }
 
 /**
- * Formats a counted noun phrase.
- *
- * @param count - Numeric count.
- * @param singular - Singular noun.
- *
- * @returns Counted phrase.
- *
- * @example
- * const phrase = countPhrase(2, "warning");
- */
-function countPhrase(count: number, singular: string): string {
-    const word = numberWord(count);
-    const single = count === 1;
-    const plural = single ? singular : `${singular}s`;
-
-    return `${word} ${plural}`;
-}
-
-/**
  * Counts results by status.
  *
  * @param checks - Doctor checks.
@@ -764,22 +698,6 @@ async function main(): Promise<void> {
 }
 
 /**
- * Converts counts to words.
- *
- * @param count - Numeric count.
- *
- * @returns Number word or digits.
- *
- * @example
- * const word = numberWord(2);
- */
-function numberWord(count: number): string {
-    const word = COUNT_WORDS[count];
-
-    return word ?? String(count);
-}
-
-/**
  * Reads doctor options.
  *
  * @param commandArguments - Command-line arguments.
@@ -857,12 +775,10 @@ function readProfile(commandArguments: Array<string>): string {
 function report(checks: Array<DoctorCheck>, verbose: boolean): void {
     const counts = countStatuses(checks);
     const sections = groupChecks(checks, verbose);
-    const summary = buildSummary(counts);
     const nextSteps = buildNextSteps(checks, counts);
 
     const output: Report = {
         sections,
-        summary,
         title: "Doctor",
     };
 

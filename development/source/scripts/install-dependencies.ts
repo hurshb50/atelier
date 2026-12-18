@@ -9,9 +9,10 @@ import { readCommandArguments, wantsHelp } from "../../../provisioning/source/mo
 import { runCommand, runOrExit } from "../../../provisioning/source/modules/command.ts";
 import { pathExists } from "../../../provisioning/source/modules/files.ts";
 import {
-    writeError,
-    writeHeading,
+    type ErrorReport,
+    writeErrorReport,
     writeInfo,
+    writeSectionHeading,
     writeSuccess,
     writeUsage,
     writeWarning,
@@ -579,6 +580,19 @@ function errorMessage(error: unknown): string {
 }
 
 /**
+ * Writes an error report and exits.
+ *
+ * @param report - Error report content.
+ *
+ * @example
+ * exitWithError({ message: "Setup failed." });
+ */
+function exitWithError(report: ErrorReport): never {
+    writeErrorReport(report);
+    process.exit(EXIT_FAILURE);
+}
+
+/**
  * Lists packages that are not installed.
  *
  * @param packages - Package names to inspect.
@@ -703,8 +717,7 @@ async function main(): Promise<void> {
         await runSetup();
     } catch (error) {
         const message = errorMessage(error);
-        writeError(message);
-        process.exit(EXIT_FAILURE);
+        exitWithError({ message });
     }
 }
 
@@ -871,28 +884,40 @@ async function runSetup(): Promise<void> {
 
     if (hasUnexpected) {
         const names = unexpected.join(", ");
-        writeError(`Unexpected arguments: ${names}`);
-        writeError("Run install-dependencies --help for usage.");
-        process.exit(EXIT_FAILURE);
+
+        exitWithError({
+            detail: "Only `--force` is supported.",
+            message: `Unexpected arguments: \`${names}\``,
+            nextSteps: [
+                {
+                    command: "install-dependencies --help",
+                    kind: "command",
+                },
+            ],
+        });
     }
 
     const force = commandArguments.includes("--force");
     process.chdir(DEVELOPMENT_DIRECTORY);
-    writeHeading("Installing development dependencies");
+    writeSectionHeading("Installing development dependencies");
     await installDevelopmentDependencies();
     writeSuccess("Development dependencies installed.");
-    writeHeading("Installing host packages");
+    writeInfo("");
+    writeSectionHeading("Installing host packages");
     await installHostPackages();
     await ensureMultipass();
     writeSuccess("Host packages ready.");
-    writeHeading("Preparing test SSH key");
+    writeInfo("");
+    writeSectionHeading("Preparing test SSH key");
     const publicKey = await ensureSshKey();
     writeSuccess("Test SSH key ready.");
-    writeHeading("Configuring libvirt");
+    writeInfo("");
+    writeSectionHeading("Configuring libvirt");
     await ensureLibvirtGroup();
     await ensureLibvirtNetwork();
     writeSuccess("Libvirt ready.");
-    writeHeading("Preparing desktop base virtual machine");
+    writeInfo("");
+    writeSectionHeading("Preparing desktop base virtual machine");
     await ensureBaseVirtualMachine(publicKey, force);
     writeSuccess("Developer setup complete.");
 }
