@@ -26,6 +26,10 @@ describe("end-to-end helpers", () => {
         const items = checklistFor("desktop");
         const combined = items.join("\n");
         expect(items).toContain("Fonts render correctly: Comic Code and Nerd Font symbols.");
+        expect(combined).toContain("Doctor passes");
+        expect(combined).toContain("Bootstrap rerun is idempotent");
+        expect(combined).toContain("bash /tmp/atelier-bootstrap.sh desktop");
+        expect(combined).toContain("Reboot works");
         expect(combined).toContain("GNOME settings");
         expect(combined).toContain("Wallpaper");
         expect(combined).toContain("Zed");
@@ -42,6 +46,10 @@ describe("end-to-end helpers", () => {
     it("builds server checklist items", () => {
         const items = checklistFor("server");
         const combined = items.join("\n");
+        expect(combined).toContain("Doctor passes");
+        expect(combined).toContain("Bootstrap rerun is idempotent");
+        expect(combined).toContain("bash /tmp/atelier-bootstrap.sh server");
+        expect(combined).toContain("Reboot works");
         expect(combined).toContain("Shell");
         expect(combined).toContain("GitHub");
         expect(combined).toContain("Profile is saved");
@@ -55,16 +63,6 @@ describe("end-to-end helpers", () => {
     });
 
     it("builds manual setup instructions", () => {
-        const desktop = instructionsFor("desktop").join("\n");
-        const server = instructionsFor("server").join("\n");
-        expect(desktop).toContain("Sign in to the 1Password app");
-        expect(desktop).toContain("system authentication");
-        expect(desktop).toContain("SSH agent");
-        expect(server).toContain("op account add --signin");
-        expect(server).toContain("op vault list");
-    });
-
-    it("prepends manual bootstrap instructions when requested", () => {
         const desktopCommand = "bash /tmp/atelier-bootstrap.sh desktop";
         const serverCommand = "bash /tmp/atelier-bootstrap.sh server";
         const desktop = instructionsFor("desktop", desktopCommand);
@@ -72,14 +70,18 @@ describe("end-to-end helpers", () => {
         const desktopText = desktop.join("\n");
         const serverText = server.join("\n");
         const desktopBootstrapIndex = desktopText.indexOf(desktopCommand);
-        const desktopPasswordIndex = desktopText.indexOf("Sign in to the 1Password app");
+        const desktopSignInIndex = desktopText.indexOf("Sign in to 1Password");
         const serverBootstrapIndex = serverText.indexOf(serverCommand);
         const serverSignInIndex = serverText.indexOf("op account add --signin");
         expect(desktop[0]).toContain("Run bootstrap in the virtual machine");
-        expect(desktopText).toContain(desktopCommand);
-        expect(desktopBootstrapIndex).toBeLessThan(desktopPasswordIndex);
+        expect(desktopText).toContain("command-line interface integration");
+        expect(desktopText).toContain("SSH agent");
+        expect(desktopText).not.toContain("system authentication");
+        expect(desktopText).not.toContain("system tray");
+        expect(desktopBootstrapIndex).toBeLessThan(desktopSignInIndex);
         expect(server[0]).toContain("Run bootstrap in the virtual machine");
-        expect(serverText).toContain(serverCommand);
+        expect(serverText).toContain("op account add --signin");
+        expect(serverText).toContain("op vault list");
         expect(serverBootstrapIndex).toBeLessThan(serverSignInIndex);
     });
 

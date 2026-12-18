@@ -3,10 +3,8 @@ const DESKTOP_PROFILES = new Set(["desktop"]);
 const ADDRESS_PATTERN = /ipv4\s+(\d{1,3}(?:\.\d{1,3}){3})\//u;
 
 const DESKTOP_INSTRUCTIONS = [
-    "Sign in to the 1Password app.",
-    "Enable system authentication in Settings -> Security.",
-    "In Settings -> Developer, enable command-line interface integration and SSH agent.",
-    "Keep 1Password in the system tray.",
+    "Sign in to 1Password.",
+    "In 1Password, enable command-line interface integration and SSH agent.",
 ];
 
 const SERVER_INSTRUCTIONS = ["Sign in to 1Password CLI: `eval $(op account add --signin)`, then `op vault list`."];
@@ -33,6 +31,11 @@ const DESKTOP_SECURE_SHELL_ITEM =
 
 const SERVER_SECURE_SHELL_ITEM =
     'Secure Shell works with local keys: `mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && ssh -o StrictHostKeyChecking=no localhost echo ok`.';
+
+const DOCTOR_CHECK = "Doctor passes: `cd ~/.dotfiles && mise run doctor` reports 0 fail.";
+
+const REBOOT_CHECK =
+    "Reboot works: reboot the virtual machine, then confirm `cd ~/.dotfiles && mise run doctor` reports 0 fail.";
 
 /**
  * Builds a libvirt domain configuration for a disposable overlay.
@@ -105,8 +108,9 @@ function checklistFor(profile: string): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
     const base = isDesktop ? DESKTOP_CHECKLIST : SERVER_CHECKLIST;
     const secureShellItem = isDesktop ? DESKTOP_SECURE_SHELL_ITEM : SERVER_SECURE_SHELL_ITEM;
+    const rerunItem = `Bootstrap rerun is idempotent: \`bash /tmp/atelier-bootstrap.sh ${profile}\` reports converged state.`;
 
-    return [...base, secureShellItem];
+    return [DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...base, secureShellItem];
 }
 
 /**
@@ -132,25 +136,19 @@ function escapeXml(value: string): string {
  * Lists manual setup instructions for a profile.
  *
  * @param profile - Active profile.
- * @param bootstrapCommand - Bootstrap command shown for manual setup, or null.
+ * @param bootstrapCommand - Bootstrap command shown for manual setup.
  *
  * @returns Profile-specific setup instructions.
  *
  * @example
  * const instructions = instructionsFor("desktop", "bash /tmp/atelier-bootstrap.sh desktop");
  */
-function instructionsFor(profile: string, bootstrapCommand: null | string = null): Array<string> {
+function instructionsFor(profile: string, bootstrapCommand: string): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
     const instructions = isDesktop ? DESKTOP_INSTRUCTIONS : SERVER_INSTRUCTIONS;
-    const hasBootstrap = bootstrapCommand !== null;
+    const bootstrapInstruction = `Run bootstrap in the virtual machine:\n  ${bootstrapCommand}`;
 
-    if (hasBootstrap) {
-        const bootstrapInstruction = `Run bootstrap in the virtual machine:\n  ${bootstrapCommand}`;
-
-        return [bootstrapInstruction, ...instructions];
-    }
-
-    return instructions;
+    return [bootstrapInstruction, ...instructions];
 }
 
 /**

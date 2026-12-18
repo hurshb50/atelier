@@ -70,17 +70,11 @@ cd development
 mise run test-end-to-end -- <profile>
 ```
 
-To run bootstrap manually, add `--no-bootstrap`:
-
-```bash
-mise run test-end-to-end -- <profile> --no-bootstrap
-```
-
 The working tree must be clean, and the current branch must match `origin`.
 Desktop profiles use libvirt and `virt-viewer`; server profiles use Multipass.
-The script runs `bootstrap.sh`, doctor, an idempotent rerun, and a reboot automatically.
-With `--no-bootstrap`, it prints manual setup instructions starting with the bootstrap command.
-It then presents a profile-specific checklist and deletes the overlay and virtual machine afterward.
+The script prints manual setup instructions starting with the bootstrap command.
+It then presents a profile-specific checklist covering doctor, bootstrap rerun, reboot, and visual checks.
+It deletes the overlay and virtual machine afterward.
 Answer `y` for pass, `n` for fail, or `s` to skip.
 
 ### Local setup
