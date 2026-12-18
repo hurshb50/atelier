@@ -64,6 +64,25 @@ describe("end-to-end helpers", () => {
         expect(server).toContain("op vault list");
     });
 
+    it("prepends manual bootstrap instructions when requested", () => {
+        const desktopCommand = "bash /tmp/atelier-bootstrap.sh desktop";
+        const serverCommand = "bash /tmp/atelier-bootstrap.sh server";
+        const desktop = instructionsFor("desktop", desktopCommand);
+        const server = instructionsFor("server", serverCommand);
+        const desktopText = desktop.join("\n");
+        const serverText = server.join("\n");
+        const desktopBootstrapIndex = desktopText.indexOf(desktopCommand);
+        const desktopPasswordIndex = desktopText.indexOf("Sign in to the 1Password app");
+        const serverBootstrapIndex = serverText.indexOf(serverCommand);
+        const serverSignInIndex = serverText.indexOf("op account add --signin");
+        expect(desktop[0]).toContain("Run bootstrap in the virtual machine");
+        expect(desktopText).toContain(desktopCommand);
+        expect(desktopBootstrapIndex).toBeLessThan(desktopPasswordIndex);
+        expect(server[0]).toContain("Run bootstrap in the virtual machine");
+        expect(serverText).toContain(serverCommand);
+        expect(serverBootstrapIndex).toBeLessThan(serverSignInIndex);
+    });
+
     it("parses a libvirt IPv4 address", () => {
         const address = [192, 168, 122, 42].join(".");
         const output = ` vnet0      52:54:00:11:22:33    ipv4         ${address}/24`;
