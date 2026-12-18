@@ -155,7 +155,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_LIGHT_RED);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_YELLOW);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -239,7 +239,7 @@ function formatListItem(item: ListItem, indent: string, capabilities: Capabiliti
  * const line = formatProgress("Launching server...", capabilities);
  */
 function formatProgress(message: string, capabilities: Capabilities): string {
-    const codes = colorCodes([], ANSI_YELLOW, capabilities);
+    const codes = colorCodes([], ANSI_LIGHT_RED, capabilities);
     const glyph = glyphFor("bullet", capabilities);
     const marker = applyStyle(glyph, codes, capabilities);
     const styled = styleText(message, [], capabilities);
@@ -306,7 +306,7 @@ function formatReport(report: Report, capabilities: Capabilities): string {
             capabilities,
         );
 
-        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_LIGHT_RED);
+        const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_YELLOW);
         const listText = listLines.join("\n");
         blocks.push(`${nextHeading}\n${listText}`);
     }
@@ -363,7 +363,7 @@ function formatRow(row: Row, capabilities: Capabilities): Array<string> {
  * const text = formatSection({ title: "System" }, capabilities);
  */
 function formatSection(section: Section, capabilities: Capabilities): string {
-    const lines = [formatSectionHeading(section.title, capabilities, ANSI_LIGHT_RED)];
+    const lines = [formatSectionHeading(section.title, capabilities, ANSI_YELLOW)];
     const rows = section.rows ?? [];
 
     for (const row of rows) {
@@ -391,7 +391,7 @@ function formatSection(section: Section, capabilities: Capabilities): string {
  * @returns Formatted heading line.
  *
  * @example
- * const text = formatSectionHeading("System", capabilities, ANSI_LIGHT_RED);
+ * const text = formatSectionHeading("System", capabilities, ANSI_YELLOW);
  */
 function formatSectionHeading(title: string, capabilities: Capabilities, tone: number): string {
     const headingCodes = colorCodes([ANSI_BOLD], tone, capabilities);
@@ -414,7 +414,7 @@ function formatSectionHeading(title: string, capabilities: Capabilities, tone: n
  * const text = formatTitle("Doctor", capabilities);
  */
 function formatTitle(title: string, capabilities: Capabilities): string {
-    const codes = colorCodes([ANSI_BOLD], ANSI_LIGHT_RED, capabilities);
+    const codes = colorCodes([ANSI_BOLD], ANSI_YELLOW, capabilities);
 
     return applyStyle(title, codes, capabilities);
 }
@@ -472,7 +472,7 @@ function isUtf8Locale(environment: Record<string, string | undefined>): boolean 
  * const marker = listIndicator(true, 0, capabilities);
  */
 function listIndicator(ordered: boolean, index: number, capabilities: Capabilities): string {
-    const codes = colorCodes([], ANSI_YELLOW, capabilities);
+    const codes = colorCodes([], ANSI_LIGHT_RED, capabilities);
 
     if (ordered) {
         const marker = `${index + 1}.`;
@@ -636,7 +636,7 @@ function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): vo
  */
 function writeSectionHeading(title: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
-    const text = formatSectionHeading(title, capabilities, ANSI_LIGHT_RED);
+    const text = formatSectionHeading(title, capabilities, ANSI_YELLOW);
     writeStdout(text);
 }
 

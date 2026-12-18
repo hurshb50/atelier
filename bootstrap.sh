@@ -77,7 +77,7 @@ function ui_marker() {
     local text="$2"
 
     if ui_color_enabled "$fd"; then
-        ui_style "$fd" 33 "$text"
+        ui_style "$fd" 91 "$text"
     else
         printf '%s' "$text"
     fi
@@ -167,7 +167,7 @@ function ui_title() {
     local text="$1"
 
     if ui_color_enabled 1; then
-        ui_style 1 "1;91" "$text"
+        ui_style 1 "1;33" "$text"
     else
         ui_style 1 1 "$text"
     fi
@@ -177,7 +177,7 @@ function ui_title() {
 function ui_section() {
     local fd="$1"
     local title="$2"
-    local tone="${3:-91}"
+    local tone="${3:-33}"
     local heading
     local rule
 
