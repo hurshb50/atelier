@@ -42,7 +42,7 @@ Plain output uses `+`, `x`, and `*`.
 
 - Bold green: document titles and section headings.
 - Bold default: row labels.
-- Yellow: list markers, prompt numbers, progress bullets, and warnings.
+- Yellow: list markers, prompt numbers, prompt input markers, progress bullets, and warnings.
 - Blue: commands, code blocks, and inline code.
 - Dim: section rules and row details.
 - Green: pass glyphs and success lines.
@@ -101,9 +101,10 @@ Next steps ────
 - Progress lines use sentence case; ongoing steps end with `...`.
 - Separate progress blocks from reports with a blank line.
 - Sections outside reports use the same heading style.
-- State accepted answers once above the prompts.
+- Show one answer legend above the prompts.
+- Legend entries show glyph, key, and meaning.
 - Interactive prompts use one numbered line per item.
-- Answer prompts sit indented below each item.
+- Answer input sits inline at the end of each item.
 - Invalid answers print one warning line.
 - Completion prints one success line or error report.
 
@@ -113,10 +114,9 @@ Next steps ────
 
 Manual checklist ────
 
-Answer y for pass, n for fail, or s to skip.
+  ✓ y = pass    × n = fail    • s = skip
 
-  1. Wallpaper appears in light and dark modes.
-     [y/n/s]:
+  1. Wallpaper appears in light and dark modes.  › y
 ```
 
 ## Errors
@@ -152,5 +152,5 @@ Next steps ────
 - Scripts build `Report` objects and call `writeReport`.
 - Errors use `writeErrorReport`.
 - Progress uses `writeProgress`.
-- Prompts use `formatPrompt` and `writeSectionHeading`.
+- Prompts use `formatLegend`, `formatPrompt`, `formatPromptMarker`, and `writeSectionHeading`.
 - Renderer tests pin layout and tones.

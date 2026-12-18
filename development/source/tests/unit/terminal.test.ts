@@ -3,9 +3,11 @@ import { describe, expect, it } from "bun:test";
 import {
     detectCapabilities,
     formatErrorReport,
+    formatLegend,
     formatProgress,
     formatPrompt,
     formatReport,
+    type LegendEntry,
     type Row,
     type Section,
 } from "../../../../provisioning/source/modules/terminal.ts";
@@ -202,6 +204,34 @@ describe("detectCapabilities", () => {
     });
 });
 
+describe("formatLegend", () => {
+    it("formats prompt legends", () => {
+        const entries: Array<LegendEntry> = [
+            {
+                key: "y",
+                label: "pass",
+                status: "pass",
+            },
+            {
+                key: "n",
+                label: "fail",
+                status: "fail",
+            },
+            {
+                key: "s",
+                label: "skip",
+            },
+        ];
+
+        const plain = formatLegend(entries, PLAIN);
+        const rich = formatLegend(entries, RICH);
+        expect(plain).toBe("  + y = pass    x n = fail    - s = skip");
+        expect(rich).toContain("\u001B[32m✓\u001B[0m \u001B[1my\u001B[0m = pass");
+        expect(rich).toContain("\u001B[31m×\u001B[0m \u001B[1mn\u001B[0m = fail");
+        expect(rich).toContain("\u001B[33m•\u001B[0m \u001B[1ms\u001B[0m = skip");
+    });
+});
+
 describe("formatProgress", () => {
     it("formats bullet progress lines", () => {
         const plain = formatProgress("Launching `server`...", PLAIN);
@@ -215,8 +245,8 @@ describe("formatPrompt", () => {
     it("formats numbered prompts", () => {
         const plain = formatPrompt(0, "Run `mise doctor`?", PLAIN);
         const rich = formatPrompt(1, "Run `mise doctor`?", RICH);
-        expect(plain).toBe("  1. Run `mise doctor`?");
-        expect(rich).toContain("\u001B[33m2.\u001B[0m Run \u001B[34m`mise doctor`\u001B[0m?");
+        expect(plain).toBe("  1. Run `mise doctor`?  > ");
+        expect(rich).toContain("\u001B[33m2.\u001B[0m Run \u001B[34m`mise doctor`\u001B[0m?  \u001B[33m›\u001B[0m ");
     });
 });
 

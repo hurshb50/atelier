@@ -13,7 +13,10 @@ import {
     type Capabilities,
     detectCapabilities,
     type ErrorReport,
+    formatLegend,
     formatPrompt,
+    formatPromptMarker,
+    type LegendEntry,
     type ListItem,
     type Report,
     type Row,
@@ -51,6 +54,24 @@ const BASE_IMAGE_PATH = "/var/lib/libvirt/images/atelier/ubuntu-26.04-desktop.qc
 const SSH_KEY_PATH = join(HOME_DIRECTORY, ".config/atelier/virtual-machines/test-key");
 const BRANCH_PATTERN = /^[A-Za-z0-9._/-]+$/u;
 const WHITESPACE_PATTERN = /\s+/u;
+
+const CHECKLIST_LEGEND: Array<LegendEntry> = [
+    {
+        key: "y",
+        label: "pass",
+        status: "pass",
+    },
+    {
+        key: "n",
+        label: "fail",
+        status: "fail",
+    },
+    {
+        key: "s",
+        label: "skip",
+    },
+];
+
 const STARTUP_ATTEMPTS = 90;
 const VIRTUAL_MACHINE_DELAY_MS = 2000;
 
@@ -816,7 +837,8 @@ async function presentChecklist(profile: string): Promise<boolean> {
     const capabilities = detectCapabilities(process.stdout, process.env);
     writeInfo("");
     writeSectionHeading("Manual checklist");
-    writeInfo("Answer y for pass, n for fail, or s to skip.");
+    const legend = formatLegend(CHECKLIST_LEGEND, capabilities);
+    writeInfo(legend);
     writeInfo("");
     const results = await readChecklistAnswers(reader, items, capabilities);
     reader.close();
@@ -842,14 +864,20 @@ async function presentChecklist(profile: string): Promise<boolean> {
  * Reads one checklist answer.
  *
  * @param reader - Checklist input reader.
+ * @param prompt - Prompt text.
+ * @param capabilities - Output capabilities.
  *
  * @returns Checklist answer.
  *
  * @example
- * const answer = await readChecklistAnswer(reader);
+ * const answer = await readChecklistAnswer(reader, "  1. Continue?  > ", capabilities);
  */
-async function readChecklistAnswer(reader: ChecklistReader): Promise<ChecklistAnswer> {
-    const answerText = await askQuestion(reader, "     [y/n/s]: ");
+async function readChecklistAnswer(
+    reader: ChecklistReader,
+    prompt: string,
+    capabilities: Capabilities,
+): Promise<ChecklistAnswer> {
+    const answerText = await askQuestion(reader, prompt);
     const trimmed = answerText.trim();
     const normalized = trimmed.toLowerCase();
     const isPass = normalized === "y";
@@ -871,8 +899,9 @@ async function readChecklistAnswer(reader: ChecklistReader): Promise<ChecklistAn
     }
 
     writeWarning("Answer y, n, or s.");
+    const continuation = `     ${formatPromptMarker(capabilities)}`;
 
-    return readChecklistAnswer(reader);
+    return readChecklistAnswer(reader, continuation, capabilities);
 }
 
 /**
@@ -902,8 +931,7 @@ async function readChecklistAnswers(
     }
 
     const prompt = formatPrompt(index, item, capabilities);
-    writeInfo(prompt);
-    const answer = await readChecklistAnswer(reader);
+    const answer = await readChecklistAnswer(reader, prompt, capabilities);
     const rest = await readChecklistAnswers(reader, remaining, capabilities, index + 1);
 
     return [answer, ...rest];

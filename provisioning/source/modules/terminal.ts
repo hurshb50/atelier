@@ -17,6 +17,7 @@ const GLYPHS = {
         bullet: "-",
         fail: "x",
         pass: "+",
+        prompt: ">",
         rule: "----",
         warn: "*",
     },
@@ -24,6 +25,7 @@ const GLYPHS = {
         bullet: "•",
         fail: "×",
         pass: "✓",
+        prompt: "›",
         rule: "────",
         warn: "*",
     },
@@ -163,6 +165,33 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
 }
 
 /**
+ * Formats a one-line legend of prompt options.
+ *
+ * @param entries - Legend entries.
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted legend line.
+ *
+ * @example
+ * const legend = formatLegend([{ key: "y", label: "pass" }], capabilities);
+ */
+function formatLegend(entries: Array<LegendEntry>, capabilities: Capabilities): string {
+    const parts: Array<string> = [];
+
+    for (const entry of entries) {
+        const status = entry.status;
+        const glyphName = status ?? "bullet";
+        const glyph = glyphFor(glyphName, capabilities);
+        const tone = status ?? "warn";
+        const colored = paintGlyph(glyph, tone, capabilities);
+        const key = applyStyle(entry.key, [ANSI_BOLD], capabilities);
+        parts.push(`${colored} ${key} = ${entry.label}`);
+    }
+
+    return `  ${parts.join("    ")}`;
+}
+
+/**
  * Formats a list of items.
  *
  * @param list - List definition.
@@ -261,8 +290,27 @@ function formatProgress(message: string, capabilities: Capabilities): string {
 function formatPrompt(index: number, text: string, capabilities: Capabilities): string {
     const marker = listIndicator(true, index, capabilities);
     const styled = styleText(text, [], capabilities);
+    const input = formatPromptMarker(capabilities);
 
-    return `  ${marker}${styled}`;
+    return `  ${marker}${styled}  ${input}`;
+}
+
+/**
+ * Formats the inline marker for prompt input.
+ *
+ * @param capabilities - Output capabilities.
+ *
+ * @returns Formatted prompt marker.
+ *
+ * @example
+ * const marker = formatPromptMarker(capabilities);
+ */
+function formatPromptMarker(capabilities: Capabilities): string {
+    const codes = colorCodes([], ANSI_YELLOW, capabilities);
+    const glyph = glyphFor("prompt", capabilities);
+    const marker = applyStyle(glyph, codes, capabilities);
+
+    return `${marker} `;
 }
 
 /**
@@ -713,6 +761,15 @@ interface ErrorReport {
     nextSteps?: Array<ListItem>;
 }
 
+interface LegendEntry {
+    /** Key accepted from the user. */
+    key: string;
+    /** Meaning shown for the key. */
+    label: string;
+    /** Optional status tone for the glyph. */
+    status?: Status;
+}
+
 interface List {
     /** List items. */
     items: Array<ListItem>;
@@ -761,7 +818,7 @@ interface TextListItem {
     text: string;
 }
 
-type GlyphName = "bullet" | "fail" | "pass" | "rule" | "warn";
+type GlyphName = "bullet" | "fail" | "pass" | "prompt" | "rule" | "warn";
 
 type ListItem = CodeListItem | CommandListItem | TextListItem;
 
@@ -770,8 +827,10 @@ type Status = "fail" | "pass" | "warn";
 export {
     detectCapabilities,
     formatErrorReport,
+    formatLegend,
     formatProgress,
     formatPrompt,
+    formatPromptMarker,
     formatReport,
     writeErrorReport,
     writeInfo,
@@ -782,4 +841,4 @@ export {
     writeUsage,
     writeWarning,
 };
-export type { Capabilities, ErrorReport, List, ListItem, Report, Row, Section, Status };
+export type { Capabilities, ErrorReport, LegendEntry, List, ListItem, Report, Row, Section, Status };
