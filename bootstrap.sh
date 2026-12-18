@@ -167,7 +167,7 @@ function ui_title() {
     local text="$1"
 
     if ui_color_enabled 1; then
-        ui_style 1 "1;33" "$text"
+        ui_style 1 "1;32" "$text"
     else
         ui_style 1 1 "$text"
     fi
@@ -177,7 +177,7 @@ function ui_title() {
 function ui_section() {
     local fd="$1"
     local title="$2"
-    local tone="${3:-33}"
+    local tone="${3:-32}"
     local heading
     local rule
 

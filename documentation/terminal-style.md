@@ -38,7 +38,7 @@ Plain output uses `+`, `x`, and `*`.
 
 ## Tones
 
-- Bold yellow: document titles and section headings.
+- Bold green: document titles and section headings.
 - Bold default: row labels.
 - Blue: list markers, prompt numbers, and progress bullets.
 - Light red: commands, code blocks, and inline code.

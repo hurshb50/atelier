@@ -391,8 +391,8 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;33mDoctor\u001B[0m");
-        expect(output).toContain("\u001B[1;33mSystem\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;32mDoctor\u001B[0m");
+        expect(output).toContain("\u001B[1;32mSystem\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[32m✓\u001B[0m");
         expect(output).toContain("\u001B[1mOS");
     });
@@ -406,7 +406,7 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;33mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;32mAuthentication\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[1mOS");
         expect(output).toContain("\u001B[33m*\u001B[0m");
         expect(output).toContain("\u001B[33mThree packages are available\u001B[0m");
@@ -450,7 +450,7 @@ describe("formatReport", () => {
             RICH,
         );
 
-        expect(output).toContain("\u001B[1;33mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;32mNext steps\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[34m1.\u001B[0m \u001B[91m`mise run doctor`\u001B[0m");
         expect(output).toContain("\u001B[34m2.\u001B[0m Edit \u001B[91m`~/.dotfiles`\u001B[0m.");
         expect(output).toContain("\u001B[34m3.\u001B[0m \u001B[2m```\u001B[0m");
@@ -572,7 +572,7 @@ describe("formatErrorReport", () => {
             "\u001B[2mChoose \u001B[0m\u001B[91m`desktop`\u001B[0m\u001B[2m or \u001B[0m\u001B[91m`server`\u001B[0m\u001B[2m.\u001B[0m",
         );
 
-        expect(output).toContain("\u001B[1;33mNext steps\u001B[0m \u001B[2m────\u001B[0m");
+        expect(output).toContain("\u001B[1;32mNext steps\u001B[0m \u001B[2m────\u001B[0m");
         expect(output).toContain("\u001B[34m1.\u001B[0m \u001B[91m`./bootstrap.sh desktop`\u001B[0m");
     });
 });
