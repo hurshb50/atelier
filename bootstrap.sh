@@ -77,7 +77,7 @@ function ui_marker() {
     local text="$2"
 
     if ui_color_enabled "$fd"; then
-        ui_style "$fd" 33 "$text"
+        ui_style "$fd" 91 "$text"
     else
         printf '%s' "$text"
     fi

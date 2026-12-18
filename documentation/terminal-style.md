@@ -40,10 +40,11 @@ Plain output uses `+`, `x`, and `*`.
 
 - Bold green: document titles and section headings.
 - Bold default: row labels.
-- Yellow: list markers, prompt numbers, progress bullets, and warnings.
+- Orange (light red): list markers, prompt numbers, and progress bullets.
 - Blue: commands, code blocks, and inline code.
 - Dim: section rules and row details.
 - Green: pass glyphs and success lines.
+- Yellow: warning glyphs, warning values, and warning lines.
 - Red: failure glyphs, failure values, error headings, and messages.
 - Default: values and body prose.
 - Color carries meaning; avoid decoration.
