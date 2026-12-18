@@ -139,12 +139,12 @@ async function bootstrapDesktop(address: string, profile: string, branch: string
  */
 async function bootstrapDesktopForCheck(options: DesktopBootstrapOptions): Promise<null | string> {
     const { address, branch, noBootstrap, profile } = options;
-    const source = buildBootstrapSource(branch);
 
     if (noBootstrap) {
-        await copyDesktopBootstrapScript(address);
+        const script = await buildManualBootstrapScript(branch);
+        await copyDesktopBootstrapScript(address, script);
 
-        return buildBootstrapCommand(profile, source);
+        return buildManualBootstrapCommand(profile);
     }
 
     writeInfo("Running bootstrap...");
@@ -196,12 +196,12 @@ async function bootstrapServer(name: string, profile: string, branch: string): P
  */
 async function bootstrapServerForCheck(options: ServerBootstrapOptions): Promise<null | string> {
     const { branch, name, noBootstrap, profile } = options;
-    const source = buildBootstrapSource(branch);
 
     if (noBootstrap) {
-        await copyServerBootstrapScript(name);
+        const script = await buildManualBootstrapScript(branch);
+        await copyServerBootstrapScript(name, script);
 
-        return buildBootstrapCommand(profile, source);
+        return buildManualBootstrapCommand(profile);
     }
 
     writeInfo("Running bootstrap...");
@@ -244,6 +244,46 @@ function buildBootstrapCommand(profile: string, source: string): string {
  */
 function buildBootstrapSource(branch: string): string {
     return `${REPOSITORY_URL}?ref=${branch}`;
+}
+
+/**
+ * Builds the manual bootstrap command.
+ *
+ * @param profile - Active profile.
+ *
+ * @returns Shell command.
+ *
+ * @example
+ * const command = buildManualBootstrapCommand("desktop");
+ */
+function buildManualBootstrapCommand(profile: string): string {
+    return `bash /tmp/atelier-bootstrap.sh ${profile}`;
+}
+
+/**
+ * Builds the wrapped bootstrap script for manual runs.
+ *
+ * @param branch - Pushed branch name.
+ *
+ * @returns Bootstrap script content.
+ *
+ * @example
+ * const script = await buildManualBootstrapScript("main");
+ */
+async function buildManualBootstrapScript(branch: string): Promise<string> {
+    const script = await Bun.file(BOOTSTRAP_SCRIPT_PATH).text();
+    const source = buildBootstrapSource(branch);
+
+    const configuration = [
+        "#!/usr/bin/env bash",
+        "",
+        `export ATELIER_REPOSITORY_URL="${source}"`,
+        "export MISE_GITHUB_ATTESTATIONS=false",
+        "export MISE_SLSA=false",
+        "",
+    ].join("\n");
+
+    return `${configuration}${script}`;
 }
 
 /**
@@ -338,15 +378,16 @@ async function cleanupResources(): Promise<void> {
  * Copies the bootstrap script into the desktop virtual machine.
  *
  * @param address - Virtual machine SSH address.
+ * @param scriptContent - Script content to copy, or null for the local script.
  *
  * @throws {Error} When the copy fails.
  *
  * @example
  * await copyDesktopBootstrapScript("192.168.122.10");
  */
-async function copyDesktopBootstrapScript(address: string): Promise<void> {
+async function copyDesktopBootstrapScript(address: string, scriptContent: null | string = null): Promise<void> {
     writeInfo("Copying bootstrap script...");
-    const script = await Bun.file(BOOTSTRAP_SCRIPT_PATH).text();
+    const script = scriptContent ?? (await Bun.file(BOOTSTRAP_SCRIPT_PATH).text());
 
     const result = await runCommand({
         commandArguments: [
@@ -367,16 +408,39 @@ async function copyDesktopBootstrapScript(address: string): Promise<void> {
  * Copies the bootstrap script into the server virtual machine.
  *
  * @param name - Virtual machine name.
+ * @param scriptContent - Script content to copy, or null for the local script.
  *
  * @throws {Error} When the copy fails.
  *
  * @example
  * await copyServerBootstrapScript("atelier-end-to-end-server");
  */
-async function copyServerBootstrapScript(name: string): Promise<void> {
+async function copyServerBootstrapScript(name: string, scriptContent: null | string = null): Promise<void> {
     writeInfo("Copying bootstrap script...");
-    const result = await runMultipass(["transfer", BOOTSTRAP_SCRIPT_PATH, `${name}:/tmp/atelier-bootstrap.sh`]);
-    ensureSuccess(result, "copy bootstrap script");
+    const usesLocalScript = scriptContent === null;
+
+    if (usesLocalScript) {
+        const result = await runMultipass(["transfer", BOOTSTRAP_SCRIPT_PATH, `${name}:/tmp/atelier-bootstrap.sh`]);
+        ensureSuccess(result, "copy bootstrap script");
+
+        return;
+    }
+
+    const temporaryParent = tmpdir();
+    const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
+    const directory = await mkdtemp(temporaryPrefix);
+
+    try {
+        const scriptPath = join(directory, "bootstrap.sh");
+        await writeFile(scriptPath, scriptContent);
+        const result = await runMultipass(["transfer", scriptPath, `${name}:/tmp/atelier-bootstrap.sh`]);
+        ensureSuccess(result, "copy bootstrap script");
+    } finally {
+        await rm(directory, {
+            force: true,
+            recursive: true,
+        });
+    }
 }
 
 /**
