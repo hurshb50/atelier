@@ -207,6 +207,7 @@ function print_next_steps() {
      mise run setup-authentication
      mise run doctor
      ```
+  4. Reboot the machine.
 EOF
     else
         cat <<'EOF'
@@ -220,6 +221,7 @@ EOF
      mise run setup-authentication
      mise run doctor
      ```
+  3. Reboot the machine.
 EOF
     fi
 }

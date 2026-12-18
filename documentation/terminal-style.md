@@ -62,6 +62,7 @@ Next steps ────
      mise run setup-authentication
      mise run doctor
      ```
+  4. Reboot the machine.
 ```
 
 ## Summaries and Next Steps

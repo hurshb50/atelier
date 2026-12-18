@@ -52,6 +52,8 @@ Sessions expire after 30 minutes of inactivity.
 
 Run the authentication tasks in the same shell.
 
+Reboot after setup to apply desktop settings and Docker group membership.
+
 ## SSH
 
 Desktop SSH keys live in 1Password.
