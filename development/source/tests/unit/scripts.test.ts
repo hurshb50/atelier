@@ -355,6 +355,12 @@ describe("test-end-to-end", () => {
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain("Unexpected arguments: extra");
     });
+
+    it("rejects the removed no-bootstrap flag", async () => {
+        const result = await runScript(TEST_END_TO_END, ["server", "--no-bootstrap"]);
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain("Unexpected arguments: --no-bootstrap");
+    });
 });
 
 interface ScriptResult {

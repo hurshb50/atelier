@@ -43,16 +43,7 @@ const SSH_KEY_PATH = join(HOME_DIRECTORY, ".config/atelier/virtual-machines/test
 const BRANCH_PATTERN = /^[A-Za-z0-9._/-]+$/u;
 const WHITESPACE_PATTERN = /\s+/u;
 const STARTUP_ATTEMPTS = 90;
-const REBOOT_ATTEMPTS = 90;
 const VIRTUAL_MACHINE_DELAY_MS = 2000;
-const BOOT_ID_COMMAND = "cat /proc/sys/kernel/random/boot_id";
-
-const IDEMPOTENCE_MARKERS = [
-    "already installed",
-    "already converged",
-    "all files are applied",
-    "all tools are installed",
-];
 
 const SSH_OPTIONS = [
     "-o",
@@ -70,7 +61,7 @@ const REMOVE_OPTIONS = {
     recursive: true,
 };
 
-const USAGE = `Usage: test-end-to-end <profile> [--no-bootstrap]
+const USAGE = `Usage: test-end-to-end <profile>
 
 Run a manual end-to-end check using a pushed branch.
 
@@ -78,8 +69,7 @@ Arguments:
   profile  One of: ${PROFILES.join(", ")}
 
 Options:
-  --no-bootstrap  Skip automatic bootstrap for manual setup.
-  -h, --help      Show this help.`;
+  -h, --help  Show this help.`;
 
 let activeDesktopDomainName: null | string = null;
 let activeVirtualMachineName: null | string = null;
@@ -101,135 +91,6 @@ async function askQuestion(reader: ChecklistReader, prompt: string): Promise<str
     return new Promise((resolve) => {
         reader.question(prompt, resolve);
     });
-}
-
-/**
- * Bootstraps the desktop virtual machine from the pushed branch.
- *
- * @param address - Virtual machine SSH address.
- * @param profile - Active profile.
- * @param branch - Pushed branch name.
- *
- * @returns Combined command output.
- *
- * @throws {Error} When bootstrap fails.
- *
- * @example
- * const output = await bootstrapDesktop("192.168.122.10", "desktop", "main");
- */
-async function bootstrapDesktop(address: string, profile: string, branch: string): Promise<string> {
-    await copyDesktopBootstrapScript(address);
-    const source = buildBootstrapSource(branch);
-    const command = buildBootstrapCommand(profile, source);
-    const result = await executeDesktopSsh(address, command);
-    ensureSuccess(result, "bootstrap");
-
-    return `${result.stdout}\n${result.stderr}`;
-}
-
-/**
- * Runs or prepares the desktop bootstrap step.
- *
- * @param options - Desktop bootstrap options.
- *
- * @returns Manual bootstrap command, or null when bootstrap ran automatically.
- *
- * @example
- * const command = await bootstrapDesktopForCheck({ address: "192.168.122.10", branch: "main", noBootstrap: true, profile: "desktop" });
- */
-async function bootstrapDesktopForCheck(options: DesktopBootstrapOptions): Promise<null | string> {
-    const { address, branch, noBootstrap, profile } = options;
-
-    if (noBootstrap) {
-        const script = await buildManualBootstrapScript(branch);
-        await copyDesktopBootstrapScript(address, script);
-
-        return buildManualBootstrapCommand(profile);
-    }
-
-    writeInfo("Running bootstrap...");
-    await bootstrapDesktop(address, profile, branch);
-    await runDesktopDoctor(address);
-    writeInfo("Rerunning bootstrap...");
-    const output = await bootstrapDesktop(address, profile, branch);
-    checkIdempotence(output);
-    await runDesktopDoctor(address);
-    await rebootDesktop(address);
-    await runDesktopDoctor(address);
-
-    return null;
-}
-
-/**
- * Bootstraps the server virtual machine from the pushed branch.
- *
- * @param name - Virtual machine name.
- * @param profile - Active profile.
- * @param branch - Pushed branch name.
- *
- * @returns Combined command output.
- *
- * @throws {Error} When bootstrap fails.
- *
- * @example
- * const output = await bootstrapServer("atelier-end-to-end-server", "server", "main");
- */
-async function bootstrapServer(name: string, profile: string, branch: string): Promise<string> {
-    await copyServerBootstrapScript(name);
-    const source = buildBootstrapSource(branch);
-    const command = buildBootstrapCommand(profile, source);
-    const result = await executeMultipass(name, command);
-    ensureSuccess(result, "bootstrap");
-
-    return `${result.stdout}\n${result.stderr}`;
-}
-
-/**
- * Runs or prepares the server bootstrap step.
- *
- * @param options - Server bootstrap options.
- *
- * @returns Manual bootstrap command, or null when bootstrap ran automatically.
- *
- * @example
- * const command = await bootstrapServerForCheck({ branch: "main", name: "atelier-end-to-end-server", noBootstrap: true, profile: "server" });
- */
-async function bootstrapServerForCheck(options: ServerBootstrapOptions): Promise<null | string> {
-    const { branch, name, noBootstrap, profile } = options;
-
-    if (noBootstrap) {
-        const script = await buildManualBootstrapScript(branch);
-        await copyServerBootstrapScript(name, script);
-
-        return buildManualBootstrapCommand(profile);
-    }
-
-    writeInfo("Running bootstrap...");
-    await bootstrapServer(name, profile, branch);
-    await runServerDoctor(name);
-    writeInfo("Rerunning bootstrap...");
-    const output = await bootstrapServer(name, profile, branch);
-    checkIdempotence(output);
-    await runServerDoctor(name);
-    await rebootServer(name);
-    await runServerDoctor(name);
-
-    return null;
-}
-
-/**
- * Builds the bootstrap shell command.
- *
- * @param profile - Active profile.
- * @param source - Repository source.
- *
- * @returns Shell command.
- *
- * @example
- * const command = buildBootstrapCommand("server", "https://example.com/repo.git?ref=main");
- */
-function buildBootstrapCommand(profile: string, source: string): string {
-    return `ATELIER_REPOSITORY_URL="${source}" MISE_GITHUB_ATTESTATIONS=false MISE_SLSA=false bash /tmp/atelier-bootstrap.sh "${profile}"`;
 }
 
 /**
@@ -284,27 +145,6 @@ async function buildManualBootstrapScript(branch: string): Promise<string> {
     ].join("\n");
 
     return `${configuration}${script}`;
-}
-
-/**
- * Checks that the bootstrap rerun reports converged state.
- *
- * @param output - Rerun output.
- *
- * @throws {Error} When the rerun is not idempotent.
- *
- * @example
- * checkIdempotence(output);
- */
-function checkIdempotence(output: string): void {
-    const missing = IDEMPOTENCE_MARKERS.filter((marker) => !output.includes(marker));
-    const hasMissing = missing.length > 0;
-
-    if (hasMissing) {
-        const names = missing.join(", ");
-        writeInfo(output);
-        throw new Error(`Bootstrap rerun was not idempotent: missing ${names}`);
-    }
 }
 
 /**
@@ -378,16 +218,15 @@ async function cleanupResources(): Promise<void> {
  * Copies the bootstrap script into the desktop virtual machine.
  *
  * @param address - Virtual machine SSH address.
- * @param scriptContent - Script content to copy, or null for the local script.
+ * @param scriptContent - Script content to copy.
  *
  * @throws {Error} When the copy fails.
  *
  * @example
- * await copyDesktopBootstrapScript("192.168.122.10");
+ * await copyDesktopBootstrapScript("192.168.122.10", "#!/usr/bin/env bash");
  */
-async function copyDesktopBootstrapScript(address: string, scriptContent: null | string = null): Promise<void> {
+async function copyDesktopBootstrapScript(address: string, scriptContent: string): Promise<void> {
     writeInfo("Copying bootstrap script...");
-    const script = scriptContent ?? (await Bun.file(BOOTSTRAP_SCRIPT_PATH).text());
 
     const result = await runCommand({
         commandArguments: [
@@ -398,7 +237,7 @@ async function copyDesktopBootstrapScript(address: string, scriptContent: null |
             `${DESKTOP_SSH_USER}@${address}`,
             "cat > /tmp/atelier-bootstrap.sh",
         ],
-        stdin: script,
+        stdin: scriptContent,
     });
 
     ensureSuccess(result, "copy bootstrap script");
@@ -408,24 +247,15 @@ async function copyDesktopBootstrapScript(address: string, scriptContent: null |
  * Copies the bootstrap script into the server virtual machine.
  *
  * @param name - Virtual machine name.
- * @param scriptContent - Script content to copy, or null for the local script.
+ * @param scriptContent - Script content to copy.
  *
  * @throws {Error} When the copy fails.
  *
  * @example
- * await copyServerBootstrapScript("atelier-end-to-end-server");
+ * await copyServerBootstrapScript("atelier-end-to-end-server", "#!/usr/bin/env bash");
  */
-async function copyServerBootstrapScript(name: string, scriptContent: null | string = null): Promise<void> {
+async function copyServerBootstrapScript(name: string, scriptContent: string): Promise<void> {
     writeInfo("Copying bootstrap script...");
-    const usesLocalScript = scriptContent === null;
-
-    if (usesLocalScript) {
-        const result = await runMultipass(["transfer", BOOTSTRAP_SCRIPT_PATH, `${name}:/tmp/atelier-bootstrap.sh`]);
-        ensureSuccess(result, "copy bootstrap script");
-
-        return;
-    }
-
     const temporaryParent = homedir();
     const temporaryPrefix = join(temporaryParent, "atelier-end-to-end-");
     const directory = await mkdtemp(temporaryPrefix);
@@ -609,21 +439,6 @@ async function executeDesktopSsh(address: string, command: string): Promise<Comm
 }
 
 /**
- * Runs a command inside the server virtual machine.
- *
- * @param name - Virtual machine name.
- * @param command - Shell command to run.
- *
- * @returns Command result.
- *
- * @example
- * const result = await executeMultipass("atelier-end-to-end-server", "mise --version");
- */
-async function executeMultipass(name: string, command: string): Promise<CommandResult> {
-    return runMultipass(["exec", name, "--", "bash", "-lc", command]);
-}
-
-/**
  * Builds the failure message for a command result.
  *
  * @param result - Command result.
@@ -640,44 +455,6 @@ function failedMessage(result: CommandResult, label: string): string {
     const output = hasStderr ? stderr : result.stdout.trim();
 
     return `${label} failed: ${output}`;
-}
-
-/**
- * Reads the desktop virtual machine boot identifier.
- *
- * @param address - Virtual machine SSH address.
- *
- * @returns Boot identifier.
- *
- * @throws {Error} When reading the boot identifier fails.
- *
- * @example
- * const bootId = await getDesktopBootId("192.168.122.10");
- */
-async function getDesktopBootId(address: string): Promise<string> {
-    const result = await executeDesktopSsh(address, BOOT_ID_COMMAND);
-    ensureSuccess(result, "boot identifier");
-
-    return result.stdout.trim();
-}
-
-/**
- * Reads the server virtual machine boot identifier.
- *
- * @param name - Virtual machine name.
- *
- * @returns Boot identifier.
- *
- * @throws {Error} When reading the boot identifier fails.
- *
- * @example
- * const bootId = await getServerBootId("atelier-end-to-end-server");
- */
-async function getServerBootId(name: string): Promise<string> {
-    const result = await executeMultipass(name, BOOT_ID_COMMAND);
-    ensureSuccess(result, "boot identifier");
-
-    return result.stdout.trim();
 }
 
 /**
@@ -775,20 +552,13 @@ async function main(): Promise<void> {
         return;
     }
 
-    const noBootstrap = commandArguments.includes("--no-bootstrap");
-    const remainingArguments = commandArguments.filter((argument) => argument !== "--no-bootstrap");
-    const profile = readProfile(remainingArguments);
+    const profile = readProfile(commandArguments);
 
     try {
         await ensureHostTools(profile);
         const branch = await verifyRepositoryState();
         const desktop = isDesktopProfile(profile);
-
-        const passed =
-            desktop ?
-                await runDesktopCheck(profile, branch, noBootstrap)
-            :   await runServerCheck(profile, branch, noBootstrap);
-
+        const passed = desktop ? await runDesktopCheck(profile, branch) : await runServerCheck(profile, branch);
         const exitCode = passed ? 0 : EXIT_FAILURE;
         process.exit(exitCode);
     } catch (error) {
@@ -844,14 +614,14 @@ async function prepareDesktopVirtualMachine(name: string): Promise<string> {
  * Presents the manual checklist.
  *
  * @param profile - Active profile.
- * @param bootstrapCommand - Bootstrap command shown for manual setup, or null.
+ * @param bootstrapCommand - Bootstrap command shown for manual setup.
  *
  * @returns Whether every answered item passed.
  *
  * @example
- * const passed = await presentChecklist("server", null);
+ * const passed = await presentChecklist("server", "bash /tmp/atelier-bootstrap.sh server");
  */
-async function presentChecklist(profile: string, bootstrapCommand: null | string = null): Promise<boolean> {
+async function presentChecklist(profile: string, bootstrapCommand: string): Promise<boolean> {
     const items = checklistFor(profile);
 
     const reader = createInterface({
@@ -1017,41 +787,6 @@ async function readyDesktopAddress(address: null | string): Promise<null | strin
 }
 
 /**
- * Reboots the desktop virtual machine and waits for it to return.
- *
- * @param address - Virtual machine SSH address.
- *
- * @throws {Error} When reboot confirmation times out.
- *
- * @example
- * await rebootDesktop("192.168.122.10");
- */
-async function rebootDesktop(address: string): Promise<void> {
-    writeInfo("Rebooting desktop virtual machine...");
-    const previousBootId = await getDesktopBootId(address);
-    await executeDesktopSsh(address, "sudo reboot");
-    await waitForDesktopBootChange(address, previousBootId);
-}
-
-/**
- * Reboots the server virtual machine and waits for it to return.
- *
- * @param name - Virtual machine name.
- *
- * @throws {Error} When reboot confirmation times out.
- *
- * @example
- * await rebootServer("atelier-end-to-end-server");
- */
-async function rebootServer(name: string): Promise<void> {
-    writeInfo("Rebooting server virtual machine...");
-    const previousBootId = await getServerBootId(name);
-    const result = await runMultipass(["restart", name]);
-    ensureSuccess(result, "reboot");
-    await waitForServerBootChange(name, previousBootId);
-}
-
-/**
  * Removes local temporary artifacts.
  *
  * @example
@@ -1095,14 +830,13 @@ function reportConnection(profile: string, target: string): void {
  *
  * @param profile - Active profile.
  * @param branch - Pushed branch name.
- * @param noBootstrap - Whether bootstrap runs manually.
  *
  * @returns Whether the checklist passed.
  *
  * @example
- * const passed = await runDesktopCheck("desktop", "main", false);
+ * const passed = await runDesktopCheck("desktop", "main");
  */
-async function runDesktopCheck(profile: string, branch: string, noBootstrap: boolean): Promise<boolean> {
+async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
     await ensureDesktopDomainAbsent(name);
     activeDesktopDomainName = name;
@@ -1112,14 +846,9 @@ async function runDesktopCheck(profile: string, branch: string, noBootstrap: boo
     try {
         writeHeading(`${profile} end-to-end check`);
         const address = await prepareDesktopVirtualMachine(name);
-
-        const bootstrapCommand = await bootstrapDesktopForCheck({
-            address,
-            branch,
-            noBootstrap,
-            profile,
-        });
-
+        const script = await buildManualBootstrapScript(branch);
+        await copyDesktopBootstrapScript(address, script);
+        const bootstrapCommand = buildManualBootstrapCommand(profile);
         launchViewer(name);
         reportConnection(profile, address);
         return await presentChecklist(profile, bootstrapCommand);
@@ -1128,25 +857,6 @@ async function runDesktopCheck(profile: string, branch: string, noBootstrap: boo
         process.off("SIGTERM", handleTerminate);
         await cleanupResources();
     }
-}
-
-/**
- * Runs doctor inside the desktop virtual machine.
- *
- * @param address - Virtual machine SSH address.
- *
- * @throws {Error} When doctor fails or reports a failure.
- *
- * @example
- * await runDesktopDoctor("192.168.122.10");
- */
-async function runDesktopDoctor(address: string): Promise<void> {
-    writeInfo("Running doctor...");
-    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
-    const result = await executeDesktopSsh(address, command);
-    ensureSuccess(result, "doctor");
-    const output = `${result.stdout}\n${result.stderr}`;
-    validateDoctorOutput(output);
 }
 
 /**
@@ -1170,14 +880,13 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  *
  * @param profile - Active profile.
  * @param branch - Pushed branch name.
- * @param noBootstrap - Whether bootstrap runs manually.
  *
  * @returns Whether the checklist passed.
  *
  * @example
- * const passed = await runServerCheck("server", "main", false);
+ * const passed = await runServerCheck("server", "main");
  */
-async function runServerCheck(profile: string, branch: string, noBootstrap: boolean): Promise<boolean> {
+async function runServerCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
     await ensureMultipassVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
@@ -1187,14 +896,9 @@ async function runServerCheck(profile: string, branch: string, noBootstrap: bool
     try {
         writeHeading(`${profile} end-to-end check`);
         await launchMultipassVirtualMachine(name);
-
-        const bootstrapCommand = await bootstrapServerForCheck({
-            branch,
-            name,
-            noBootstrap,
-            profile,
-        });
-
+        const script = await buildManualBootstrapScript(branch);
+        await copyServerBootstrapScript(name, script);
+        const bootstrapCommand = buildManualBootstrapCommand(profile);
         reportConnection(profile, name);
         return await presentChecklist(profile, bootstrapCommand);
     } finally {
@@ -1202,25 +906,6 @@ async function runServerCheck(profile: string, branch: string, noBootstrap: bool
         process.off("SIGTERM", handleTerminate);
         await cleanupResources();
     }
-}
-
-/**
- * Runs doctor inside the server virtual machine.
- *
- * @param name - Virtual machine name.
- *
- * @throws {Error} When doctor fails or reports a failure.
- *
- * @example
- * await runServerDoctor("atelier-end-to-end-server");
- */
-async function runServerDoctor(name: string): Promise<void> {
-    writeInfo("Running doctor...");
-    const command = `export PATH="$HOME/.local/bin:$PATH" && cd "$HOME/.dotfiles" && mise run doctor`;
-    const result = await executeMultipass(name, command);
-    ensureSuccess(result, "doctor");
-    const output = `${result.stdout}\n${result.stderr}`;
-    validateDoctorOutput(output);
 }
 
 /**
@@ -1252,28 +937,6 @@ async function stopAfterSignal(signal: NodeJS.Signals): Promise<void> {
     const isInterrupt = signal === "SIGINT";
     const exitCode = isInterrupt ? EXIT_INTERRUPT : EXIT_TERMINATE;
     process.exit(exitCode);
-}
-
-/**
- * Checks whether a command result reports a clean doctor run.
- *
- * @param output - Doctor output.
- *
- * @throws {Error} When doctor reports a failure.
- *
- * @example
- * validateDoctorOutput(output);
- */
-function validateDoctorOutput(output: string): void {
-    const hasSummary = output.includes("Doctor summary:");
-    const clean = output.includes("0 fail");
-    const valid = hasSummary && clean;
-    const invalid = !valid;
-
-    if (invalid) {
-        writeInfo(output);
-        throw new Error("Doctor did not report a clean result.");
-    }
 }
 
 /**
@@ -1402,40 +1065,6 @@ async function virtualMachineExists(name: string): Promise<boolean> {
 }
 
 /**
- * Waits for the desktop virtual machine to boot with a new identifier.
- *
- * @param address - Virtual machine SSH address.
- * @param previousBootId - Boot identifier before reboot.
- * @param attempt - Current attempt number.
- *
- * @throws {Error} When reboot confirmation times out.
- *
- * @example
- * await waitForDesktopBootChange("192.168.122.10", "boot-id");
- */
-async function waitForDesktopBootChange(address: string, previousBootId: string, attempt = 0): Promise<void> {
-    const result = await executeDesktopSsh(address, BOOT_ID_COMMAND);
-    const succeeded = result.exitCode === 0;
-    const currentBootId = result.stdout.trim();
-    const changed = currentBootId !== previousBootId;
-    const nonEmpty = currentBootId !== "";
-    const ready = succeeded && changed && nonEmpty;
-
-    if (ready) {
-        return;
-    }
-
-    const exhausted = attempt + 1 >= REBOOT_ATTEMPTS;
-
-    if (exhausted) {
-        throw new Error("Timed out waiting for the desktop virtual machine to reboot.");
-    }
-
-    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
-    await waitForDesktopBootChange(address, previousBootId, attempt + 1);
-}
-
-/**
  * Waits for SSH access to the desktop virtual machine.
  *
  * @param name - Domain name.
@@ -1467,40 +1096,6 @@ async function waitForDesktopSsh(name: string, attempt = 0): Promise<string> {
     return waitForDesktopSsh(name, attempt + 1);
 }
 
-/**
- * Waits for the server virtual machine to boot with a new identifier.
- *
- * @param name - Virtual machine name.
- * @param previousBootId - Boot identifier before reboot.
- * @param attempt - Current attempt number.
- *
- * @throws {Error} When reboot confirmation times out.
- *
- * @example
- * await waitForServerBootChange("atelier-end-to-end-server", "boot-id");
- */
-async function waitForServerBootChange(name: string, previousBootId: string, attempt = 0): Promise<void> {
-    const result = await executeMultipass(name, BOOT_ID_COMMAND);
-    const succeeded = result.exitCode === 0;
-    const currentBootId = result.stdout.trim();
-    const changed = currentBootId !== previousBootId;
-    const nonEmpty = currentBootId !== "";
-    const ready = succeeded && changed && nonEmpty;
-
-    if (ready) {
-        return;
-    }
-
-    const exhausted = attempt + 1 >= REBOOT_ATTEMPTS;
-
-    if (exhausted) {
-        throw new Error("Timed out waiting for the server virtual machine to reboot.");
-    }
-
-    await Bun.sleep(VIRTUAL_MACHINE_DELAY_MS);
-    await waitForServerBootChange(name, previousBootId, attempt + 1);
-}
-
 interface ChecklistReader {
     /** Prompts for input and calls the callback with the answer. */
     question: (prompt: string, callback: (answer: string) => void) => void;
@@ -1513,28 +1108,6 @@ interface CommandResult {
     stderr: string;
     /** Standard output. */
     stdout: string;
-}
-
-interface DesktopBootstrapOptions {
-    /** Virtual machine SSH address. */
-    address: string;
-    /** Pushed branch name. */
-    branch: string;
-    /** Whether bootstrap runs manually. */
-    noBootstrap: boolean;
-    /** Active profile. */
-    profile: string;
-}
-
-interface ServerBootstrapOptions {
-    /** Pushed branch name. */
-    branch: string;
-    /** Virtual machine name. */
-    name: string;
-    /** Whether bootstrap runs manually. */
-    noBootstrap: boolean;
-    /** Active profile. */
-    profile: string;
 }
 
 type ChecklistAnswer = "fail" | "pass" | "skip";

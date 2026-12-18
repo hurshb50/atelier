@@ -263,7 +263,7 @@ Testing expectations:
 - `development/source/scripts/test-end-to-end.ts`
   - Manual full-profile workflow.
   - Desktop profiles use libvirt overlays; server profiles use Multipass.
-  - Runs bootstrap, doctor, idempotent rerun, reboot, and interactive checklist.
+  - Prints manual bootstrap and setup instructions, then an interactive checklist.
 
 ### Provisioning Scripts
 
