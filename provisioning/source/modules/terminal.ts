@@ -216,7 +216,7 @@ function formatListItem(item: ListItem, indent: string, capabilities: Capabiliti
 
     const continuation = " ".repeat(indent.length);
     const fence = applyStyle("```", [ANSI_DIM], capabilities);
-    const codeCodes = colorCodes([], ANSI_BLUE, capabilities);
+    const codeCodes = colorCodes([], ANSI_LIGHT_RED, capabilities);
     const codeLines: Array<string> = [];
 
     for (const line of item.lines) {
@@ -239,7 +239,7 @@ function formatListItem(item: ListItem, indent: string, capabilities: Capabiliti
  * const line = formatProgress("Launching server...", capabilities);
  */
 function formatProgress(message: string, capabilities: Capabilities): string {
-    const codes = colorCodes([], ANSI_LIGHT_RED, capabilities);
+    const codes = colorCodes([], ANSI_BLUE, capabilities);
     const glyph = glyphFor("bullet", capabilities);
     const marker = applyStyle(glyph, codes, capabilities);
     const styled = styleText(message, [], capabilities);
@@ -472,7 +472,7 @@ function isUtf8Locale(environment: Record<string, string | undefined>): boolean 
  * const marker = listIndicator(true, 0, capabilities);
  */
 function listIndicator(ordered: boolean, index: number, capabilities: Capabilities): string {
-    const codes = colorCodes([], ANSI_LIGHT_RED, capabilities);
+    const codes = colorCodes([], ANSI_BLUE, capabilities);
 
     if (ordered) {
         const marker = `${index + 1}.`;
@@ -556,7 +556,7 @@ function styleText(text: string, codes: Array<number>, capabilities: Capabilitie
     let inCode = false;
 
     for (const part of parts) {
-        const activeCodes = inCode ? [ANSI_BLUE] : codes;
+        const activeCodes = inCode ? [ANSI_LIGHT_RED] : codes;
         const visible = part !== "";
         const styled = visible ? applyStyle(part, activeCodes, capabilities) : "";
         lines.push(styled);

@@ -77,7 +77,7 @@ function ui_marker() {
     local text="$2"
 
     if ui_color_enabled "$fd"; then
-        ui_style "$fd" 91 "$text"
+        ui_style "$fd" 34 "$text"
     else
         printf '%s' "$text"
     fi
@@ -157,7 +157,7 @@ function ui_code_block() {
     printf '  %s %s\n' "$(ui_marker "$fd" "${index}.")" "$fence" >&"$fd"
 
     for line in "$@"; do
-        printf '     %s\n' "$(ui_tone "$fd" 34 "$line")" >&"$fd"
+        printf '     %s\n' "$(ui_tone "$fd" 91 "$line")" >&"$fd"
     done
 
     printf '     %s\n' "$fence" >&"$fd"
@@ -207,7 +207,7 @@ function print_error() {
     printf '    %s\n' "$(ui_style 2 2 "Choose \`desktop\` or \`server\`.")" >&2
     printf '\n' >&2
     ui_section 2 "Next steps"
-    ui_list_item 2 1 "$(ui_tone 2 34 "\`./bootstrap.sh desktop\`")"
+    ui_list_item 2 1 "$(ui_tone 2 91 "\`./bootstrap.sh desktop\`")"
     exit 1
 }
 
