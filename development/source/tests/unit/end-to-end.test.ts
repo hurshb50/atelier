@@ -44,6 +44,15 @@ describe("end-to-end helpers", () => {
         expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
+        const authIndex = items.findIndex((item) => item.includes("setup-authentication"));
+        const doctorIndex = items.findIndex((item) => item.includes("Doctor passes"));
+        const rerunIndex = items.findIndex((item) => item.includes("Bootstrap rerun"));
+        const rebootIndex = items.findIndex((item) => item.includes("Reboot works"));
+        const gnomeIndex = items.findIndex((item) => item.includes("GNOME settings"));
+        expect(authIndex).toBeLessThan(doctorIndex);
+        expect(doctorIndex).toBeLessThan(rerunIndex);
+        expect(rerunIndex).toBeLessThan(rebootIndex);
+        expect(rebootIndex).toBeLessThan(gnomeIndex);
     });
 
     it("builds server checklist items", () => {
@@ -63,6 +72,16 @@ describe("end-to-end helpers", () => {
         expect(combined).not.toContain("signed in");
         expect(combined).not.toContain("Jira");
         expect(combined).not.toContain("ssh -T git@github.com");
+        const authIndex = items.findIndex((item) => item.includes("GitHub auth works"));
+        const doctorIndex = items.findIndex((item) => item.includes("Doctor passes"));
+        const rerunIndex = items.findIndex((item) => item.includes("Bootstrap rerun"));
+        const rebootIndex = items.findIndex((item) => item.includes("Reboot works"));
+        const shellIndex = items.findIndex((item) => item.includes("Shell opens"));
+        expect(items[0]).toContain("GitHub auth works");
+        expect(authIndex).toBeLessThan(doctorIndex);
+        expect(doctorIndex).toBeLessThan(rerunIndex);
+        expect(rerunIndex).toBeLessThan(rebootIndex);
+        expect(rebootIndex).toBeLessThan(shellIndex);
     });
 
     it("builds manual setup instructions", () => {

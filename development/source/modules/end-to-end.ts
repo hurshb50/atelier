@@ -15,18 +15,20 @@ const DESKTOP_AUTHENTICATION_CHECK =
 
 const DESKTOP_CHECKLIST = [
     "GNOME settings persisted after reboot: dark theme, accent color, dock, and keyboard options.",
-    "Fonts render correctly: Comic Code and Nerd Font symbols.",
     "Wallpaper appears in both light and dark modes.",
-    "Zed launches with expected settings and keymap.",
-    "Brave launches with expected policies and extensions.",
+    "Fonts render correctly: Comic Code and Nerd Font symbols.",
     "Shell opens with expected prompt, completion, and aliases.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows desktop.",
+    "Zed launches with expected settings and keymap.",
+    "Brave launches with expected policies and extensions.",
 ];
+
+const SERVER_AUTH_CHECK =
+    "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.";
 
 const SERVER_CHECKLIST = [
     "Shell opens with expected prompt, completion, and aliases after reboot.",
     "Profile is saved: `cat ~/.config/mise/miserc.local.toml` shows server.",
-    "GitHub auth works: `cd ~/.dotfiles && mise run setup-authentication`, then `gh auth status`.",
 ];
 
 const SERVER_SECURE_SHELL_ITEM =
@@ -113,7 +115,7 @@ function checklistFor(profile: string): Array<string> {
         return [DESKTOP_AUTHENTICATION_CHECK, DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...DESKTOP_CHECKLIST];
     }
 
-    return [DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...SERVER_CHECKLIST, SERVER_SECURE_SHELL_ITEM];
+    return [SERVER_AUTH_CHECK, DOCTOR_CHECK, rerunItem, REBOOT_CHECK, ...SERVER_CHECKLIST, SERVER_SECURE_SHELL_ITEM];
 }
 
 /**
