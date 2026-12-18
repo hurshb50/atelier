@@ -70,7 +70,7 @@ const REMOVE_OPTIONS = {
     recursive: true,
 };
 
-const USAGE = `Usage: test-end-to-end <profile>
+const USAGE = `Usage: test-end-to-end <profile> [--no-bootstrap]
 
 Run a manual end-to-end check using a pushed branch.
 
@@ -78,7 +78,8 @@ Arguments:
   profile  One of: ${PROFILES.join(", ")}
 
 Options:
-  -h, --help  Show this help.`;
+  --no-bootstrap  Skip automatic bootstrap for manual setup.
+  -h, --help      Show this help.`;
 
 let activeDesktopDomainName: null | string = null;
 let activeVirtualMachineName: null | string = null;
@@ -127,6 +128,39 @@ async function bootstrapDesktop(address: string, profile: string, branch: string
 }
 
 /**
+ * Runs or prepares the desktop bootstrap step.
+ *
+ * @param options - Desktop bootstrap options.
+ *
+ * @returns Manual bootstrap command, or null when bootstrap ran automatically.
+ *
+ * @example
+ * const command = await bootstrapDesktopForCheck({ address: "192.168.122.10", branch: "main", noBootstrap: true, profile: "desktop" });
+ */
+async function bootstrapDesktopForCheck(options: DesktopBootstrapOptions): Promise<null | string> {
+    const { address, branch, noBootstrap, profile } = options;
+    const source = buildBootstrapSource(branch);
+
+    if (noBootstrap) {
+        await copyDesktopBootstrapScript(address);
+
+        return buildBootstrapCommand(profile, source);
+    }
+
+    writeInfo("Running bootstrap...");
+    await bootstrapDesktop(address, profile, branch);
+    await runDesktopDoctor(address);
+    writeInfo("Rerunning bootstrap...");
+    const output = await bootstrapDesktop(address, profile, branch);
+    checkIdempotence(output);
+    await runDesktopDoctor(address);
+    await rebootDesktop(address);
+    await runDesktopDoctor(address);
+
+    return null;
+}
+
+/**
  * Bootstraps the server virtual machine from the pushed branch.
  *
  * @param name - Virtual machine name.
@@ -148,6 +182,39 @@ async function bootstrapServer(name: string, profile: string, branch: string): P
     ensureSuccess(result, "bootstrap");
 
     return `${result.stdout}\n${result.stderr}`;
+}
+
+/**
+ * Runs or prepares the server bootstrap step.
+ *
+ * @param options - Server bootstrap options.
+ *
+ * @returns Manual bootstrap command, or null when bootstrap ran automatically.
+ *
+ * @example
+ * const command = await bootstrapServerForCheck({ branch: "main", name: "atelier-end-to-end-server", noBootstrap: true, profile: "server" });
+ */
+async function bootstrapServerForCheck(options: ServerBootstrapOptions): Promise<null | string> {
+    const { branch, name, noBootstrap, profile } = options;
+    const source = buildBootstrapSource(branch);
+
+    if (noBootstrap) {
+        await copyServerBootstrapScript(name);
+
+        return buildBootstrapCommand(profile, source);
+    }
+
+    writeInfo("Running bootstrap...");
+    await bootstrapServer(name, profile, branch);
+    await runServerDoctor(name);
+    writeInfo("Rerunning bootstrap...");
+    const output = await bootstrapServer(name, profile, branch);
+    checkIdempotence(output);
+    await runServerDoctor(name);
+    await rebootServer(name);
+    await runServerDoctor(name);
+
+    return null;
 }
 
 /**
@@ -644,13 +711,20 @@ async function main(): Promise<void> {
         return;
     }
 
-    const profile = readProfile(commandArguments);
+    const noBootstrap = commandArguments.includes("--no-bootstrap");
+    const remainingArguments = commandArguments.filter((argument) => argument !== "--no-bootstrap");
+    const profile = readProfile(remainingArguments);
 
     try {
         await ensureHostTools(profile);
         const branch = await verifyRepositoryState();
         const desktop = isDesktopProfile(profile);
-        const passed = desktop ? await runDesktopCheck(profile, branch) : await runServerCheck(profile, branch);
+
+        const passed =
+            desktop ?
+                await runDesktopCheck(profile, branch, noBootstrap)
+            :   await runServerCheck(profile, branch, noBootstrap);
+
         const exitCode = passed ? 0 : EXIT_FAILURE;
         process.exit(exitCode);
     } catch (error) {
@@ -706,13 +780,14 @@ async function prepareDesktopVirtualMachine(name: string): Promise<string> {
  * Presents the manual checklist.
  *
  * @param profile - Active profile.
+ * @param bootstrapCommand - Bootstrap command shown for manual setup, or null.
  *
  * @returns Whether every answered item passed.
  *
  * @example
- * const passed = await presentChecklist("server");
+ * const passed = await presentChecklist("server", null);
  */
-async function presentChecklist(profile: string): Promise<boolean> {
+async function presentChecklist(profile: string, bootstrapCommand: null | string = null): Promise<boolean> {
     const items = checklistFor(profile);
 
     const reader = createInterface({
@@ -720,7 +795,7 @@ async function presentChecklist(profile: string): Promise<boolean> {
         output: process.stdout,
     });
 
-    const instructions = instructionsFor(profile);
+    const instructions = instructionsFor(profile, bootstrapCommand);
     writeHeading("Manual setup");
 
     for (const instruction of instructions) {
@@ -956,13 +1031,14 @@ function reportConnection(profile: string, target: string): void {
  *
  * @param profile - Active profile.
  * @param branch - Pushed branch name.
+ * @param noBootstrap - Whether bootstrap runs manually.
  *
  * @returns Whether the checklist passed.
  *
  * @example
- * const passed = await runDesktopCheck("desktop", "main");
+ * const passed = await runDesktopCheck("desktop", "main", false);
  */
-async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
+async function runDesktopCheck(profile: string, branch: string, noBootstrap: boolean): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
     await ensureDesktopDomainAbsent(name);
     activeDesktopDomainName = name;
@@ -972,18 +1048,17 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
     try {
         writeHeading(`${profile} end-to-end check`);
         const address = await prepareDesktopVirtualMachine(name);
-        writeInfo("Running bootstrap...");
-        await bootstrapDesktop(address, profile, branch);
-        await runDesktopDoctor(address);
-        writeInfo("Rerunning bootstrap...");
-        const output = await bootstrapDesktop(address, profile, branch);
-        checkIdempotence(output);
-        await runDesktopDoctor(address);
-        await rebootDesktop(address);
-        await runDesktopDoctor(address);
+
+        const bootstrapCommand = await bootstrapDesktopForCheck({
+            address,
+            branch,
+            noBootstrap,
+            profile,
+        });
+
         launchViewer(name);
         reportConnection(profile, address);
-        return await presentChecklist(profile);
+        return await presentChecklist(profile, bootstrapCommand);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
@@ -1031,13 +1106,14 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  *
  * @param profile - Active profile.
  * @param branch - Pushed branch name.
+ * @param noBootstrap - Whether bootstrap runs manually.
  *
  * @returns Whether the checklist passed.
  *
  * @example
- * const passed = await runServerCheck("server", "main");
+ * const passed = await runServerCheck("server", "main", false);
  */
-async function runServerCheck(profile: string, branch: string): Promise<boolean> {
+async function runServerCheck(profile: string, branch: string, noBootstrap: boolean): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
     await ensureMultipassVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
@@ -1047,17 +1123,16 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
     try {
         writeHeading(`${profile} end-to-end check`);
         await launchMultipassVirtualMachine(name);
-        writeInfo("Running bootstrap...");
-        await bootstrapServer(name, profile, branch);
-        await runServerDoctor(name);
-        writeInfo("Rerunning bootstrap...");
-        const output = await bootstrapServer(name, profile, branch);
-        checkIdempotence(output);
-        await runServerDoctor(name);
-        await rebootServer(name);
-        await runServerDoctor(name);
+
+        const bootstrapCommand = await bootstrapServerForCheck({
+            branch,
+            name,
+            noBootstrap,
+            profile,
+        });
+
         reportConnection(profile, name);
-        return await presentChecklist(profile);
+        return await presentChecklist(profile, bootstrapCommand);
     } finally {
         process.off("SIGINT", handleInterrupt);
         process.off("SIGTERM", handleTerminate);
@@ -1374,6 +1449,28 @@ interface CommandResult {
     stderr: string;
     /** Standard output. */
     stdout: string;
+}
+
+interface DesktopBootstrapOptions {
+    /** Virtual machine SSH address. */
+    address: string;
+    /** Pushed branch name. */
+    branch: string;
+    /** Whether bootstrap runs manually. */
+    noBootstrap: boolean;
+    /** Active profile. */
+    profile: string;
+}
+
+interface ServerBootstrapOptions {
+    /** Pushed branch name. */
+    branch: string;
+    /** Virtual machine name. */
+    name: string;
+    /** Whether bootstrap runs manually. */
+    noBootstrap: boolean;
+    /** Active profile. */
+    profile: string;
 }
 
 type ChecklistAnswer = "fail" | "pass" | "skip";

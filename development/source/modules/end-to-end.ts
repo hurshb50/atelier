@@ -132,15 +132,23 @@ function escapeXml(value: string): string {
  * Lists manual setup instructions for a profile.
  *
  * @param profile - Active profile.
+ * @param bootstrapCommand - Bootstrap command shown for manual setup, or null.
  *
  * @returns Profile-specific setup instructions.
  *
  * @example
- * const instructions = instructionsFor("desktop");
+ * const instructions = instructionsFor("desktop", "bash /tmp/atelier-bootstrap.sh desktop");
  */
-function instructionsFor(profile: string): Array<string> {
+function instructionsFor(profile: string, bootstrapCommand: null | string = null): Array<string> {
     const isDesktop = DESKTOP_PROFILES.has(profile);
     const instructions = isDesktop ? DESKTOP_INSTRUCTIONS : SERVER_INSTRUCTIONS;
+    const hasBootstrap = bootstrapCommand !== null;
+
+    if (hasBootstrap) {
+        const bootstrapInstruction = `Run bootstrap in the virtual machine:\n  ${bootstrapCommand}`;
+
+        return [bootstrapInstruction, ...instructions];
+    }
 
     return instructions;
 }
