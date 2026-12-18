@@ -736,11 +736,14 @@ async function main(): Promise<void> {
     }
 
     const profile = readProfile(commandArguments);
+    const desktop = isDesktopProfile(profile);
+    const label = desktop ? "Desktop" : "Server";
+    writeReport({ title: `${label} end-to-end check` });
+    writeInfo("");
 
     try {
         await ensureHostTools(profile);
         const branch = await verifyRepositoryState();
-        const desktop = isDesktopProfile(profile);
         const passed = desktop ? await runDesktopCheck(profile, branch) : await runServerCheck(profile, branch);
         const exitCode = passed ? 0 : EXIT_FAILURE;
         process.exit(exitCode);
@@ -1017,7 +1020,6 @@ async function removeTemporaryArtifacts(): Promise<void> {
  */
 async function runDesktopCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
-    writeInfo("");
     const removedStale = await ensureDesktopDomainAbsent(name);
     activeDesktopDomainName = name;
     process.once("SIGINT", handleInterrupt);
@@ -1052,7 +1054,6 @@ async function runDesktopCheck(profile: string, branch: string): Promise<boolean
                     title: "Manual setup",
                 },
             ],
-            title: "Desktop end-to-end check",
         };
 
         writeInfo("");
@@ -1095,7 +1096,6 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  */
 async function runServerCheck(profile: string, branch: string): Promise<boolean> {
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
-    writeInfo("");
     await ensureMultipassVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
     process.once("SIGINT", handleInterrupt);
@@ -1129,7 +1129,6 @@ async function runServerCheck(profile: string, branch: string): Promise<boolean>
                     title: "Manual setup",
                 },
             ],
-            title: "Server end-to-end check",
         };
 
         writeInfo("");

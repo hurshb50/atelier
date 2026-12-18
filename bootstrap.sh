@@ -77,9 +77,9 @@ function ui_marker() {
     local text="$2"
 
     if ui_color_enabled "$fd"; then
-        ui_style "$fd" "1;34" "$text"
+        ui_style "$fd" 33 "$text"
     else
-        ui_style "$fd" 1 "$text"
+        printf '%s' "$text"
     fi
 }
 
@@ -109,7 +109,7 @@ function ui_glyph() {
     case "$name" in
         fail)
             if ui_color_enabled "$fd"; then
-                ui_style "$fd" 31 "$glyph"
+                ui_style "$fd" 91 "$glyph"
                 return 0
             fi
             ;;
@@ -157,7 +157,7 @@ function ui_code_block() {
     printf '  %s %s\n' "$(ui_marker "$fd" "${index}.")" "$fence" >&"$fd"
 
     for line in "$@"; do
-        printf '     %s\n' "$(ui_tone "$fd" 36 "$line")" >&"$fd"
+        printf '     %s\n' "$(ui_tone "$fd" 34 "$line")" >&"$fd"
     done
 
     printf '     %s\n' "$fence" >&"$fd"
@@ -167,7 +167,7 @@ function ui_title() {
     local text="$1"
 
     if ui_color_enabled 1; then
-        ui_style 1 "1;35" "$text"
+        ui_style 1 "1;34" "$text"
     else
         ui_style 1 1 "$text"
     fi
@@ -177,7 +177,7 @@ function ui_title() {
 function ui_section() {
     local fd="$1"
     local title="$2"
-    local tone="${3:-35}"
+    local tone="${3:-34}"
     local heading
     local rule
 
@@ -198,16 +198,16 @@ function print_error() {
 
     glyph="$(ui_glyph 2 fail)"
     if ui_color_enabled 2; then
-        message="$(ui_style 2 "1;31" "Unknown profile: \`${profile}\`")"
+        message="$(ui_style 2 "1;91" "Unknown profile: \`${profile}\`")"
     else
         message="$(ui_style 2 1 "Unknown profile: \`${profile}\`")"
     fi
-    ui_section 2 "Error" 31
+    ui_section 2 "Error" 91
     printf '  %s %s\n' "$glyph" "$message" >&2
     printf '    %s\n' "$(ui_style 2 2 "Choose \`desktop\` or \`server\`.")" >&2
     printf '\n' >&2
     ui_section 2 "Next steps"
-    ui_list_item 2 1 "$(ui_tone 2 36 "\`./bootstrap.sh desktop\`")"
+    ui_list_item 2 1 "$(ui_tone 2 34 "\`./bootstrap.sh desktop\`")"
     exit 1
 }
 

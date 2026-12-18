@@ -558,7 +558,10 @@ async function runMultipass(commandArguments: Array<string>): Promise<CommandRes
  * await runVirtualMachineCommand("server");
  */
 async function runVirtualMachineCommand(profile: string): Promise<void> {
+    const desktop = profile === "desktop";
+    const label = desktop ? "Desktop" : "Server";
     const name = `${VIRTUAL_MACHINE_PREFIX}${profile}`;
+    writeReport({ title: `${label} virtual machine integration check` });
     writeInfo("");
     await ensureVirtualMachineAbsent(name);
     activeVirtualMachineName = name;
@@ -596,9 +599,6 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
         writeInfo("");
         exitWithError({ message: failureMessage });
     }
-
-    const desktop = profile === "desktop";
-    const label = desktop ? "Desktop" : "Server";
 
     const rows: Array<Row> = [
         {
@@ -645,7 +645,6 @@ async function runVirtualMachineCommand(profile: string): Promise<void> {
                 title: "Checks",
             },
         ],
-        title: `${label} virtual machine integration check`,
     };
 
     writeInfo("");

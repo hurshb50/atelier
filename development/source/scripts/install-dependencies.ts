@@ -13,6 +13,7 @@ import {
     writeErrorReport,
     writeInfo,
     writeProgress,
+    writeReport,
     writeSectionHeading,
     writeSuccess,
     writeUsage,
@@ -900,6 +901,7 @@ async function runSetup(): Promise<void> {
 
     const force = commandArguments.includes("--force");
     process.chdir(DEVELOPMENT_DIRECTORY);
+    writeReport({ title: "Developer setup" });
     writeInfo("");
     writeSectionHeading("Installing development dependencies");
     await installDevelopmentDependencies();
