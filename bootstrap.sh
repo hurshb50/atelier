@@ -63,7 +63,7 @@ EOF
     else
         cat <<'EOF'
 Next steps:
-1. Start a new shell: exec "$SHELL" -l
+1. Start a new shell: exec bash
 2. Sign in to 1Password command-line interface:
    eval $(op account add --signin)
    op vault list
