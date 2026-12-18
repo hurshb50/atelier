@@ -141,7 +141,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
 
     const heading = formatSectionHeading("Error", capabilities, ANSI_RED);
     const lineText = lines.join("\n");
-    const blocks = [`${heading}\n${lineText}`];
+    const blocks = [`${heading}\n\n${lineText}`];
     const nextSteps = report.nextSteps;
     const hasNextSteps = nextSteps !== undefined;
 
@@ -156,7 +156,7 @@ function formatErrorReport(report: ErrorReport, capabilities: Capabilities): str
 
         const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_GREEN);
         const listText = listLines.join("\n");
-        blocks.push(`${nextHeading}\n${listText}`);
+        blocks.push(`${nextHeading}\n\n${listText}`);
     }
 
     return `${blocks.join("\n\n")}\n`;
@@ -307,7 +307,7 @@ function formatReport(report: Report, capabilities: Capabilities): string {
 
         const nextHeading = formatSectionHeading("Next steps", capabilities, ANSI_GREEN);
         const listText = listLines.join("\n");
-        blocks.push(`${nextHeading}\n${listText}`);
+        blocks.push(`${nextHeading}\n\n${listText}`);
     }
 
     return `${blocks.join("\n\n")}\n`;
@@ -362,7 +362,7 @@ function formatRow(row: Row, capabilities: Capabilities): Array<string> {
  * const text = formatSection({ title: "System" }, capabilities);
  */
 function formatSection(section: Section, capabilities: Capabilities): string {
-    const lines = [formatSectionHeading(section.title, capabilities, ANSI_GREEN)];
+    const lines = [formatSectionHeading(section.title, capabilities, ANSI_GREEN), ""];
     const rows = section.rows ?? [];
 
     for (const row of rows) {
@@ -636,7 +636,7 @@ function writeReport(report: Report, target: "stderr" | "stdout" = "stdout"): vo
 function writeSectionHeading(title: string): void {
     const capabilities = detectCapabilities(process.stdout, process.env);
     const text = formatSectionHeading(title, capabilities, ANSI_GREEN);
-    writeStdout(text);
+    writeStdout(`${text}\n`);
 }
 
 /**

@@ -240,21 +240,26 @@ describe("formatReport", () => {
             "Authentication setup",
             "",
             "Session ----",
+            "",
             "  + 1Password           Signed in",
             "",
             "SSH key ----",
+            "",
             "  + Key                 Created `atelier-personal` in `Personal`",
             "                        Add the public key to target hosts.",
             "",
             "GitHub ----",
+            "",
             "  + Account             Signed in",
             "  + Git signing         Configured",
             "",
             "SSH agent ----",
+            "",
             "  + Agent               Running",
             "  + Keys                One key loaded",
             "",
             "Next steps ----",
+            "",
             "  1. `mise run doctor`",
             "",
         ].join("\n");
@@ -285,15 +290,18 @@ describe("formatReport", () => {
             "Doctor",
             "",
             "System ----",
+            "",
             "  + OS                  Ubuntu 24.04",
             "  * Updates             Three packages are available",
             "",
             "Authentication ----",
+            "",
             "  + 1Password           Signed in",
             "  x GitHub              Not signed in",
             "                        Git over HTTPS cannot authenticate.",
             "",
             "Next steps ----",
+            "",
             "  1. `mise run setup-authentication`",
             "  2. `mise run doctor`",
             "",
@@ -328,6 +336,7 @@ describe("formatReport", () => {
             "Bootstrap",
             "",
             "Next steps ----",
+            "",
             "  1. Sign in to 1Password.",
             "  2. Enable CLI integration.",
             "  3. ```",
@@ -367,7 +376,7 @@ describe("formatReport", () => {
             PLAIN,
         );
 
-        const expected = ["Report", "", "Notes ----", "  - First item.", "  - Second item.", ""].join("\n");
+        const expected = ["Report", "", "Notes ----", "", "  - First item.", "  - Second item.", ""].join("\n");
         expect(output).toBe(expected);
     });
 
@@ -515,7 +524,7 @@ describe("formatReport", () => {
             PLAIN,
         );
 
-        const expected = ["System ----", "  + OS                  Ubuntu 24.04", ""].join("\n");
+        const expected = ["System ----", "", "  + OS                  Ubuntu 24.04", ""].join("\n");
         expect(output).toBe(expected);
     });
 });
@@ -538,10 +547,12 @@ describe("formatErrorReport", () => {
 
         const expected = [
             "Error ----",
+            "",
             "  x Unknown profile: `laptop`",
             "    Choose `desktop` or `server`.",
             "",
             "Next steps ----",
+            "",
             "  1. `./bootstrap.sh desktop`",
             "",
         ].join("\n");

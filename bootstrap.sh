@@ -188,7 +188,7 @@ function ui_section() {
     fi
     rule="$(ui_glyph "$fd" rule)"
 
-    printf '%s %s\n' "$heading" "$rule" >&"$fd"
+    printf '%s %s\n\n' "$heading" "$rule" >&"$fd"
 }
 
 function print_error() {

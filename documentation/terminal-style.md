@@ -8,6 +8,7 @@ Terminal output uses one shared visual language. Scripts build structured output
 - Start scripts with a blank line, then a document title.
 - Section headings are bold, sentence case, followed by one space and a rule.
 - Rules use `────`; plain output uses `----`.
+- A blank line follows each section heading.
 - One blank line separates blocks.
 - Do not add context to document titles.
 
@@ -15,6 +16,7 @@ Terminal output uses one shared visual language. Scripts build structured output
 Application setup
 
 Session ────
+
   ✓ Account             Signed in
 ```
 
@@ -60,6 +62,7 @@ Plain output uses `+`, `x`, and `*`.
 
 ```text
 Next steps ────
+
   1. Sign in to the service.
   2. Run the setup command in the project directory.
   3. ```
@@ -83,10 +86,12 @@ Next steps ────
 Settings
 
 Connection ────
+
   SSH                   `ssh user@example`
   Local                 `bash setup.sh`
 
 Next steps ────
+
   1. `task verify`
 ```
 
@@ -107,6 +112,7 @@ Next steps ────
   • Copying setup files...
 
 Manual checklist ────
+
 Answer y for pass, n for fail, or s to skip.
 
   1. Wallpaper appears in light and dark modes.
@@ -123,10 +129,12 @@ Answer y for pass, n for fail, or s to skip.
 
 ```text
 Error ────
+
   × Unknown environment: `staging`
     Choose `production` or `local`.
 
 Next steps ────
+
   1. `./setup.sh production`
 ```
 
